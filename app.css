@@ -209,3 +209,17 @@ body.blocca{overflow:hidden}
 .toast.on{transform:none;opacity:1}
 .toast.err{background:var(--err)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+.campi>.btn.t{margin:0 var(--m);width:calc(100% - 2 * var(--m));justify-content:flex-start;padding-left:0}
+
+/* ===== Form a passi ===== */
+.passi{display:flex;gap:6px;margin:0 var(--m) 4px}
+.passi i{flex:1;height:6px;border-radius:999px;background:var(--fill)}
+.passi i.on,.passi i.fatto{background:var(--accent)}
+.passo-t{margin:8px var(--m) 0;font-size:var(--t-sec);color:var(--sec)}
+.passo .ix{display:none}
+.passo .sez{margin-top:0}
+.pagina .barra-btn.due{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.pagina .barra-btn.due .btn.t{width:auto}
+.pagina .barra-btn.due .btn[hidden]{display:none!important}
+.pagina .barra-btn.due:has(.btn.t[hidden]){grid-template-columns:minmax(0,1fr)}

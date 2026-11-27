@@ -187,42 +187,38 @@ function mount(el) {
 }
 
 /* ================= CAMPI COMUNI ================= */
-function bloccoImporto(pre, num, titolo, p) {
-  const inr = p.cur === "INR";
+const cambioDi = v => ({ rate: v && v.currency === "INR" && v.rate ? v.rate : cambio(), override: v && v.rateOverride ? v.amountEUR : null, orig: v ? v.amountOrig : null });
+const esito = r => `<p class="esito ${r.neutro ? "nt" : "ko"}">${r.neutro ? "" : ic("avviso", "g")}<span>${esc(r.errore)}</span></p>`;
+function bloccoImporto(num, titolo, cur, importo) {
+  const inr = cur === "INR";
   return `<section class="blocco"><h2 class="sez"><span class="ix">${num}</span>${esc(titolo)}</h2><div class="campi">
-    <div class="tabs val" role="tablist"><input class="sr" type="radio" name="val" id="${pre}-eur" value="EUR"${inr ? "" : " checked"}><label for="${pre}-eur"><span>Euro</span></label><input class="sr" type="radio" name="val" id="${pre}-inr" value="INR"${inr ? " checked" : ""}><label for="${pre}-inr"><span>Rupie</span></label></div>
-    <label class="campo"><span data-et="importo">${inr ? "Importo in rupie" : "Importo in euro"}</span><input data-f="importo" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(p.importo)}"></label>
-    <div class="blocco-inr"${inr ? "" : " hidden"}>
-      <label class="campo"><span>Cambio (rupie per 1 euro)</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(p.cambio)}"></label>
-      <div class="opz-w"><label class="opz"><input type="checkbox" data-f="usaeur"${p.usaEur ? " checked" : ""}><span>Ho cambiato io: indico quanti euro mi sono costati</span></label></div>
-      <label class="campo" data-w="eur"${p.usaEur ? "" : " hidden"}><span>Totale in euro</span><input data-f="eur" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(p.eur)}"></label>
-    </div></div></section>`;
+    <div class="tabs val" role="tablist"><input class="sr" type="radio" name="val" id="v-inr" value="INR"${inr ? " checked" : ""}><label for="v-inr"><span>Rupie</span></label><input class="sr" type="radio" name="val" id="v-eur" value="EUR"${inr ? "" : " checked"}><label for="v-eur"><span>Euro</span></label></div>
+    <label class="campo"><span data-et="importo"></span><input data-f="importo" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(importo)}"></label>
+    <p class="nota nota-m" data-cambio-nota></p></div></section>`;
 }
 function leggiImporto(el) {
   const cur = $("input[name=val]:checked", el).value, raw = $("[data-f=importo]", el).value.trim();
-  if (!raw) return { errore: "Scrivi l’importo per vedere i conti.", neutro: true };
+  if (!raw) return { errore: "Scrivi l’importo per continuare.", neutro: true };
   const amount = M.parseImporto(raw);
   if (amount == null || amount <= 0) return { errore: "L’importo non è valido: usa cifre e una virgola (es. 12,50), senza punti delle migliaia." };
   if (cur === "EUR") return { cur, amount };
-  if ($("[data-f=usaeur]", el).checked) {
-    const eur = M.parseImporto($("[data-f=eur]", el).value);
-    if (eur == null || eur <= 0) return { errore: "Scrivi quanti euro hai speso (es. 16,40)." };
-    return { cur, amount, eurOverride: eur };
-  }
-  const rate = M.parseTasso($("[data-f=cambio]", el).value);
-  if (rate == null) return { errore: "Scrivi il cambio (es. 101,71)." };
-  return { cur, amount, rate };
+  const c = el._cb;
+  if (c.override != null && amount === c.orig) return { cur, amount, eurOverride: c.override };
+  return { cur, amount, rate: c.rate };
 }
 function syncValuta(el) {
   const inr = $("input[name=val]:checked", el).value === "INR";
-  $(".blocco-inr", el).hidden = !inr;
   $("[data-et=importo]", el).textContent = inr ? "Importo in rupie" : "Importo in euro";
-  const u = $("[data-f=usaeur]", el), w = $("[data-w=eur]", el); if (w) w.hidden = !(inr && u.checked);
+  const n = $("[data-cambio-nota]", el);
+  if (n) { n.hidden = !inr; n.textContent = `Cambio ${M.fmtTasso(el._cb.rate)} ₹ per 1 € · si cambia in Impostazioni`; }
   $$("[data-vl]", el).forEach(s => { s.textContent = s.dataset.vl.replace("%", inr ? "₹" : "€"); });
 }
 function bloccoQuando(num, tzMin, ms) {
-  return `<section class="blocco"><h2 class="sez"><span class="ix">${num}</span>Quando e dove</h2><div class="campi">
-    <label class="campo"><span>Data e ora (${esc(M.fmtFuso(tzMin))})</span><input data-f="quando" type="datetime-local" value="${esc(M.msToWall(ms, tzMin))}" required></label>
+  const k = M.giornoChiave(ms, tzMin);
+  return `<section class="blocco" data-g><h2 class="sez"><span class="ix">${num}</span>Quando e dove</h2><div class="campi">
+    <div class="dato"><span>Data e ora</span><b>${esc(M.fmtGiornoBreve(k))}, ${esc(M.fmtOra(ms, tzMin))}</b></div>
+    <button type="button" class="btn t" data-az="cambia-quando">Cambia data e ora</button>
+    <label class="campo" data-w="quando" hidden><span>Data e ora (${esc(M.fmtFuso(tzMin))})</span><input data-f="quando" type="datetime-local" value="${esc(M.msToWall(ms, tzMin))}" required></label>
     <div class="dato dato-pos"><span data-pos>Cerco la posizione…</span><button type="button" class="btn t" data-az="pos-riprova" hidden>Riprova</button></div></div></section>`;
 }
 function statoPos(el, pos, cerco) {
@@ -230,96 +226,74 @@ function statoPos(el, pos, cerco) {
   s.textContent = cerco ? "Cerco la posizione…" : pos ? `Posizione presa, precisione ±${Math.round(pos.acc)} m` : "Posizione non disponibile: si salva comunque, puoi aggiungerla dopo.";
   if (b) b.hidden = cerco || !!pos;
 }
+function gestisciPos(el, nuovo, st) {
+  if (nuovo) { const lancia = () => { statoPos(el, null, true); st.p = posizione().then(p => { st.pos = p; statoPos(el, p, false); return p; }); }; lancia(); el._riprova = lancia; }
+  else $("[data-pos]", el).textContent = st.pos ? `Posizione salvata, precisione ±${Math.round(st.pos.acc)} m` : "Non c’è una posizione salvata.";
+}
+function clickComune(el, b) {
+  const az = b.dataset.az;
+  if (az === "cambia-quando") { $("[data-w=quando]", el).hidden = false; b.hidden = true; return true; }
+  if (az === "pos-riprova" && el._riprova) { el._riprova(); return true; }
+  return false;
+}
 
 /* ================= FORM SPESA ================= */
-function paginaSpesa(vecchio) {
-  const nuovo = !vecchio, me = chi() || M.IDS[0];
-  const id = vecchio ? vecchio.id : D.uuid(), tzMin = vecchio ? vecchio.tzMin : tz(), ms = vecchio ? vecchio.when : Date.now();
-  const inp = vecchio ? vecchio.input : null, cur = vecchio ? vecchio.currency : "EUR";
-  const payers = inp ? inp.payers : [{ person: me }];
-  const split = inp ? inp.split : { mode: "equal", entries: M.IDS.map(p => ({ person: p })) };
-  const valFmt = (mode, v) => v == null ? "" : mode === "shares" ? String(v) : mode === "percent" ? M.percInput(v) : inpVal(v);
-  const html = `${topBar(nuovo ? "Nuova spesa" : "Modifica spesa")}<div class="forma">
-    <section class="blocco"><h2 class="sez"><span class="ix">01</span>Cosa</h2><div class="campi">
-      <label class="campo"><span>Descrizione</span><textarea data-f="desc" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : "")}</textarea></label>
-      <label class="campo sel"><span>Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
-    ${bloccoImporto("sp", "02", "Importo", { cur, importo: vecchio ? inpVal(vecchio.amountOrig) : "", cambio: vecchio && vecchio.rate && !vecchio.rateOverride ? String(vecchio.rate).replace(".", ",") : String(cambio()).replace(".", ","), usaEur: !!(vecchio && vecchio.rateOverride), eur: vecchio && vecchio.rateOverride ? M.importoInput(vecchio.amountEUR) : "" })}
-    <section class="blocco"><h2 class="sez"><span class="ix">03</span>Chi ha pagato</h2><div class="campi">
-      ${M.IDS.map(p => { const e = payers.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-pay="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}${p === me ? " (tu)" : ""}</span></label></div>
-        <label class="campo" data-w="pay-${p}" hidden><span data-vl="Importo pagato da ${esc(nome(p))} (%)"></span><input data-payamt="${p}" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}</div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">04</span>Come dividere</h2><div class="campi">
-      <label class="campo sel"><span>Divisione</span><select data-f="modo">${MODI.map(m => `<option value="${m[0]}"${split.mode === m[0] ? " selected" : ""}>${m[1]}</option>`).join("")}</select></label>
-      ${M.IDS.map(p => { const e = split.entries.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-part="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>
-        <label class="campo" data-w="part-${p}" hidden><span data-pl="${p}"></span><input data-partval="${p}" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e ? esc(valFmt(split.mode, e.value)) : ""}"></label>`; }).join("")}</div></section>
-    ${bloccoQuando("05", tzMin, ms)}
-    <section class="blocco"><h2 class="sez"><span class="ix">06</span>Riepilogo</h2><div class="riep" data-riep></div></section></div>
-    <div class="barra-btn"><button type="button" class="btn" data-az="salva" disabled>${nuovo ? "Salva spesa" : "Salva modifiche"}</button></div>`;
-  let pos = vecchio ? vecchio.pos : null, posP = Promise.resolve(pos);
-  apri(html, el => {
-    el._manPart = !nuovo; el._manPay = !nuovo;
-    sincronizza(el);
-    if (nuovo) { const lancia = () => { statoPos(el, null, true); posP = posizione().then(p => { pos = p; statoPos(el, p, false); return p; }); }; lancia(); el._riprova = lancia; }
-    else $("[data-pos]", el).textContent = pos ? `Posizione salvata, precisione ±${Math.round(pos.acc)} m` : "Questa spesa non ha una posizione.";
-    aggiorna(el, id);
-    const g = $("[data-f=desc]", el); g.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); g.blur(); } });
-    el.addEventListener("input", e => {
-      const t = e.target;
-      if (t.matches("[data-partval]")) el._manPart = true;
-      if (t.matches("[data-payamt]")) el._manPay = true;
-      if (t.matches("[data-f=importo]")) {
-        if (!el._manPart && $("[data-f=modo]", el).value === "exact") semina(el);
-        if (!el._manPay && pagan(el).length > 1) seminaPag(el);
-      }
-      aggiorna(el, id);
-    });
-    el.addEventListener("change", e => {
-      const t = e.target;
-      if (t.name === "val") { syncValuta(el); if (!el._manPart && $("[data-f=modo]", el).value === "exact") semina(el); }
-      if (t.matches("[data-f=usaeur]")) syncValuta(el);
-      if (t.matches("[data-pay]")) { el._manPay = false; seminaPag(el); }
-      if (t.matches("[data-part],[data-f=modo]")) { el._manPart = false; sincronizza(el); semina(el); }
-      aggiorna(el, id);
-    });
-    el.addEventListener("click", async e => {
-      const b = e.target.closest("[data-az]"); if (!b) return;
-      if (b.dataset.az === "pos-riprova" && el._riprova) el._riprova();
-      if (b.dataset.az === "salva") await salvaSpesa(el, vecchio, id, tzMin, () => pos, () => posP);
-    });
-  });
-}
+const modoDi = el => $("[data-f=modo]", el).value;
 const parti = el => M.IDS.filter(p => $(`[data-part="${p}"]`, el).checked);
 const pagan = el => M.IDS.filter(p => $(`[data-pay="${p}"]`, el).checked);
+const resetPay = el => $$("[data-payamt]", el).forEach(i => { delete i.dataset.man; i.value = ""; });
+const resetPart = el => $$("[data-partval]", el).forEach(i => { delete i.dataset.man; i.value = ""; });
+// Completa da sola i campi non toccati: il resto va diviso tra quelli che l'utente non ha ancora scritto
+function ricalcola(el, tipo) {
+  const imp = leggiImporto(el); if (imp.errore) return;
+  const modo = tipo === "pay" ? "exact" : modoDi(el);
+  if (tipo === "part" && (modo === "equal" || modo === "shares")) return;
+  const ids = tipo === "pay" ? pagan(el) : parti(el);
+  if (tipo === "pay" && ids.length < 2) return;
+  const sel = id => $(tipo === "pay" ? `[data-payamt="${id}"]` : `[data-partval="${id}"]`, el);
+  const totale = modo === "percent" ? 10000 : imp.amount, parse = modo === "percent" ? M.parsePerc : M.parseImporto, fmt = modo === "percent" ? M.percInput : inpVal;
+  const man = ids.filter(id => sel(id).dataset.man === "1"), aut = ids.filter(id => sel(id).dataset.man !== "1");
+  if (!aut.length) return;
+  let usato = 0;
+  for (const id of man) { const v = parse(sel(id).value); if (v == null) return; usato += v; }
+  const resto = totale - usato;
+  if (resto < 0) { aut.forEach(id => { sel(id).value = fmt(0); }); return; }
+  const w = M.allocate(resto, aut.map(() => 1), 0);
+  aut.forEach((id, k) => { sel(id).value = fmt(w[k]); });
+}
+function seminaPart(el) {
+  if (modoDi(el) === "shares") parti(el).forEach(p => { const i = $(`[data-partval="${p}"]`, el); if (!M.parseIntero(i.value)) i.value = "1"; });
+  else ricalcola(el, "part");
+}
 function sincronizza(el) {
-  const modo = $("[data-f=modo]", el).value, nPay = pagan(el).length, inr = $("input[name=val]:checked", el).value === "INR";
+  const modo = modoDi(el), nPay = pagan(el).length, inr = $("input[name=val]:checked", el).value === "INR";
   M.IDS.forEach(p => {
     $(`[data-w="pay-${p}"]`, el).hidden = !($(`[data-pay="${p}"]`, el).checked && nPay > 1);
     const w = $(`[data-w="part-${p}"]`, el), chk = $(`[data-part="${p}"]`, el).checked; w.hidden = !(chk && modo !== "equal");
     $(`[data-pl="${p}"]`, w).textContent = modo === "shares" ? `Quote di ${nome(p)}` : modo === "percent" ? `Percentuale di ${nome(p)}` : `Importo di ${nome(p)} (${inr ? "₹" : "€"})`;
     $(`[data-partval="${p}"]`, w).inputMode = modo === "shares" ? "numeric" : "decimal";
   });
+  const nd = $("[data-nota-div]", el); if (nd) nd.hidden = !(modo === "exact" || modo === "percent");
+  const np = $("[data-nota-pay]", el); if (np) np.hidden = nPay < 2;
   syncValuta(el);
 }
-function semina(el) {
-  const modo = $("[data-f=modo]", el).value, ps = parti(el); if (!ps.length) return;
-  const set = (p, v) => { $(`[data-partval="${p}"]`, el).value = v; };
-  if (modo === "shares") ps.forEach(p => { if (!M.parseIntero($(`[data-partval="${p}"]`, el).value)) set(p, "1"); });
-  else if (modo === "percent") { const w = M.allocate(10000, ps.map(() => 1)); ps.forEach((p, k) => set(p, M.percInput(w[k]))); }
-  else if (modo === "exact") { const a = M.parseImporto($("[data-f=importo]", el).value); ps.forEach(p => set(p, "")); if (a) { const w = M.allocate(a, ps.map(() => 1)); ps.forEach((p, k) => set(p, inpVal(w[k]))); } }
-}
-function seminaPag(el) {
-  const ps = pagan(el); sincronizza(el);
-  const set = (p, v) => { $(`[data-payamt="${p}"]`, el).value = v; };
-  M.IDS.forEach(p => set(p, ""));
-  if (ps.length > 1) { const a = M.parseImporto($("[data-f=importo]", el).value); if (a) { const w = M.allocate(a, ps.map(() => 1)); ps.forEach((p, k) => set(p, inpVal(w[k]))); } }
-}
-function leggiSpesa(el, id) {
-  const imp = leggiImporto(el); if (imp.errore) return imp;
+function leggiPagatori(el, imp) {
   const pag = pagan(el); if (!pag.length) return { errore: "Scegli chi ha pagato." };
-  let payers;
-  if (pag.length === 1) payers = [{ person: pag[0] }];
-  else { payers = []; for (const p of pag) { const v = M.parseImporto($(`[data-payamt="${p}"]`, el).value); if (v == null || v <= 0) return { errore: `Scrivi quanto ha pagato ${nome(p)}.` }; payers.push({ person: p, amount: v }); } }
+  if (pag.length === 1) return { payers: [{ person: pag[0] }] };
+  const payers = []; let tot = 0;
+  for (const p of pag) {
+    const v = M.parseImporto($(`[data-payamt="${p}"]`, el).value);
+    if (v == null) return { errore: `Scrivi quanto ha pagato ${nome(p)}.` };
+    tot += v; payers.push({ person: p, amount: v });
+  }
+  if (tot !== imp.amount) return { errore: tot < imp.amount ? `Mancano ${M.fmtVal(imp.cur, imp.amount - tot)} tra chi ha pagato.` : `Chi ha pagato supera il totale di ${M.fmtVal(imp.cur, tot - imp.amount)}.` };
+  const con = payers.filter(p => p.amount > 0);
+  if (!con.length) return { errore: "Scegli chi ha pagato." };
+  return { payers: con };
+}
+function leggiDivisione(el) {
   const ps = parti(el); if (!ps.length) return { errore: "Scegli per chi è la spesa." };
-  const mode = $("[data-f=modo]", el).value, entries = [];
+  const mode = modoDi(el), entries = [];
   for (const p of ps) {
     const raw = $(`[data-partval="${p}"]`, el).value; let value;
     if (mode === "shares") { value = M.parseIntero(raw); if (value == null) return { errore: `Scrivi la quota di ${nome(p)} (numero intero, es. 2).` }; }
@@ -327,32 +301,120 @@ function leggiSpesa(el, id) {
     else if (mode === "exact") { value = M.parseImporto(raw); if (value == null) return { errore: `Scrivi l’importo di ${nome(p)} (anche 0).` }; }
     entries.push({ person: p, value });
   }
+  return { split: { mode, entries } };
+}
+function leggiSpesa(el, id) {
+  const imp = leggiImporto(el); if (imp.errore) return imp;
+  const pg = leggiPagatori(el, imp); if (pg.errore) return pg;
+  const dv = leggiDivisione(el); if (dv.errore) return dv;
   try {
-    return { spesa: M.buildExpense({ id, currency: imp.cur, amount: imp.amount, rate: imp.rate, amountEURoverride: imp.eurOverride, payers,
-      description: $("[data-f=desc]", el).value.trim(), category: $("[data-f=cat]", el).value, split: { mode, entries } }) };
+    return { spesa: M.buildExpense({ id, currency: imp.cur, amount: imp.amount, rate: imp.rate, amountEURoverride: imp.eurOverride, payers: pg.payers,
+      description: $("[data-f=descr]", el).value.trim(), category: $("[data-f=cat]", el).value, split: dv.split }) };
   } catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message + "." }; throw e; }
 }
-function riepilogoHtml(r) {
-  if (!r.spesa) return `<p class="esito ${r.neutro ? "nt" : "ko"}">${r.neutro ? "" : ic("avviso", "g")}<span>${esc(r.errore)}</span></p>`;
-  const s = r.spesa;
+function riepilogoHtml(s) {
   let h = datoRiga("Totale", M.fmtEUR(s.amountEUR));
-  if (s.currency === "INR") h += datoRiga("In rupie", `${M.fmtINR(s.amountOrig)}<small class="sec bl">cambio ${M.fmtTasso(s.rate)}${s.rateOverride ? " (il tuo)" : ""}</small>`);
+  if (s.currency === "INR") h += datoRiga("In rupie", `${M.fmtINR(s.amountOrig)}<small class="sec bl">cambio ${M.fmtTasso(s.rate)}${s.rateOverride ? " (cambio reale)" : ""}</small>`);
+  h += datoRiga("Descrizione", esc(s.description || "—"));
   h += `<p class="rl">Pagato da</p>` + s.payers.map(p => datoRiga(esc(nome(p.person)), M.fmtEUR(p.eur))).join("");
   h += `<p class="rl">Ognuno deve</p>` + s.shares.map(p => datoRiga(esc(nome(p.person)), M.fmtEUR(p.eur))).join("");
   return h + `<p class="esito ok">${ic("spunta", "g")}<span>I conti tornano.</span></p>`;
 }
+const PASSI = ["Quanto e cosa", "Chi ha pagato", "Come dividere", "Riepilogo"];
 function aggiorna(el, id) {
   sincronizza(el);
-  const r = leggiSpesa(el, id); $("[data-riep]", el).innerHTML = riepilogoHtml(r);
-  const b = $("[data-az=salva]", el); if (b) b.disabled = !r.spesa;
+  const p = el._p, imp = leggiImporto(el);
+  $$("[data-passo]", el).forEach(s => { s.hidden = +s.dataset.passo !== p; });
+  $$(".passi i", el).forEach((i, k) => { i.className = k + 1 < p ? "fatto" : k + 1 === p ? "on" : ""; });
+  $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]}`;
+  let ok = false, err = null, sp = null;
+  if (p === 1) { ok = !imp.errore; err = imp.errore ? imp : null; }
+  else if (p === 2) { const x = imp.errore ? imp : leggiPagatori(el, imp); ok = !x.errore; err = x.errore ? x : null; }
+  else { const x = leggiSpesa(el, id); ok = !!x.spesa; err = x.spesa ? null : x; sp = x.spesa || null; }
+  const m = $(`[data-passo="${p}"] [data-msg]`, el); if (m) m.innerHTML = err ? esito(err) : "";
+  if (p === 3) $("[data-prev]", el).innerHTML = sp ? `<p class="rl">Ognuno deve</p>` + sp.shares.map(x => datoRiga(esc(nome(x.person)), M.fmtEUR(x.eur))).join("") : "";
+  if (p === 4) {
+    $("[data-riep]", el).innerHTML = sp ? riepilogoHtml(sp) : esito(err || { errore: "Controlla i passi precedenti." });
+  }
+  const b = $("[data-az=avanti]", el), bi = $("[data-az=indietro-p]", el);
+  b.textContent = p < 4 ? (el._ret ? "Fatto" : "Avanti") : (el._nuovo ? "Salva spesa" : "Salva modifiche");
+  b.disabled = !ok; bi.hidden = p === 1 || el._ret;
 }
-async function salvaSpesa(el, vecchio, id, tzMin, getPos, getPosP) {
-  const btn = $("[data-az=salva]", el); btn.disabled = true;
+function paginaSpesa(vecchio) {
+  const nuovo = !vecchio, me = chi() || M.IDS[0];
+  const id = vecchio ? vecchio.id : D.uuid(), tzMin = vecchio ? vecchio.tzMin : tz(), ms = vecchio ? vecchio.when : Date.now();
+  const inp = vecchio ? vecchio.input : null, cur = vecchio ? vecchio.currency : "INR";
+  const payers = inp ? inp.payers : [{ person: me }];
+  const split = inp ? inp.split : { mode: "equal", entries: M.IDS.map(p => ({ person: p })) };
+  const valFmt = (mode, v) => v == null ? "" : mode === "shares" ? String(v) : mode === "percent" ? M.percInput(v) : inpVal(v);
+  const man = nuovo ? "" : ' data-man="1"';
+  const html = `${topBar(nuovo ? "Nuova spesa" : "Modifica spesa")}
+    <div class="passi" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="passo-t" data-pt></p>
+    <div class="forma passo">
+    <div data-passo="1">
+      ${bloccoImporto("01", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : "")}
+      <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cosa</h2><div class="campi">
+        <label class="campo"><span>Descrizione (facoltativa)</span><textarea data-f="descr" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : "")}</textarea></label>
+        <label class="campo sel"><span>Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
+      <div data-msg></div></div>
+    <div data-passo="2" hidden>
+      <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi ha pagato</h2><div class="campi">
+        ${M.IDS.map(p => { const e = payers.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-pay="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}${p === me ? " (tu)" : ""}</span></label></div>
+          <label class="campo" data-w="pay-${p}" hidden><span data-vl="Importo pagato da ${esc(nome(p))} (%)"></span><input data-payamt="${p}"${e && payers.length > 1 && e.amount != null ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}
+        <p class="nota nota-m" data-nota-pay hidden>Scrivi quanto ha pagato ciascuno: l’ultimo importo si compila da solo.</p></div></section>
+      <div data-msg></div></div>
+    <div data-passo="3" hidden>
+      <section class="blocco"><h2 class="sez"><span class="ix">01</span>Come dividere</h2><div class="campi">
+        <label class="campo sel"><span>Divisione</span><select data-f="modo">${MODI.map(m => `<option value="${m[0]}"${split.mode === m[0] ? " selected" : ""}>${m[1]}</option>`).join("")}</select></label>
+        ${M.IDS.map(p => { const e = split.entries.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-part="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>
+          <label class="campo" data-w="part-${p}" hidden><span data-pl="${p}"></span><input data-partval="${p}"${e && split.mode !== "equal" ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e ? esc(valFmt(split.mode, e.value)) : ""}"></label>`; }).join("")}
+        <p class="nota nota-m" data-nota-div hidden>Scrivi i valori che conosci: l’ultimo si compila da solo.</p></div></section>
+      <div data-msg></div><div data-prev></div></div>
+    <div data-passo="4" hidden>
+      <section class="blocco"><h2 class="sez"><span class="ix">01</span>Riepilogo</h2><div class="riep" data-riep></div></section>
+      ${bloccoQuando("02", tzMin, ms)}
+      <section class="blocco"><h2 class="sez"><span class="ix">03</span>Cambia qualcosa</h2><div class="campi">
+        <button type="button" class="btn t" data-az="vai" data-p="1">Importo, descrizione, categoria</button>
+        <button type="button" class="btn t" data-az="vai" data-p="2">Chi ha pagato</button>
+        <button type="button" class="btn t" data-az="vai" data-p="3">Come dividere</button></div></section></div>
+    </div>
+    <div class="barra-btn due"><button type="button" class="btn t" data-az="indietro-p" hidden>Indietro</button><button type="button" class="btn" data-az="avanti" disabled>Avanti</button></div>`;
+  const st = { pos: vecchio ? vecchio.pos : null, p: Promise.resolve(vecchio ? vecchio.pos : null) };
+  apri(html, el => {
+    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo; el._p = nuovo ? 1 : 4;
+    sincronizza(el); gestisciPos(el, nuovo, st); aggiorna(el, id);
+    const g = $("[data-f=descr]", el); g.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); g.blur(); } });
+    el.addEventListener("input", e => {
+      const t = e.target;
+      if (t.matches("[data-f=importo]")) { resetPay(el); if (modoDi(el) === "exact") resetPart(el); ricalcola(el, "pay"); ricalcola(el, "part"); }
+      else if (t.matches("[data-partval]")) { t.dataset.man = "1"; ricalcola(el, "part"); }
+      else if (t.matches("[data-payamt]")) { t.dataset.man = "1"; ricalcola(el, "pay"); }
+      aggiorna(el, id);
+    });
+    el.addEventListener("change", e => {
+      const t = e.target;
+      if (t.name === "val") { syncValuta(el); resetPay(el); if (modoDi(el) === "exact") resetPart(el); ricalcola(el, "pay"); ricalcola(el, "part"); }
+      if (t.matches("[data-pay]")) { resetPay(el); sincronizza(el); ricalcola(el, "pay"); }
+      if (t.matches("[data-part],[data-f=modo]")) { resetPart(el); sincronizza(el); seminaPart(el); }
+      aggiorna(el, id);
+    });
+    const vai = n => { el._p = n; if (n === 4) el._ret = false; el.scrollTop = 0; aggiorna(el, id); };
+    el.addEventListener("click", async e => {
+      const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
+      const az = b.dataset.az, p = el._p;
+      if (az === "vai") { el._ret = true; el._p = +b.dataset.p; el.scrollTop = 0; aggiorna(el, id); }
+      else if (az === "indietro-p") vai(Math.max(1, p - 1));
+      else if (az === "avanti") { if (p < 4) vai(el._ret ? 4 : p + 1); else await salvaSpesa(el, vecchio, id, tzMin, st); }
+    });
+  });
+}
+async function salvaSpesa(el, vecchio, id, tzMin, st) {
+  const btn = $("[data-az=avanti]", el); btn.disabled = true;
   try {
-    const r = leggiSpesa(el, id); if (!r.spesa) { btn.disabled = false; return; }
+    const r = leggiSpesa(el, id); if (!r.spesa) { aggiorna(el, id); return; }
     const quando = M.wallToMs($("[data-f=quando]", el).value, tzMin); if (quando == null) { toast("Scegli data e ora.", true); btn.disabled = false; return; }
-    if (!vecchio && !getPos()) await Promise.race([getPosP(), sleep(2500)]);
-    const sp = Object.assign(r.spesa, { when: quando, tzMin, pos: getPos() || null, deleted: false });
+    if (!vecchio && !st.pos) await Promise.race([st.p, sleep(2500)]);
+    const sp = Object.assign(r.spesa, { when: quando, tzMin, pos: st.pos || null, deleted: false });
     const me = chi() || M.IDS[0], desc = titoloVoce(sp);
     if (!vecchio) { await D.salva(sp, "crea", me, `Nuova spesa «${desc}» ${M.fmtVal(sp.currency, sp.amountOrig)}`, []); toast("Spesa salvata."); chiudiTutte(); }
     else {
@@ -368,17 +430,17 @@ function paginaRimborso(sugg, vecchio) {
   const me = chi() || M.IDS[0], nuovo = !vecchio;
   const id = vecchio ? vecchio.id : D.uuid(), tzMin = vecchio ? vecchio.tzMin : tz(), ms = vecchio ? vecchio.when : Date.now();
   const da = vecchio ? vecchio.from : sugg ? sugg.from : me, a = vecchio ? vecchio.to : sugg ? sugg.to : M.IDS.find(p => p !== me);
-  const cur = vecchio ? vecchio.currency : "EUR";
+  const cur = vecchio ? vecchio.currency : sugg ? "EUR" : "INR";
   const opt = sel => M.IDS.map(p => `<option value="${p}"${p === sel ? " selected" : ""}>${esc(nome(p))}</option>`).join("");
   const html = `${topBar(nuovo ? "Nuovo rimborso" : "Modifica rimborso")}<div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi restituisce</h2><div class="campi">
       <label class="campo sel"><span>Chi dà i soldi</span><select data-f="da">${opt(da)}</select></label>
       <label class="campo sel"><span>Chi li riceve</span><select data-f="a">${opt(a)}</select></label></div></section>
-    ${bloccoImporto("rb", "02", "Importo", { cur, importo: vecchio ? inpVal(vecchio.amountOrig) : sugg ? inpVal(sugg.amountEUR) : "", cambio: vecchio && vecchio.rate && !vecchio.rateOverride ? String(vecchio.rate).replace(".", ",") : String(cambio()).replace(".", ","), usaEur: !!(vecchio && vecchio.rateOverride), eur: vecchio && vecchio.rateOverride ? M.importoInput(vecchio.amountEUR) : "" })}
+    ${bloccoImporto("02", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : sugg ? inpVal(sugg.amountEUR) : "")}
     ${bloccoQuando("03", tzMin, ms)}
     <section class="blocco"><h2 class="sez"><span class="ix">04</span>Riepilogo</h2><div class="riep" data-riep></div></section></div>
     <div class="barra-btn"><button type="button" class="btn" data-az="salva" disabled>${nuovo ? "Salva rimborso" : "Salva modifiche"}</button></div>`;
-  let pos = vecchio ? vecchio.pos : null, posP = Promise.resolve(pos);
+  const st = { pos: vecchio ? vecchio.pos : null, p: Promise.resolve(vecchio ? vecchio.pos : null) };
   const leggi = el => {
     const imp = leggiImporto(el); if (imp.errore) return imp;
     try { return { rimb: M.buildSettlement({ id, from: $("[data-f=da]", el).value, to: $("[data-f=a]", el).value, currency: imp.cur, amount: imp.amount, rate: imp.rate, amountEURoverride: imp.eurOverride }) }; }
@@ -386,25 +448,22 @@ function paginaRimborso(sugg, vecchio) {
   };
   const agg = el => {
     syncValuta(el); const r = leggi(el), box = $("[data-riep]", el);
-    box.innerHTML = r.rimb ? datoRiga(esc(`${nome(r.rimb.from)} → ${nome(r.rimb.to)}`), M.fmtEUR(r.rimb.amountEUR)) + (r.rimb.currency === "INR" ? datoRiga("In rupie", `${M.fmtINR(r.rimb.amountOrig)}<small class="sec bl">cambio ${M.fmtTasso(r.rimb.rate)}</small>`) : "") + `<p class="esito ok">${ic("spunta", "g")}<span>Pronto da salvare.</span></p>` : `<p class="esito ${r.neutro ? "nt" : "ko"}">${r.neutro ? "" : ic("avviso", "g")}<span>${esc(r.errore)}</span></p>`;
+    box.innerHTML = r.rimb ? datoRiga(esc(`${nome(r.rimb.from)} → ${nome(r.rimb.to)}`), M.fmtEUR(r.rimb.amountEUR)) + (r.rimb.currency === "INR" ? datoRiga("In rupie", `${M.fmtINR(r.rimb.amountOrig)}<small class="sec bl">cambio ${M.fmtTasso(r.rimb.rate)}</small>`) : "") + `<p class="esito ok">${ic("spunta", "g")}<span>Pronto da salvare.</span></p>` : esito(r);
     $("[data-az=salva]", el).disabled = !r.rimb;
   };
   apri(html, el => {
-    syncValuta(el);
-    if (nuovo) { const lancia = () => { statoPos(el, null, true); posP = posizione().then(p => { pos = p; statoPos(el, p, false); return p; }); }; lancia(); el._riprova = lancia; }
-    else $("[data-pos]", el).textContent = pos ? `Posizione salvata, precisione ±${Math.round(pos.acc)} m` : "Questo rimborso non ha una posizione.";
-    agg(el);
+    el._cb = cambioDi(vecchio);
+    syncValuta(el); gestisciPos(el, nuovo, st); agg(el);
     el.addEventListener("input", () => agg(el)); el.addEventListener("change", () => agg(el));
     el.addEventListener("click", async e => {
-      const b = e.target.closest("[data-az]"); if (!b) return;
-      if (b.dataset.az === "pos-riprova" && el._riprova) el._riprova();
+      const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
       if (b.dataset.az !== "salva") return;
       b.disabled = true;
       try {
         const r = leggi(el); if (!r.rimb) { b.disabled = false; return; }
         const quando = M.wallToMs($("[data-f=quando]", el).value, tzMin); if (quando == null) { toast("Scegli data e ora.", true); b.disabled = false; return; }
-        if (nuovo && !pos) await Promise.race([posP, sleep(2500)]);
-        const rb = Object.assign(r.rimb, { when: quando, tzMin, pos: pos || null, deleted: false }), me2 = chi() || M.IDS[0];
+        if (nuovo && !st.pos) await Promise.race([st.p, sleep(2500)]);
+        const rb = Object.assign(r.rimb, { when: quando, tzMin, pos: st.pos || null, deleted: false }), me2 = chi() || M.IDS[0];
         if (nuovo) { await D.salva(rb, "crea", me2, `Rimborso ${nome(rb.from)} → ${nome(rb.to)} ${M.fmtVal(rb.currency, rb.amountOrig)}`, []); toast("Rimborso salvato."); chiudiTutte(); }
         else { const dett = M.descriviModifica(vecchio, rb, catLabel); if (!dett.length) { toast("Nessuna modifica da salvare."); chiudi(el); return; } await D.salva(rb, "modifica", me2, `Modificato il rimborso ${nome(rb.from)} → ${nome(rb.to)}`, dett); toast("Modifiche salvate."); chiudiTutte(); apriDettaglio(id); }
       } catch (err) { console.log(err); toast("Non riesco a salvare: " + (err.message || err), true); b.disabled = false; }
@@ -496,9 +555,9 @@ function paginaImpostazioni() {
   const html = `${topBar("Impostazioni")}<div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}
       <p class="nota nota-m">Ogni modifica porta il nome di chi l’ha fatta.</p></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio predefinito</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio rupie ed euro</h2><div class="campi">
       <label class="campo"><span>Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
-      <p class="nota nota-m">Si copia su ogni nuova spesa in rupie, e lì puoi cambiarlo. Le spese già inserite non cambiano.</p></div></section>
+      <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">03</span>Dati</h2><div class="campi">
       ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}
       <p class="avv-p">${ic("avviso", "g")}Per ora i dati restano su questo telefono. Per unire i tre telefoni: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente.</p>
