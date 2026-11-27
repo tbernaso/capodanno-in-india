@@ -291,8 +291,6 @@ body.blocca{overflow:hidden}
 .req::after{content:" *"}
 
 /* ===== Diario ===== */
-.riga.ro{cursor:default}
-.riga.ro:active{scale:1}
 .tot-fisso.mem b{font-size:var(--t-body);letter-spacing:0}
 .reg-box{display:flex;flex-direction:column;align-items:center;gap:12px;margin:8px var(--m);padding:16px 0}
 .reg-box audio{width:100%}
@@ -302,3 +300,8 @@ body.blocca{overflow:hidden}
 .reg-btn .pt{display:block;width:34px;height:34px;border-radius:50%;background:var(--err)}
 .reg-btn.on .pt{width:30px;height:30px;border-radius:6px}
 .reg-time{font-size:48px;font-weight:700;letter-spacing:-.05em;line-height:1}
+.t-ric{margin:4px var(--m) 16px;font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.04em;overflow-wrap:anywhere}
+.testo-r{margin:4px var(--m) 8px;font-size:var(--t-body);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.aud{margin:8px var(--m)}
+.aud audio{display:block;width:100%;margin-bottom:8px}
+.aud .dato{margin-left:0;margin-right:0}

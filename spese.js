@@ -49,7 +49,7 @@ async function caricaMiniature(radice) {
   }));
 }
 function apriFotoGrande(id, titolo) {
-  const html = `<div class="top"><button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi la foto">${ic("chiudi")}</button><span class="marchio"><span>${esc(titolo)}</span></span><span class="vc"></span></div><div class="foto-grande"><img data-foto="${esc(id)}" alt="Foto della spesa «${esc(titolo)}»"></div>`;
+  const html = `<div class="top"><button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi la foto">${ic("chiudi")}</button><span class="marchio"><span>${esc(titolo)}</span></span><span class="vc"></span></div><div class="foto-grande"><img data-foto="${esc(id)}" alt="Foto «${esc(titolo)}»"></div>`;
   const el = apri(html, e => caricaMiniature(e)); el.classList.add("pg-foto"); return el;
 }
 const titoloVoce = v => v.kind === "settlement" ? `Rimborso ${nome(v.from)} → ${nome(v.to)}` : (v.description || catLabel(v.category));
@@ -599,12 +599,13 @@ function paginaRimborso(sugg, vecchio) {
 }
 
 /* ================= DETTAGLIO ================= */
-const VERBI = { crea: "ha aggiunto", modifica: "ha modificato", elimina: "ha eliminato", ripristina: "ha ripristinato", posizione: "ha aggiunto la posizione a" };
+const VERBI = { crea: "ha aggiunto", modifica: "ha modificato", elimina: "ha eliminato", ripristina: "ha ripristinato" };
+const frase = (azione, ric) => azione === "posizione" ? `ha aggiunto la posizione ${ric ? "al ricordo" : "alla voce"}` : `${VERBI[azione] || azione} ${ric ? "il ricordo" : "la voce"}`;
 const quandoTxt = (ms, tzMin) => { const k = M.giornoChiave(ms, tzMin); return `${M.fmtGiorno(k)} ${k.slice(0, 4)}, ${M.fmtOraSec(ms, tzMin)} (${M.fmtFuso(tzMin)})`; };
 function cronologiaHtml(ref) {
   const righe = D.log().filter(e => e.ref === ref).sort((a, b) => b.at - a.at);
   if (!righe.length) return "";
-  return `<h2>Cronologia</h2><div class="cron">${righe.map(e => `<div class="cr"><b>${esc(nome(e.author))} ${esc(VERBI[e.action] || e.action)} la voce</b><span class="sec">${esc(quandoTxt(e.at, e.tzMin))}</span>${(e.dettagli || []).map(d => `<span class="dt">${esc(d)}</span>`).join("")}</div>`).join("")}</div>`;
+  return `<h2>Cronologia</h2><div class="cron">${righe.map(e => `<div class="cr"><b>${esc(nome(e.author))} ${esc(frase(e.action, e.kind === "ricordo"))}</b><span class="sec">${esc(quandoTxt(e.at, e.tzMin))}</span>${(e.dettagli || []).map(d => `<span class="dt">${esc(d)}</span>`).join("")}</div>`).join("")}</div>`;
 }
 function posHtml(v) {
   if (!v.pos) return datoRiga("Posizione", "mancante") + `<button type="button" class="btn s piu-b" data-az="pos-ora">Aggiungi la posizione attuale</button>`;
@@ -668,7 +669,7 @@ function paginaRegistro() {
   const st = { p: "", t: "" }, N = 60; let lim = N;
   const html = `${topBar("Registro delle modifiche")}<div class="forma">
     <label class="campo sel"><span>Persona</span><select data-f="p"><option value="">Tutte</option>${M.IDS.map(p => `<option value="${p}">${esc(nome(p))}</option>`).join("")}</select></label>
-    <label class="campo sel"><span>Tipo</span><select data-f="t"><option value="">Tutti</option><option value="spesa">Spese</option><option value="rimborso">Rimborsi</option><option value="impostazione">Impostazioni</option></select></label>
+    <label class="campo sel"><span>Tipo</span><select data-f="t"><option value="">Tutti</option><option value="spesa">Spese</option><option value="rimborso">Rimborsi</option><option value="ricordo">Ricordi</option><option value="impostazione">Impostazioni</option></select></label>
     <div data-lista></div></div>`;
   apri(html, el => {
     const disegna = () => {
@@ -769,6 +770,6 @@ async function inserisciDemo() {
   return n;
 }
 
-window.UIKit = { $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
+window.UIKit = { apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
 window.SpeseUI = { mount, _s: { S, render, paginaSpesa, apriDettaglio, inserisciDemo, chi, CATEGORIE } };
 })();
