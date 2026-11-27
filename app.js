@@ -203,7 +203,7 @@ function vaiATappa(id) {
 
 /* ================= Spese e Diario: segnaposto ================= */
 function vuoto(id, titolo, frase) { $(id).innerHTML = `<h1>${titolo}</h1><div class="vuoto"><p>${frase}</p></div>`; }
-vuoto("#v-spese", "Spese", "Qui arrivano le spese condivise e i saldi.");
+if (window.SpeseUI) SpeseUI.mount($("#v-spese")); else vuoto("#v-spese", "Spese", "Le spese non si sono caricate: riapri l’app.");
 vuoto("#v-diario", "Diario", "Qui arrivano le note scritte e vocali.");
 
 renderPiano(); vai("piano");

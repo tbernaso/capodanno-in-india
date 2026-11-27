@@ -1,0 +1,275 @@
+
+/* motore.js · conti delle spese. Importi sempre INTERI in unità minori (centesimi di EUR, paise di INR).
+   Nessun saldo viene salvato: si ricalcola sempre dalle voci. Funziona nel browser (window.Motore) e in Node (require). */
+(function (root) {
+  "use strict";
+  const PERSONE = [{ id: "tommaso", nome: "Tommaso" }, { id: "giuditta", nome: "Giuditta" }, { id: "davide", nome: "Davide" }];
+  const IDS = PERSONE.map(p => p.id);
+  const nome = id => (PERSONE.find(p => p.id === id) || { nome: id }).nome;
+  class ErroreValidazione extends Error { constructor(code, message) { super(message); this.name = "ErroreValidazione"; this.code = code; } }
+  const must = (c, code, msg) => { if (!c) throw new ErroreValidazione(code, msg); };
+
+  const nf2 = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+  const nf0 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
+  const fmtEUR = c => (c < 0 ? "−" : "") + nf2.format(Math.abs(c) / 100) + " €";
+  const fmtINR = p => (p < 0 ? "−" : "") + (Math.abs(p) % 100 === 0 ? nf0.format(Math.abs(p) / 100) : nf2.format(Math.abs(p) / 100)) + " ₹";
+  const fmtVal = (cur, v) => cur === "INR" ? fmtINR(v) : fmtEUR(v);
+  const fmtSegno = c => (c > 0 ? "+" : c < 0 ? "−" : "") + nf2.format(Math.abs(c) / 100) + " €";
+  const fmtPerc = bp => (bp % 100 === 0 ? String(bp / 100) : nf2.format(bp / 100)) + "%";
+  const fmtTasso = r => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 4 }).format(r);
+
+  function parseImporto(s) {
+    if (s == null) return null;
+    s = String(s).trim().replace(/[\s€₹]/g, "");
+    if (!/^\d+([.,]\d{1,2})?$/.test(s)) return null;
+    const [i, f = ""] = s.replace(",", ".").split(".");
+    const v = Number(i) * 100 + Number((f + "00").slice(0, 2));
+    return Number.isSafeInteger(v) ? v : null;
+  }
+  function parseTasso(s) {
+    if (s == null) return null;
+    s = String(s).trim().replace(/\s/g, "");
+    if (!/^\d+([.,]\d{1,4})?$/.test(s)) return null;
+    const v = Number(s.replace(",", ".")); return v > 0 ? v : null;
+  }
+  function parseIntero(s) { s = String(s ?? "").trim(); if (!/^\d{1,4}$/.test(s)) return null; const v = Number(s); return v > 0 ? v : null; }
+  const importoInput = v => (v / 100).toFixed(2).replace(".", ",");
+  function parsePerc(s) {
+    if (s == null) return null;
+    s = String(s).trim().replace(/[\s%]/g, "");
+    if (!/^\d{1,3}([.,]\d{1,2})?$/.test(s)) return null;
+    const [i, f = ""] = s.replace(",", ".").split(".");
+    const v = Number(i) * 100 + Number((f + "00").slice(0, 2));
+    return v <= 10000 ? v : null;
+  }
+  const percInput = bp => bp % 100 === 0 ? String(bp / 100) : (bp / 100).toFixed(2).replace(".", ",");
+
+  const p2 = n => String(n).padStart(2, "0");
+  function msToWall(ms, tz) { const d = new Date(ms + tz * 60000); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}T${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
+  function wallToMs(str, tz) { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(str || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - tz * 60000 : null; }
+  function giornoChiave(ms, tz) { const d = new Date(ms + tz * 60000); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; }
+  function fmtOra(ms, tz) { const d = new Date(ms + tz * 60000); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
+  function fmtOraSec(ms, tz) { const d = new Date(ms + tz * 60000); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`; }
+  const chiaveToUTC = k => { const [y, m, d] = k.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const fmtGiorno = k => new Date(chiaveToUTC(k)).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const fmtGiornoBreve = k => new Date(chiaveToUTC(k)).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" });
+  function fmtFuso(tz) { const a = Math.abs(tz); return "UTC" + (tz < 0 ? "−" : "+") + Math.floor(a / 60) + (a % 60 ? ":" + p2(a % 60) : ""); }
+  const giorniTra = (a, b) => Math.round((chiaveToUTC(b) - chiaveToUTC(a)) / 86400000);
+
+  function hashStr(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+  function allocate(total, weights, offset = 0) {
+    const n = weights.length, T = BigInt(total), W = weights.map(w => BigInt(w));
+    const sumW = W.reduce((a, b) => a + b, 0n);
+    must(sumW > 0n, "NO_WEIGHT", "Nessuna quota da ripartire");
+    const base = W.map(w => (T * w) / sumW), rem = W.map(w => (T * w) % sumW);
+    let left = T - base.reduce((a, b) => a + b, 0n);
+    const rot = i => (((i - offset) % n) + n) % n;
+    const order = [...Array(n).keys()].sort((a, b) => rem[a] !== rem[b] ? (rem[a] > rem[b] ? -1 : 1) : rot(a) - rot(b));
+    for (const k of order) { if (left <= 0n) break; base[k] += 1n; left -= 1n; }
+    return base.map(Number);
+  }
+  function inrToEurCents(paise, rate) {
+    const r = BigInt(Math.round(rate * 10000));
+    must(r > 0n, "BAD_RATE", "Cambio non valido");
+    return Number((2n * BigInt(paise) * 10000n + r) / (2n * r));
+  }
+  function converti(currency, amount, rate, eurOverride) {
+    must(Number.isInteger(amount) && amount > 0, "BAD_AMOUNT", "Importo non valido");
+    must(currency === "EUR" || currency === "INR", "BAD_CURRENCY", "Valuta non ammessa");
+    if (currency === "EUR") return { amountEUR: amount, rate: null, override: false };
+    if (eurOverride != null) {
+      must(Number.isInteger(eurOverride) && eurOverride > 0, "BAD_AMOUNT", "Totale in euro non valido");
+      return { amountEUR: eurOverride, rate: Math.round((amount / eurOverride) * 10000) / 10000, override: true };
+    }
+    must(rate > 0, "BAD_RATE", "Serve il cambio");
+    return { amountEUR: inrToEurCents(amount, rate), rate, override: false };
+  }
+
+  function buildExpense(inp, persone = IDS) {
+    const { id, currency, amount, rate, amountEURoverride, payers, split } = inp;
+    must(payers && payers.length >= 1, "NO_PAYER", "Serve almeno un pagante");
+    must(split && split.entries && split.entries.length >= 1, "NO_PARTICIPANT", "Serve almeno una persona nella divisione");
+    const cv = converti(currency, amount, rate, amountEURoverride);
+    const offset = hashStr(id) % persone.length;
+    const pp = payers.map(p => ({ person: p.person, orig: p.amount ?? (payers.length === 1 ? amount : undefined) }));
+    must(new Set(pp.map(p => p.person)).size === pp.length, "DUP_PAYER", "Pagante ripetuto");
+    for (const p of pp) {
+      must(persone.includes(p.person), "BAD_PERSON", "Persona sconosciuta: " + p.person);
+      must(Number.isInteger(p.orig) && p.orig > 0, "BAD_PAYER_AMOUNT", "Importo di " + nome(p.person) + " non valido");
+    }
+    const paid = pp.reduce((a, p) => a + p.orig, 0);
+    must(paid === amount, "PAID_MISMATCH", paid < amount ? `Mancano ${fmtVal(currency, amount - paid)} tra chi ha pagato` : `Chi ha pagato supera il totale di ${fmtVal(currency, paid - amount)}`);
+    const paidEUR = allocate(cv.amountEUR, pp.map(p => p.orig), offset);
+    const es = split.entries;
+    must(new Set(es.map(e => e.person)).size === es.length, "DUP_PARTICIPANT", "Persona ripetuta nella divisione");
+    for (const e of es) must(persone.includes(e.person), "BAD_PERSON", "Persona sconosciuta: " + e.person);
+    let weights;
+    switch (split.mode) {
+      case "equal": weights = es.map(() => 1); break;
+      case "shares":
+        weights = es.map(e => e.value);
+        must(weights.every(w => Number.isInteger(w) && w > 0), "BAD_SHARES", "Le quote devono essere numeri interi maggiori di zero"); break;
+      case "percent": {
+        weights = es.map(e => e.value);
+        must(weights.every(w => Number.isInteger(w) && w >= 0), "BAD_PERCENT", "Percentuali non valide");
+        const s = weights.reduce((a, b) => a + b, 0);
+        must(s === 10000, "PERCENT_SUM", s < 10000 ? `Percentuali al ${fmtPerc(s)}: mancano ${fmtPerc(10000 - s)}` : `Percentuali al ${fmtPerc(s)}: ${fmtPerc(s - 10000)} in più`); break;
+      }
+      case "exact": {
+        weights = es.map(e => e.value);
+        must(weights.every(w => Number.isInteger(w) && w >= 0), "BAD_EXACT", "Importi non validi");
+        const s = weights.reduce((a, b) => a + b, 0);
+        must(s === amount, "EXACT_SUM", s < amount ? `Mancano ${fmtVal(currency, amount - s)} da assegnare` : `Gli importi superano il totale di ${fmtVal(currency, s - amount)}`); break;
+      }
+      default: throw new ErroreValidazione("BAD_MODE", "Divisione non valida");
+    }
+    const owedEUR = allocate(cv.amountEUR, weights, offset);
+    return {
+      id, kind: "expense", description: inp.description ?? "", category: inp.category ?? "altro",
+      currency, amountOrig: amount, rate: cv.rate, rateOverride: cv.override, amountEUR: cv.amountEUR,
+      payers: pp.map((p, i) => ({ person: p.person, orig: p.orig, eur: paidEUR[i] })),
+      shares: es.map((e, i) => ({ person: e.person, eur: owedEUR[i] })), mode: split.mode,
+      input: { payers: payers.map(p => ({ person: p.person, amount: p.amount ?? (payers.length === 1 ? amount : undefined) })), split: { mode: split.mode, entries: es.map(e => ({ person: e.person, value: e.value })) } },
+      deleted: false,
+    };
+  }
+  function buildSettlement(inp, persone = IDS) {
+    const { id, from, to, currency, amount, rate, amountEURoverride } = inp;
+    must(persone.includes(from) && persone.includes(to), "BAD_PERSON", "Persona sconosciuta");
+    must(from !== to, "SAME_PERSON", "Chi dà e chi riceve devono essere diversi");
+    const cv = converti(currency, amount, rate, amountEURoverride);
+    return { id, kind: "settlement", from, to, description: `Rimborso ${nome(from)} → ${nome(to)}`, currency, amountOrig: amount, rate: cv.rate, rateOverride: cv.override, amountEUR: cv.amountEUR, deleted: false };
+  }
+  function computeBalances(voci, persone = IDS) {
+    const bal = Object.fromEntries(persone.map(p => [p, 0]));
+    for (const v of voci) {
+      if (v.deleted) continue;
+      if (v.kind === "expense") { for (const p of v.payers) bal[p.person] += p.eur; for (const s of v.shares) bal[s.person] -= s.eur; }
+      else if (v.kind === "settlement") { bal[v.from] += v.amountEUR; bal[v.to] -= v.amountEUR; }
+    }
+    return bal;
+  }
+  function minimalTransfers(bal) {
+    const cr = [], db = [];
+    for (const [p, v] of Object.entries(bal)) { if (v > 0) cr.push({ p, v }); else if (v < 0) db.push({ p, v: -v }); }
+    const byVal = (a, b) => b.v - a.v || a.p.localeCompare(b.p), out = [];
+    while (cr.length && db.length) {
+      cr.sort(byVal); db.sort(byVal);
+      const c = cr[0], d = db[0], x = Math.min(c.v, d.v);
+      out.push({ from: d.p, to: c.p, amountEUR: x }); c.v -= x; d.v -= x;
+      if (c.v === 0) cr.shift(); if (d.v === 0) db.shift();
+    }
+    return out;
+  }
+
+  const CITTA = [["Delhi", 28.6139, 77.209], ["Jaisalmer", 26.9157, 70.9083], ["Jodhpur", 26.2389, 73.0243], ["Ranakpur", 25.1186, 73.4709],
+    ["Udaipur", 24.5854, 73.7125], ["Jaipur", 26.9124, 75.7873], ["Agra", 27.1767, 78.0081], ["Varanasi", 25.3176, 82.9739]];
+  function distKm(la1, lo1, la2, lo2) {
+    const R = 6371, r = x => x * Math.PI / 180, dLa = r(la2 - la1), dLo = r(lo2 - lo1);
+    const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(la1)) * Math.cos(r(la2)) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  function luogoDi(pos, raggioKm = 60) {
+    if (!pos || pos.lat == null) return "Senza posizione";
+    let best = null, bd = Infinity;
+    for (const [n, la, lo] of CITTA) { const d = distKm(pos.lat, pos.lon, la, lo); if (d < bd) { bd = d; best = n; } }
+    return bd <= raggioKm ? best : "Altrove";
+  }
+  const somma = a => a.reduce((x, y) => x + y, 0);
+  function statistiche(voci, o = {}) {
+    const spese = voci.filter(v => v.kind === "expense" && !v.deleted);
+    const totalEUR = somma(spese.map(s => s.amountEUR));
+    const start = o.start || "2026-12-25", durata = o.days || 17, oggi = o.oggi || giornoChiave(Date.now(), 0);
+    const perGiornoM = new Map();
+    for (const s of spese) { const k = giornoChiave(s.when, s.tzMin); perGiornoM.set(k, (perGiornoM.get(k) || 0) + s.amountEUR); }
+    const perGiorno = [...perGiornoM].map(([key, total]) => ({ key, total })).sort((a, b) => b.key.localeCompare(a.key));
+    let trascorsi;
+    if (oggi < start) trascorsi = Math.max(1, perGiornoM.size); else trascorsi = Math.min(durata, giorniTra(start, oggi) + 1);
+    const mediaGiorno = spese.length ? Math.round(totalEUR / trascorsi) : 0;
+    const stima = !spese.length ? null : trascorsi >= durata ? totalEUR : trascorsi >= 3 ? mediaGiorno * durata : null;
+    const raggruppa = fn => { const m = new Map(); for (const s of spese) { const k = fn(s); m.set(k, (m.get(k) || 0) + s.amountEUR); } return [...m].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total || a.key.localeCompare(b.key)); };
+    const inr = spese.filter(s => s.currency === "INR");
+    const inrOrig = somma(inr.map(s => s.amountOrig)), inrEUR = somma(inr.map(s => s.amountEUR));
+    const bal = computeBalances(voci);
+    const perPersona = Object.fromEntries(IDS.map(p => [p, {
+      pagato: somma(spese.map(s => somma(s.payers.filter(x => x.person === p).map(x => x.eur)))),
+      dovuto: somma(spese.map(s => somma(s.shares.filter(x => x.person === p).map(x => x.eur)))), saldo: bal[p] }]));
+    return { numSpese: spese.length, totalEUR, trascorsi, durata, mediaGiorno, stima, perGiorno,
+      perCategoria: raggruppa(s => s.category), perLuogo: raggruppa(s => luogoDi(s.pos)),
+      top: [...spese].sort((a, b) => b.amountEUR - a.amountEUR || a.id.localeCompare(b.id)).slice(0, 5),
+      inr: { count: inr.length, orig: inrOrig, eur: inrEUR, tassoMedio: inrEUR ? Math.round((inrOrig / inrEUR) * 100) / 100 : null, quota: totalEUR ? inrEUR / totalEUR : 0 }, perPersona };
+  }
+
+  const cella = v => { const s = v == null ? "" : String(v); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = (cols, rows) => [cols.map(c => cella(c[0])).join(";"), ...rows.map(r => cols.map(c => cella(c[1](r))).join(";"))].join("\r\n");
+  const dec = c => (c / 100).toFixed(2).replace(".", ",");
+  const quando = v => `${giornoChiave(v.when, v.tzMin)} ${fmtOraSec(v.when, v.tzMin)}`;
+  function csvSpese(voci) {
+    return csv([["id", v => v.id], ["data_ora_locale", quando], ["fuso", v => fmtFuso(v.tzMin)], ["descrizione", v => v.description], ["categoria", v => v.category],
+      ["valuta", v => v.currency], ["importo_originale", v => dec(v.amountOrig)], ["cambio_rupie_per_euro", v => v.rate == null ? "" : String(v.rate).replace(".", ",")],
+      ["importo_eur", v => dec(v.amountEUR)], ["pagato_da", v => v.payers.map(p => `${nome(p.person)}:${dec(p.eur)}`).join(" | ")],
+      ["quote_eur", v => v.shares.map(p => `${nome(p.person)}:${dec(p.eur)}`).join(" | ")], ["divisione", v => v.mode],
+      ["latitudine", v => v.pos ? v.pos.lat : ""], ["longitudine", v => v.pos ? v.pos.lon : ""], ["precisione_m", v => v.pos && v.pos.acc != null ? Math.round(v.pos.acc) : ""],
+      ["posizione_mancante", v => v.pos ? "no" : "sì"], ["inserita_da", v => nome(v.createdBy)], ["versione", v => v.version], ["eliminata", v => v.deleted ? "sì" : "no"]],
+      voci.filter(v => v.kind === "expense").sort((a, b) => a.when - b.when));
+  }
+  function csvRimborsi(voci) {
+    return csv([["id", v => v.id], ["data_ora_locale", quando], ["fuso", v => fmtFuso(v.tzMin)], ["da", v => nome(v.from)], ["a", v => nome(v.to)],
+      ["valuta", v => v.currency], ["importo_originale", v => dec(v.amountOrig)], ["importo_eur", v => dec(v.amountEUR)],
+      ["latitudine", v => v.pos ? v.pos.lat : ""], ["longitudine", v => v.pos ? v.pos.lon : ""], ["inserito_da", v => nome(v.createdBy)], ["eliminato", v => v.deleted ? "sì" : "no"]],
+      voci.filter(v => v.kind === "settlement").sort((a, b) => a.when - b.when));
+  }
+  function csvSaldi(voci) {
+    const st = statistiche(voci);
+    return csv([["persona", r => nome(r.p)], ["pagato_eur", r => dec(r.pagato)], ["dovuto_eur", r => dec(r.dovuto)], ["saldo_eur", r => dec(r.saldo)]], IDS.map(p => ({ p, ...st.perPersona[p] })));
+  }
+  function csvLog(log) {
+    return csv([["data_ora_locale", e => `${giornoChiave(e.at, e.tzMin)} ${fmtOraSec(e.at, e.tzMin)}`], ["autore", e => nome(e.author)], ["azione", e => e.action], ["tipo", e => e.kind],
+      ["riferimento", e => e.ref], ["riassunto", e => e.summary]], [...log].sort((a, b) => a.at - b.at));
+  }
+
+  const MODI = { equal: "parti uguali", exact: "importi precisi", percent: "percentuali", shares: "quote" };
+  function descriviModifica(a, b, catLabel = x => x) {
+    const out = [], q = v => `${giornoChiave(v.when, v.tzMin)} ${fmtOra(v.when, v.tzMin)}`;
+    if (a.kind === "settlement" || b.kind === "settlement") {
+      if (a.from !== b.from || a.to !== b.to) out.push(`Rimborso ${nome(a.from)} → ${nome(a.to)} diventa ${nome(b.from)} → ${nome(b.to)}`);
+    } else {
+      if ((a.description || "") !== (b.description || "")) out.push(`Descrizione «${a.description || "—"}» → «${b.description || "—"}»`);
+      if (a.category !== b.category) out.push(`Categoria ${catLabel(a.category)} → ${catLabel(b.category)}`);
+    }
+    if (a.currency !== b.currency || a.amountOrig !== b.amountOrig) out.push(`Importo ${fmtVal(a.currency, a.amountOrig)} → ${fmtVal(b.currency, b.amountOrig)}`);
+    if (b.currency === "INR" && a.rate !== b.rate) out.push(`Cambio ${a.rate == null ? "—" : fmtTasso(a.rate)} → ${b.rate == null ? "—" : fmtTasso(b.rate)}`);
+    if (a.amountEUR !== b.amountEUR && !(a.currency === "EUR" && b.currency === "EUR")) out.push(`Totale in euro ${fmtEUR(a.amountEUR)} → ${fmtEUR(b.amountEUR)}`);
+    if (a.kind === "expense" && b.kind === "expense") {
+      const pk = v => v.payers.map(p => `${nome(p.person)} ${fmtEUR(p.eur)}`).join(" + ");
+      const sk = v => v.shares.map(p => `${nome(p.person)} ${fmtEUR(p.eur)}`).join(" + ");
+      if (pk(a) !== pk(b)) out.push(`Chi ha pagato: ${pk(a)} → ${pk(b)}`);
+      if (sk(a) !== sk(b) || a.mode !== b.mode) out.push(`Divisione (${MODI[b.mode] || b.mode}): ${sk(a)} → ${sk(b)}`);
+    }
+    if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
+    if (!a.pos && b.pos) out.push("Posizione aggiunta");
+    else if (a.pos && !b.pos) out.push("Posizione rimossa");
+    else if (a.pos && b.pos && (a.pos.lat !== b.pos.lat || a.pos.lon !== b.pos.lon)) out.push("Posizione modificata");
+    return out;
+  }
+  function aVince(a, b) {
+    if ((a.version || 0) !== (b.version || 0)) return (a.version || 0) > (b.version || 0);
+    if ((a.updatedAt || 0) !== (b.updatedAt || 0)) return (a.updatedAt || 0) > (b.updatedAt || 0);
+    return true;
+  }
+  function unisci(locali, ricevute) {
+    const m = new Map(locali.map(v => [v.id, v])); let nuove = 0, aggiornate = 0;
+    for (const r of ricevute) { const l = m.get(r.id); if (!l) { m.set(r.id, r); nuove++; } else if (!aVince(l, r)) { m.set(r.id, r); aggiornate++; } }
+    return { voci: [...m.values()], nuove, aggiornate };
+  }
+  function unisciLog(a, b) {
+    const m = new Map(a.map(e => [e.id, e])); let nuovi = 0;
+    for (const e of b) if (!m.has(e.id)) { m.set(e.id, e); nuovi++; }
+    return { log: [...m.values()].sort((x, y) => x.at - y.at), nuovi };
+  }
+
+  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
+    fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
+})(typeof window !== "undefined" ? window : globalThis);
