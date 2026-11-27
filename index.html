@@ -17,22 +17,24 @@
   h1 { font-size: 20px; margin: 14px 0 4px; }
   h2 { font-size: 16px; margin: 0 0 8px; }
   .card { background:#fff; border-radius:12px; padding:12px; margin:12px 0; box-shadow:0 1px 2px #0002; }
-  button { font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#0f766e; color:#fff; margin:4px 6px 4px 0; }
-  button.sec { background:#e4e4e7; color:#18181b; }
+  button, label.btn { display:inline-block; font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#0f766e; color:#fff; margin:4px 6px 4px 0; }
+  button.sec, label.btn.sec { background:#e4e4e7; color:#18181b; }
   button.rec { background:#b91c1c; }
   button:disabled { opacity:.4; }
-  input[type=text] { font-size:16px; width:100%; box-sizing:border-box; padding:10px; border:1px solid #d4d4d8; border-radius:10px; }
+  input[type=text], select { font-size:16px; width:100%; box-sizing:border-box; padding:10px; border:1px solid #d4d4d8; border-radius:10px; margin:4px 0; }
   pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:#f4f4f5; padding:8px; border-radius:8px; margin:6px 0; }
   .ok { color:#15803d; font-weight:600; } .ko { color:#b91c1c; font-weight:600; }
   .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#e4e4e7; }
   .row { border-top:1px solid #e4e4e7; padding:8px 0; font-size:14px; }
+  .banner { background:#fef3c7; border-radius:8px; padding:8px; margin:8px 0; font-size:14px; }
   audio { width:100%; margin-top:6px; }
   small { color:#52525b; }
 </style>
 </head>
 <body>
 <h1>Prova PWA — diario di viaggio</h1>
-<small>Versione <span id="ver"></span>. Questa pagina salva tutto solo sul telefono.</small>
+<small>Versione in esecuzione: <b id="ver"></b>. Tutto resta solo sul telefono.</small>
+<div id="updBanner"></div>
 
 <div class="card">
   <h2>0. Stato</h2>
@@ -42,19 +44,33 @@
 <div class="card">
   <h2>1. Posizione (GPS)</h2>
   <button id="gpsBtn">Leggi posizione</button>
+  <button id="walkBtn" class="sec">Prova passeggiata (ogni 20 s)</button>
   <pre id="gpsOut">—</pre>
+  <div id="gpsHist"></div>
 </div>
 
 <div class="card">
-  <h2>2. Registrazione audio</h2>
+  <h2>2. Registrazione audio (salvataggio a pezzi)</h2>
+  <small>Formato</small><select id="mimeSel"></select>
+  <small>Qualità</small>
+  <select id="bpsSel">
+    <option value="0">Predefinita del telefono</option>
+    <option value="32000">Voce leggera (32 kbps)</option>
+    <option value="64000">Voce buona (64 kbps)</option>
+  </select>
   <button id="recBtn" class="rec">● Registra</button>
   <button id="stopBtn" class="sec" disabled>■ Stop</button>
-  <div id="recInfo"><small>Durante la registrazione prova a bloccare lo schermo o cambiare app (vedi test 5).</small></div>
+  <div id="recInfo"><small>Ogni secondo l'audio viene scritto sul telefono.</small></div>
+  <div>
+    <button id="measBtn" class="sec">Misura durate reali</button>
+    <label class="btn sec" for="impFile">Importa audio (Memo Vocali)</label>
+    <input type="file" id="impFile" accept="audio/*" multiple style="display:none">
+  </div>
   <div id="recList"></div>
 </div>
 
 <div class="card">
-  <h2>3. Note di testo (salvate con ora e posizione)</h2>
+  <h2>3. Note di testo (con ora e posizione)</h2>
   <input type="text" id="noteTxt" placeholder="Scrivi una nota di prova">
   <button id="noteBtn">Salva nota</button>
   <div id="noteList"></div>
@@ -68,6 +84,7 @@
 
 <div class="card">
   <h2>5. Report da incollare nella chat</h2>
+  <small>Il report non contiene le coordinate.</small><br>
   <button id="repBtn">Genera report</button>
   <button id="clrBtn" class="sec">Cancella dati di prova</button>
   <pre id="repOut">—</pre>
