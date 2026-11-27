@@ -223,3 +223,18 @@ body.blocca{overflow:hidden}
 .pagina .barra-btn.due .btn.t{width:auto}
 .pagina .barra-btn.due .btn[hidden]{display:none!important}
 .pagina .barra-btn.due:has(.btn.t[hidden]){grid-template-columns:minmax(0,1fr)}
+
+/* ===== Doppia valuta, totale fisso, numero grande ===== */
+.v-eur{color:var(--indigo)}
+.v-inr{color:var(--aink)}
+.dop{display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.dop .v-inr{font-size:var(--t-sec)}
+.trasf .dop{align-items:flex-start}
+.riga .dx .v-inr{font-size:var(--t-sec)}
+.hero .num{line-height:.92;row-gap:16px;margin:14px 0 16px}
+.pg-head{position:sticky;top:0;z-index:7;background:var(--bg);padding-bottom:10px;box-shadow:0 1px 0 var(--line)}
+.pg-head .top{position:static}
+.tot-fisso{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:8px var(--m) 0;padding:10px 14px;background:var(--tint)}
+.tot-fisso .tl{font-size:var(--t-note);color:var(--text)}
+.tot-fisso b{font-size:20px;letter-spacing:-.03em}
+.tot-fisso .tv{color:var(--text)}

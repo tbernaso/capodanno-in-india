@@ -124,11 +124,12 @@
       default: throw new ErroreValidazione("BAD_MODE", "Divisione non valida");
     }
     const owedEUR = allocate(cv.amountEUR, weights, offset);
+    const owedOrig = allocate(amount, weights, offset);
     return {
       id, kind: "expense", description: inp.description ?? "", category: inp.category ?? "altro",
       currency, amountOrig: amount, rate: cv.rate, rateOverride: cv.override, amountEUR: cv.amountEUR,
       payers: pp.map((p, i) => ({ person: p.person, orig: p.orig, eur: paidEUR[i] })),
-      shares: es.map((e, i) => ({ person: e.person, eur: owedEUR[i] })), mode: split.mode,
+      shares: es.map((e, i) => ({ person: e.person, eur: owedEUR[i], orig: owedOrig[i] })), mode: split.mode,
       input: { payers: payers.map(p => ({ person: p.person, amount: p.amount ?? (payers.length === 1 ? amount : undefined) })), split: { mode: split.mode, entries: es.map(e => ({ person: e.person, value: e.value })) } },
       deleted: false,
     };

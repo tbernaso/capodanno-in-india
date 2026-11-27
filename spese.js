@@ -14,6 +14,19 @@ const tz = () => -new Date().getTimezoneOffset();
 const CAMBIO_BASE = 101.71;
 const cambio = () => { const c = D.imp("cambio"); return typeof c === "number" && c > 0 ? c : CAMBIO_BASE; };
 const inpVal = v => v % 100 === 0 ? String(v / 100) : M.importoInput(v);
+// equivalente indicativo in rupie (a rupie intere) di un importo in centesimi di euro
+const rup = eur => Math.round(eur * cambio() / 100) * 100;
+const dop = (eur, inr, ap) => `<span class="dop"><span class="v-eur">${M.fmtEUR(eur)}</span><span class="v-inr">${ap ? "≈ " : ""}${M.fmtINR(inr)}</span></span>`;
+const dopSegno = eur => `<span class="dop"><span class="v-eur">${M.fmtSegno(eur)}</span><span class="v-inr">≈ ${eur > 0 ? "+" : eur < 0 ? "−" : ""}${M.fmtINR(Math.abs(rup(eur)))}</span></span>`;
+function coppie(v) {
+  const inr = v.currency === "INR";
+  const so = inr ? (v.shares.every(x => Number.isInteger(x.orig)) ? v.shares.map(x => x.orig) : M.allocate(v.amountOrig, v.shares.map(x => x.eur))) : v.shares.map(x => rup(x.eur));
+  return {
+    tot: dop(v.amountEUR, inr ? v.amountOrig : rup(v.amountEUR), !inr),
+    payers: (v.payers || []).map(p => ({ person: p.person, h: dop(p.eur, inr ? p.orig : rup(p.eur), !inr) })),
+    shares: v.shares.map((x, i) => ({ person: x.person, h: dop(x.eur, so[i], !inr) })),
+  };
+}
 
 const CATEGORIE = [
   ["alloggio", "Alloggio", "casa"], ["ristoranti", "Ristoranti", "tazza"], ["street", "Street food e bar", "sacchetto"], ["spesa", "Spesa e acqua", "carrello"],
@@ -70,9 +83,9 @@ function riga(v) {
   const chiPaga = s ? "Rimborso" : "Pagato da " + elenco(v.payers.map(p => nome(p.person)));
   const luogo = v.pos ? M.luogoDi(v.pos) : "senza posizione";
   const sub = `${M.fmtOra(v.when, v.tzMin)} · ${chiPaga} · ${luogo}`;
-  const orig = v.currency === "INR" ? `<span class="sec">${M.fmtINR(v.amountOrig)}</span>` : "";
+  const orig = `<span class="v-inr">${v.currency === "INR" ? M.fmtINR(v.amountOrig) : "≈ " + M.fmtINR(rup(v.amountEUR))}</span>`;
   const el = v.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminata</span>` : "";
-  return `<div class="riga${v.deleted ? " elim" : ""}" role="button" tabindex="0" data-id="${esc(v.id)}"><span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span><div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${esc(sub)}</span></div><div class="dx"><span class="imp">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div>`;
+  return `<div class="riga${v.deleted ? " elim" : ""}" role="button" tabindex="0" data-id="${esc(v.id)}"><span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span><div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${esc(sub)}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div>`;
 }
 function passa(v) {
   const f = S.filtro;
@@ -114,11 +127,11 @@ function tabSaldi(voci) {
   let h = `<h2>Saldi</h2>`;
   for (const id of M.IDS) {
     const b = bal[id], pp = st.perPersona[id], et = b > 0 ? "deve ricevere" : b < 0 ? "deve dare" : "è in pari";
-    h += `<div class="dato"><span>${esc(nome(id))}<small class="sec bl">${et} · ha pagato ${M.fmtEUR(pp.pagato)}, doveva ${M.fmtEUR(pp.dovuto)}</small></span><b class="${b < 0 ? "neg" : ""}">${M.fmtSegno(b)}</b></div>`;
+    h += `<div class="dato"><span>${esc(nome(id))}<small class="sec bl">${et} · ha pagato ${M.fmtEUR(pp.pagato)}, doveva ${M.fmtEUR(pp.dovuto)}</small></span><b>${dopSegno(b)}</b></div>`;
   }
   h += `<h2>Per pareggiare</h2>`;
   if (!tr.length) h += `<div class="vuoto"><p>${voci.some(v => !v.deleted) ? "Siete in pari." : "Nessun saldo da pareggiare."}</p></div>`;
-  tr.forEach((t, i) => { h += `<div class="trasf"><div><b>${esc(nome(t.from))} → ${esc(nome(t.to))}</b><span class="sec">${M.fmtEUR(t.amountEUR)}</span></div><button type="button" class="btn s sm" data-az="trasf" data-i="${i}">Registra</button></div>`; });
+  tr.forEach((t, i) => { h += `<div class="trasf"><div><b>${esc(nome(t.from))} → ${esc(nome(t.to))}</b>${dop(t.amountEUR, rup(t.amountEUR), true)}</div><button type="button" class="btn s sm" data-az="trasf" data-i="${i}">Registra</button></div>`; });
   h += `<button type="button" class="btn s piu-b" data-az="nuovo-rimborso">Nuovo rimborso</button>`;
   const rimb = voci.filter(v => v.kind === "settlement" && !v.deleted).sort((a, b) => b.when - a.when);
   if (rimb.length) h += `<h2>Rimborsi registrati</h2><div class="lista">${rimb.map(riga).join("")}</div>`;
@@ -131,9 +144,9 @@ function barre(items, fmt) {
 function tabDashboard(voci) {
   const st = M.statistiche(voci, { oggi: oggi() });
   if (!st.numSpese) return `<div class="vuoto"><p>Quando ci sono spese, qui trovi i dati chiave.</p></div>`;
-  let h = `<h2>In sintesi</h2>` + datoRiga("Totale speso", M.fmtEUR(st.totalEUR)) + datoRiga("Media al giorno", M.fmtEUR(st.mediaGiorno)) +
-    (st.stima != null ? datoRiga("Stima a fine viaggio", M.fmtEUR(st.stima)) : "") + datoRiga("Spese registrate", String(st.numSpese));
-  h += `<h2>Per persona</h2>` + M.IDS.map(id => { const p = st.perPersona[id]; return `<div class="dato"><span>${esc(nome(id))}<small class="sec bl">doveva ${M.fmtEUR(p.dovuto)}</small></span><b>${M.fmtEUR(p.pagato)}</b></div>`; }).join("") +
+  let h = `<h2>In sintesi</h2>` + datoRiga("Totale speso", dop(st.totalEUR, rup(st.totalEUR), true)) + datoRiga("Media al giorno", dop(st.mediaGiorno, rup(st.mediaGiorno), true)) +
+    (st.stima != null ? datoRiga("Stima a fine viaggio", dop(st.stima, rup(st.stima), true)) : "") + datoRiga("Spese registrate", String(st.numSpese));
+  h += `<h2>Per persona</h2>` + M.IDS.map(id => { const p = st.perPersona[id]; return `<div class="dato"><span>${esc(nome(id))}<small class="sec bl">doveva ${M.fmtEUR(p.dovuto)}</small></span><b>${dop(p.pagato, rup(p.pagato), true)}</b></div>`; }).join("") +
     `<p class="nota nota-m">Il numero a destra è quanto ha pagato.</p>`;
   h += `<h2>Per categoria</h2>` + barre(st.perCategoria.map(c => ({ label: catLabel(c.key), total: c.total })), M.fmtEUR);
   const gg = [...st.perGiorno].sort((a, b) => a.key.localeCompare(b.key));
@@ -157,7 +170,7 @@ function render() {
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
       <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>speso in totale</small></div>
-      <p class="sec hero-s">${esc(sotto)}</p></section>
+      <p class="sec hero-s">${esc(sotto)}</p>${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(st.totalEUR))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
@@ -244,9 +257,10 @@ const pagan = el => M.IDS.filter(p => $(`[data-pay="${p}"]`, el).checked);
 const resetPay = el => $$("[data-payamt]", el).forEach(i => { delete i.dataset.man; i.value = ""; });
 const resetPart = el => $$("[data-partval]", el).forEach(i => { delete i.dataset.man; i.value = ""; });
 // Completa da sola i campi non toccati: il resto va diviso tra quelli che l'utente non ha ancora scritto
+const modoPay = el => ($("input[name=pm]:checked", el) || { value: "exact" }).value;
 function ricalcola(el, tipo) {
   const imp = leggiImporto(el); if (imp.errore) return;
-  const modo = tipo === "pay" ? "exact" : modoDi(el);
+  const modo = tipo === "pay" ? modoPay(el) : modoDi(el);
   if (tipo === "part" && (modo === "equal" || modo === "shares")) return;
   const ids = tipo === "pay" ? pagan(el) : parti(el);
   if (tipo === "pay" && ids.length < 2) return;
@@ -275,11 +289,22 @@ function sincronizza(el) {
   });
   const nd = $("[data-nota-div]", el); if (nd) nd.hidden = !(modo === "exact" || modo === "percent");
   const np = $("[data-nota-pay]", el); if (np) np.hidden = nPay < 2;
+  const pmw = $("[data-w=paymode]", el); if (pmw) pmw.hidden = nPay < 2;
+  const mp = modoPay(el);
+  M.IDS.forEach(p => { const lab = $(`[data-pp="${p}"]`, el); if (lab) lab.textContent = mp === "percent" ? `Percentuale pagata da ${nome(p)}` : `Importo pagato da ${nome(p)} (${inr ? "₹" : "€"})`; });
   syncValuta(el);
 }
 function leggiPagatori(el, imp) {
   const pag = pagan(el); if (!pag.length) return { errore: "Scegli chi ha pagato." };
   if (pag.length === 1) return { payers: [{ person: pag[0] }] };
+  if (modoPay(el) === "percent") {
+    const ws = []; let tp = 0;
+    for (const p of pag) { const v = M.parsePerc($(`[data-payamt="${p}"]`, el).value); if (v == null) return { errore: `Scrivi la percentuale pagata da ${nome(p)} (es. 50).` }; tp += v; ws.push(v); }
+    if (tp !== 10000) return { errore: tp < 10000 ? `Percentuali al ${M.fmtPerc(tp)}: mancano ${M.fmtPerc(10000 - tp)}.` : `Percentuali al ${M.fmtPerc(tp)}: ${M.fmtPerc(tp - 10000)} in più.` };
+    const am = M.allocate(imp.amount, ws, 0), con = pag.map((p, i) => ({ person: p, amount: am[i] })).filter(p => p.amount > 0);
+    if (!con.length) return { errore: "Scegli chi ha pagato." };
+    return { payers: con };
+  }
   const payers = []; let tot = 0;
   for (const p of pag) {
     const v = M.parseImporto($(`[data-payamt="${p}"]`, el).value);
@@ -313,16 +338,25 @@ function leggiSpesa(el, id) {
   } catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message + "." }; throw e; }
 }
 function riepilogoHtml(s) {
-  let h = datoRiga("Totale", M.fmtEUR(s.amountEUR));
-  if (s.currency === "INR") h += datoRiga("In rupie", `${M.fmtINR(s.amountOrig)}<small class="sec bl">cambio ${M.fmtTasso(s.rate)}${s.rateOverride ? " (cambio reale)" : ""}</small>`);
+  const c = coppie(s), inr = s.currency === "INR";
+  let h = datoRiga("Totale", c.tot);
+  h += datoRiga("Cambio", `${M.fmtTasso(inr ? s.rate : cambio())} ₹ per 1 €${inr ? "" : '<small class="sec bl">indicativo: la spesa è in euro</small>'}`);
   h += datoRiga("Descrizione", esc(s.description || "—"));
-  h += `<p class="rl">Pagato da</p>` + s.payers.map(p => datoRiga(esc(nome(p.person)), M.fmtEUR(p.eur))).join("");
-  h += `<p class="rl">Ognuno deve</p>` + s.shares.map(p => datoRiga(esc(nome(p.person)), M.fmtEUR(p.eur))).join("");
+  h += `<p class="rl">Pagato da</p>` + c.payers.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
+  h += `<p class="rl">Ognuno deve</p>` + c.shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
   return h + `<p class="esito ok">${ic("spunta", "g")}<span>I conti tornano.</span></p>`;
+}
+// totale fisso in alto: importo scritto e controvalore
+function aggTot(el) {
+  const bx = $("[data-tot]", el); if (!bx) return;
+  const imp = leggiImporto(el);
+  if (imp.errore) { bx.innerHTML = `<span class="tl">Totale</span><b class="tv">—</b>`; return; }
+  const inr = imp.cur === "INR", eur = M.converti(imp.cur, imp.amount, imp.rate, imp.eurOverride).amountEUR;
+  bx.innerHTML = `<span class="tl">Totale</span><b class="v-${inr ? "inr" : "eur"}">${inr ? M.fmtINR(imp.amount) : M.fmtEUR(imp.amount)}</b><b class="v-${inr ? "eur" : "inr"}">${inr ? M.fmtEUR(eur) : "≈ " + M.fmtINR(rup(eur))}</b>`;
 }
 const PASSI = ["Quanto e cosa", "Chi ha pagato", "Come dividere", "Riepilogo"];
 function aggiorna(el, id) {
-  sincronizza(el);
+  sincronizza(el); aggTot(el);
   const p = el._p, imp = leggiImporto(el);
   $$("[data-passo]", el).forEach(s => { s.hidden = +s.dataset.passo !== p; });
   $$(".passi i", el).forEach((i, k) => { i.className = k + 1 < p ? "fatto" : k + 1 === p ? "on" : ""; });
@@ -332,7 +366,7 @@ function aggiorna(el, id) {
   else if (p === 2) { const x = imp.errore ? imp : leggiPagatori(el, imp); ok = !x.errore; err = x.errore ? x : null; }
   else { const x = leggiSpesa(el, id); ok = !!x.spesa; err = x.spesa ? null : x; sp = x.spesa || null; }
   const m = $(`[data-passo="${p}"] [data-msg]`, el); if (m) m.innerHTML = err ? esito(err) : "";
-  if (p === 3) $("[data-prev]", el).innerHTML = sp ? `<p class="rl">Ognuno deve</p>` + sp.shares.map(x => datoRiga(esc(nome(x.person)), M.fmtEUR(x.eur))).join("") : "";
+  if (p === 3) $("[data-prev]", el).innerHTML = sp ? `<p class="rl">Ognuno deve</p>` + coppie(sp).shares.map(x => datoRiga(esc(nome(x.person)), x.h)).join("") : "";
   if (p === 4) {
     $("[data-riep]", el).innerHTML = sp ? riepilogoHtml(sp) : esito(err || { errore: "Controlla i passi precedenti." });
   }
@@ -348,8 +382,8 @@ function paginaSpesa(vecchio) {
   const split = inp ? inp.split : { mode: "equal", entries: M.IDS.map(p => ({ person: p })) };
   const valFmt = (mode, v) => v == null ? "" : mode === "shares" ? String(v) : mode === "percent" ? M.percInput(v) : inpVal(v);
   const man = nuovo ? "" : ' data-man="1"';
-  const html = `${topBar(nuovo ? "Nuova spesa" : "Modifica spesa")}
-    <div class="passi" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="passo-t" data-pt></p>
+  const html = `<div class="pg-head">${topBar(nuovo ? "Nuova spesa" : "Modifica spesa")}
+    <div class="passi" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="passo-t" data-pt></p><div class="tot-fisso" data-tot></div></div>
     <div class="forma passo">
     <div data-passo="1">
       ${bloccoImporto("01", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : "")}
@@ -359,9 +393,10 @@ function paginaSpesa(vecchio) {
       <div data-msg></div></div>
     <div data-passo="2" hidden>
       <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi ha pagato</h2><div class="campi">
+        <div class="tabs val" data-w="paymode" hidden role="tablist"><input class="sr" type="radio" name="pm" id="pm-ex" value="exact" checked><label for="pm-ex"><span>Importo esatto</span></label><input class="sr" type="radio" name="pm" id="pm-pc" value="percent"><label for="pm-pc"><span>Percentuale</span></label></div>
         ${M.IDS.map(p => { const e = payers.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-pay="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}${p === me ? " (tu)" : ""}</span></label></div>
-          <label class="campo" data-w="pay-${p}" hidden><span data-vl="Importo pagato da ${esc(nome(p))} (%)"></span><input data-payamt="${p}"${e && payers.length > 1 && e.amount != null ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}
-        <p class="nota nota-m" data-nota-pay hidden>Scrivi quanto ha pagato ciascuno: l’ultimo importo si compila da solo.</p></div></section>
+          <label class="campo" data-w="pay-${p}" hidden><span data-pp="${p}"></span><input data-payamt="${p}"${e && payers.length > 1 && e.amount != null ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}
+        <p class="nota nota-m" data-nota-pay hidden>Scrivi quanto ha pagato ciascuno: l’ultimo valore si compila da solo.</p></div></section>
       <div data-msg></div></div>
     <div data-passo="3" hidden>
       <section class="blocco"><h2 class="sez"><span class="ix">01</span>Come dividere</h2><div class="campi">
@@ -394,6 +429,7 @@ function paginaSpesa(vecchio) {
     el.addEventListener("change", e => {
       const t = e.target;
       if (t.name === "val") { syncValuta(el); resetPay(el); if (modoDi(el) === "exact") resetPart(el); ricalcola(el, "pay"); ricalcola(el, "part"); }
+      if (t.name === "pm") { resetPay(el); sincronizza(el); ricalcola(el, "pay"); }
       if (t.matches("[data-pay]")) { resetPay(el); sincronizza(el); ricalcola(el, "pay"); }
       if (t.matches("[data-part],[data-f=modo]")) { resetPart(el); sincronizza(el); seminaPart(el); }
       aggiorna(el, id);
@@ -448,7 +484,7 @@ function paginaRimborso(sugg, vecchio) {
   };
   const agg = el => {
     syncValuta(el); const r = leggi(el), box = $("[data-riep]", el);
-    box.innerHTML = r.rimb ? datoRiga(esc(`${nome(r.rimb.from)} → ${nome(r.rimb.to)}`), M.fmtEUR(r.rimb.amountEUR)) + (r.rimb.currency === "INR" ? datoRiga("In rupie", `${M.fmtINR(r.rimb.amountOrig)}<small class="sec bl">cambio ${M.fmtTasso(r.rimb.rate)}</small>`) : "") + `<p class="esito ok">${ic("spunta", "g")}<span>Pronto da salvare.</span></p>` : esito(r);
+    box.innerHTML = r.rimb ? datoRiga(esc(`${nome(r.rimb.from)} → ${nome(r.rimb.to)}`), dop(r.rimb.amountEUR, r.rimb.currency === "INR" ? r.rimb.amountOrig : rup(r.rimb.amountEUR), r.rimb.currency !== "INR")) + datoRiga("Cambio", `${M.fmtTasso(r.rimb.currency === "INR" ? r.rimb.rate : cambio())} ₹ per 1 €`) + `<p class="esito ok">${ic("spunta", "g")}<span>Pronto da salvare.</span></p>` : esito(r);
     $("[data-az=salva]", el).disabled = !r.rimb;
   };
   apri(html, el => {
@@ -491,11 +527,11 @@ function apriDettaglio(id) {
   const s = v.kind === "settlement", tot = M.fmtEUR(v.amountEUR);
   let corpo = `<section class="hero"><div class="kk"><span>${s ? "Rimborso" : esc(catLabel(v.category))}</span><span>${v.deleted ? "eliminata" : "versione " + v.version}</span></div>
     <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>${v.currency === "INR" ? esc(M.fmtINR(v.amountOrig)) + " al cambio " + esc(M.fmtTasso(v.rate)) : "in euro"}</small></div></section>`;
-  if (s) corpo += datoRiga("Da", esc(nome(v.from))) + datoRiga("A", esc(nome(v.to)));
+  if (s) corpo += datoRiga("Da", esc(nome(v.from))) + datoRiga("A", esc(nome(v.to))) + datoRiga("Importo", dop(v.amountEUR, v.currency === "INR" ? v.amountOrig : rup(v.amountEUR), v.currency !== "INR"));
   else {
     corpo += datoRiga("Descrizione", esc(v.description || "—")) + datoRiga("Categoria", esc(catLabel(v.category)));
-    corpo += `<h2>Chi ha pagato</h2>` + v.payers.map(p => datoRiga(esc(nome(p.person)), M.fmtEUR(p.eur))).join("");
-    corpo += `<h2>Come si divide <span class="sec">(${esc((MODI.find(m => m[0] === v.mode) || [0, v.mode])[1].toLowerCase())})</span></h2>` + v.shares.map(p => datoRiga(esc(nome(p.person)), M.fmtEUR(p.eur))).join("");
+    corpo += `<h2>Chi ha pagato</h2>` + coppie(v).payers.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
+    corpo += `<h2>Come si divide <span class="sec">(${esc((MODI.find(m => m[0] === v.mode) || [0, v.mode])[1].toLowerCase())})</span></h2>` + coppie(v).shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
   }
   corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v);
   corpo += `<h2>Chi l’ha inserita</h2>` + datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");

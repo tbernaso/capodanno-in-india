@@ -1,4 +1,4 @@
-const CACHE="india-v5";
+const CACHE="india-v6";
 const FILES=["./","index.html","app.js","app.css","base.css","piano-dati.js","scene-data.js","motore.js","dati.js","spese.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","f-delhi-1.jpg","f-guardiamo-1.jpg","f-jaipur-1.jpg","f-jaipur-2.jpg","f-jaipur-3.jpg","f-jaisalmer-1.jpg","f-jaisalmer-2.jpg","f-jodhpur-1.jpg","f-jodhpur-2.jpg","f-jodhpur-3.jpg","f-jodhpur-4.jpg","f-varanasi-1.jpg","f-varanasi-2.jpg","f-varanasi-3.jpg"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
