@@ -100,7 +100,7 @@ function riga(v) {
   const sub = `${M.fmtOra(v.when, v.tzMin)} · ${chiPaga} · ${luogo}`;
   const orig = `<span class="v-inr">${v.currency === "INR" ? M.fmtINR(v.amountOrig) : "≈ " + M.fmtINR(rup(v.amountEUR))}</span>`;
   const el = v.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminata</span>` : "";
-  const lead = v.photo ? `<span class="mini" aria-hidden="true"><img data-foto="${esc(v.photo.id)}" data-mini alt=""></span>` : `<span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span>`;
+  const lead = `<span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span>`;
   return `<div class="riga${v.deleted ? " elim" : ""}" role="button" tabindex="0" data-id="${esc(v.id)}">${lead}<div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${esc(sub)}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div>`;
 }
 function passa(v) {
@@ -235,7 +235,6 @@ function render() {
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
-    caricaMiniature(root);
   } catch (e) { console.log("errore render", e); }
 }
 function azione(az, b) {
@@ -268,7 +267,7 @@ function bloccoImporto(num, titolo, cur, importo) {
   const inr = cur === "INR";
   return `<section class="blocco"><h2 class="sez"><span class="ix">${num}</span>${esc(titolo)}</h2><div class="campi">
     <div class="tabs val" role="tablist"><input class="sr" type="radio" name="val" id="v-inr" value="INR"${inr ? " checked" : ""}><label for="v-inr"><span>Rupie</span></label><input class="sr" type="radio" name="val" id="v-eur" value="EUR"${inr ? "" : " checked"}><label for="v-eur"><span>Euro</span></label></div>
-    <label class="campo"><span data-et="importo"></span><input data-f="importo" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(importo)}"></label>
+    <label class="campo"><span class="req" data-et="importo"></span><input data-f="importo" aria-required="true" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(importo)}"></label>
     <p class="nota nota-m" data-cambio-nota></p></div></section>`;
 }
 function leggiImporto(el) {
@@ -291,9 +290,9 @@ function syncValuta(el) {
 function bloccoQuando(num, tzMin, ms) {
   const k = M.giornoChiave(ms, tzMin);
   return `<section class="blocco" data-g><h2 class="sez"><span class="ix">${num}</span>Quando e dove</h2><div class="campi">
-    <div class="dato"><span>Data e ora</span><b>${esc(M.fmtGiornoBreve(k))}, ${esc(M.fmtOra(ms, tzMin))}</b></div>
+    <div class="dato"><span class="req">Data e ora</span><b>${esc(M.fmtGiornoBreve(k))}, ${esc(M.fmtOra(ms, tzMin))}</b></div>
     <button type="button" class="btn t" data-az="cambia-quando">Cambia data e ora</button>
-    <label class="campo" data-w="quando" hidden><span>Data e ora (${esc(M.fmtFuso(tzMin))})</span><input data-f="quando" type="datetime-local" value="${esc(M.msToWall(ms, tzMin))}" required></label>
+    <label class="campo" data-w="quando" hidden><span class="req">Data e ora (${esc(M.fmtFuso(tzMin))})</span><input data-f="quando" type="datetime-local" value="${esc(M.msToWall(ms, tzMin))}" required></label>
     <div class="dato dato-pos"><span data-pos>Cerco la posizione…</span><button type="button" class="btn t" data-az="pos-riprova" hidden>Riprova</button></div></div></section>`;
 }
 function statoPos(el, pos, cerco) {
@@ -423,7 +422,7 @@ function aggiorna(el, id) {
   const p = el._p, imp = leggiImporto(el);
   $$("[data-passo]", el).forEach(s => { s.hidden = +s.dataset.passo !== p; });
   $$(".passi i", el).forEach((i, k) => { i.className = k + 1 < p ? "fatto" : k + 1 === p ? "on" : ""; });
-  $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]}`;
+  $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]} · * obbligatorio`;
   let ok = false, err = null, sp = null;
   if (p === 1) { ok = !imp.errore; err = imp.errore ? imp : null; }
   else if (p === 2) { const x = imp.errore ? imp : leggiPagatori(el, imp); ok = !x.errore; err = x.errore ? x : null; }
@@ -469,9 +468,9 @@ function paginaSpesa(vecchio) {
     <div data-passo="1">
       ${bloccoImporto("01", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : "")}
       <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cosa</h2><div class="campi">
-        <label class="campo"><span>Descrizione (facoltativa)</span><textarea data-f="descr" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : "")}</textarea></label>
-        <label class="campo sel"><span>Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
-      <section class="blocco"><h2 class="sez"><span class="ix">03</span>Foto (facoltativa)</h2><div class="campi">
+        <label class="campo"><span>Descrizione</span><textarea data-f="descr" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : "")}</textarea></label>
+        <label class="campo sel"><span class="req">Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
+      <section class="blocco"><h2 class="sez"><span class="ix">03</span>Foto</h2><div class="campi">
         <div class="foto-box" data-fbox></div>
         <div class="foto-az" data-fscelte>
           <label class="btn s" for="ft-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="ft-cam" accept="image/*" capture="environment" data-fin>
@@ -480,17 +479,17 @@ function paginaSpesa(vecchio) {
         <p class="nota nota-m">Una foto per spesa, ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div></div></section>
       <div data-msg></div></div>
     <div data-passo="2" hidden>
-      <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi ha pagato</h2><div class="campi">
+      <section class="blocco"><h2 class="sez"><span class="ix">01</span><span class="req">Chi ha pagato</span></h2><div class="campi">
         <div class="tabs val" data-w="paymode" hidden role="tablist"><input class="sr" type="radio" name="pm" id="pm-ex" value="exact" checked><label for="pm-ex"><span>Importo esatto</span></label><input class="sr" type="radio" name="pm" id="pm-pc" value="percent"><label for="pm-pc"><span>Percentuale</span></label></div>
         ${M.IDS.map(p => { const e = payers.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-pay="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}${p === me ? " (tu)" : ""}</span></label></div>
-          <label class="campo" data-w="pay-${p}" hidden><span data-pp="${p}"></span><input data-payamt="${p}"${e && payers.length > 1 && e.amount != null ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}
+          <label class="campo" data-w="pay-${p}" hidden><span class="req" data-pp="${p}"></span><input data-payamt="${p}"${e && payers.length > 1 && e.amount != null ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}
         <p class="nota nota-m" data-nota-pay hidden>Scrivi quanto ha pagato ciascuno: l’ultimo valore si compila da solo.</p></div></section>
       <div data-msg></div></div>
     <div data-passo="3" hidden>
       <section class="blocco"><h2 class="sez"><span class="ix">01</span>Come dividere</h2><div class="campi">
-        <label class="campo sel"><span>Divisione</span><select data-f="modo">${MODI.map(m => `<option value="${m[0]}"${split.mode === m[0] ? " selected" : ""}>${m[1]}</option>`).join("")}</select></label>
+        <label class="campo sel"><span class="req">Divisione</span><select data-f="modo">${MODI.map(m => `<option value="${m[0]}"${split.mode === m[0] ? " selected" : ""}>${m[1]}</option>`).join("")}</select></label>
         ${M.IDS.map(p => { const e = split.entries.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-part="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>
-          <label class="campo" data-w="part-${p}" hidden><span data-pl="${p}"></span><input data-partval="${p}"${e && split.mode !== "equal" ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e ? esc(valFmt(split.mode, e.value)) : ""}"></label>`; }).join("")}
+          <label class="campo" data-w="part-${p}" hidden><span class="req" data-pl="${p}"></span><input data-partval="${p}"${e && split.mode !== "equal" ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e ? esc(valFmt(split.mode, e.value)) : ""}"></label>`; }).join("")}
         <p class="nota nota-m" data-nota-div hidden>Scrivi i valori che conosci: l’ultimo si compila da solo.</p></div></section>
       <div data-msg></div><div data-prev></div></div>
     <div data-passo="4" hidden>
@@ -560,10 +559,10 @@ function paginaRimborso(sugg, vecchio) {
   const da = vecchio ? vecchio.from : sugg ? sugg.from : me, a = vecchio ? vecchio.to : sugg ? sugg.to : M.IDS.find(p => p !== me);
   const cur = vecchio ? vecchio.currency : sugg ? "EUR" : "INR";
   const opt = sel => M.IDS.map(p => `<option value="${p}"${p === sel ? " selected" : ""}>${esc(nome(p))}</option>`).join("");
-  const html = `${topBar(nuovo ? "Nuovo rimborso" : "Modifica rimborso")}<div class="forma">
+  const html = `${topBar(nuovo ? "Nuovo rimborso" : "Modifica rimborso")}<p class="passo-t">* obbligatorio</p><div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi restituisce</h2><div class="campi">
-      <label class="campo sel"><span>Chi dà i soldi</span><select data-f="da">${opt(da)}</select></label>
-      <label class="campo sel"><span>Chi li riceve</span><select data-f="a">${opt(a)}</select></label></div></section>
+      <label class="campo sel"><span class="req">Chi dà i soldi</span><select data-f="da">${opt(da)}</select></label>
+      <label class="campo sel"><span class="req">Chi li riceve</span><select data-f="a">${opt(a)}</select></label></div></section>
     ${bloccoImporto("02", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : sugg ? inpVal(sugg.amountEUR) : "")}
     ${bloccoQuando("03", tzMin, ms)}
     <section class="blocco"><h2 class="sez"><span class="ix">04</span>Riepilogo</h2><div class="riep" data-riep></div></section></div>
@@ -694,7 +693,7 @@ function paginaImpostazioni() {
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}
       <p class="nota nota-m">Ogni modifica porta il nome di chi l’ha fatta.</p></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio rupie ed euro</h2><div class="campi">
-      <label class="campo"><span>Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
+      <label class="campo"><span class="req">Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
       <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">03</span>Dati</h2><div class="campi">
       ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}

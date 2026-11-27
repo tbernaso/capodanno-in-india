@@ -286,3 +286,6 @@ body.blocca{overflow:hidden}
 .pg-foto .marchio{color:var(--paper)}
 .foto-grande{display:grid;place-items:center;padding:8px 0 calc(var(--safe-bottom) + 16px)}
 .foto-grande img{display:block;width:100%;height:auto;max-height:calc(100vh - 140px);object-fit:contain}
+
+/* ===== Campi obbligatori ===== */
+.req::after{content:" *"}
