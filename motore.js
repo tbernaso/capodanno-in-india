@@ -295,8 +295,66 @@
     return [...top, { key: chiaveAltre, total: resto.reduce((a, i) => a + i.total, 0), n: resto.length }];
   }
 
+
+  /* ---------- ricordi del diario: titolo, testo, foto, audio (uno solo o tutti insieme) + sempre data, ora, fuso e posizione ---------- */
+  const MAX_TITOLO = 120, MAX_TESTO = 20000;
+  const fmtDurata = sec => { sec = Math.max(0, Math.round(Number(sec) || 0)); return `${Math.floor(sec / 60)}:${p2(sec % 60)}`; };
+  function elementiRicordo(r) {
+    const e = [];
+    if (r && String(r.title ?? "").trim()) e.push("titolo");
+    if (r && String(r.text ?? "").trim()) e.push("testo");
+    if (r && r.photo && r.photo.id) e.push("foto");
+    if (r && r.audio && r.audio.id) e.push("audio");
+    return e;
+  }
+  function buildMemory(inp) {
+    must(inp && typeof inp.id === "string" && inp.id.length > 0, "BAD_ID", "Ricordo senza identificativo");
+    const title = String(inp.title ?? "").trim(), text = String(inp.text ?? "").trim();
+    must(title.length <= MAX_TITOLO, "TITLE_LONG", `Il titolo è troppo lungo (massimo ${MAX_TITOLO} caratteri)`);
+    must(text.length <= MAX_TESTO, "TEXT_LONG", `Il testo è troppo lungo (massimo ${MAX_TESTO} caratteri)`);
+    must(Number.isInteger(inp.when), "BAD_WHEN", "Data e ora non valide");
+    must(Number.isInteger(inp.tzMin) && Math.abs(inp.tzMin) <= 14 * 60, "BAD_TZ", "Fuso orario non valido");
+    const photo = inp.photo && inp.photo.id ? { id: String(inp.photo.id), w: inp.photo.w, h: inp.photo.h, bytes: inp.photo.bytes } : null;
+    const audio = inp.audio && inp.audio.id ? { id: String(inp.audio.id), dur: inp.audio.dur, bytes: inp.audio.bytes, mime: inp.audio.mime } : null;
+    const r = { id: inp.id, kind: "memory", title, text, photo, audio, when: inp.when, tzMin: inp.tzMin, pos: inp.pos || null, deleted: false };
+    must(elementiRicordo(r).length > 0, "EMPTY", "Aggiungi almeno un titolo, un testo, una foto o un audio.");
+    return r;
+  }
+  function anteprimaRicordo(r) {
+    if (r.title) return r.title;
+    if (r.text) { const t = r.text.replace(/\s+/g, " "); return t.length > 90 ? t.slice(0, 89) + "…" : t; }
+    if (r.audio) return `Nota vocale · ${fmtDurata(r.audio.dur)}`;
+    return "Foto";
+  }
+  function descriviModificaRicordo(a, b) {
+    const out = [], q = v => `${giornoChiave(v.when, v.tzMin)} ${fmtOra(v.when, v.tzMin)}`;
+    if ((a.title || "") !== (b.title || "")) out.push(a.title ? (b.title ? `Titolo «${a.title}» → «${b.title}»` : "Titolo tolto") : `Titolo aggiunto: «${b.title}»`);
+    if ((a.text || "") !== (b.text || "")) out.push(a.text ? (b.text ? "Testo modificato" : "Testo tolto") : "Testo aggiunto");
+    const fa = a.photo && a.photo.id, fb = b.photo && b.photo.id;
+    if (!fa && fb) out.push("Foto aggiunta"); else if (fa && !fb) out.push("Foto rimossa"); else if (fa && fb && fa !== fb) out.push("Foto sostituita");
+    const aa = a.audio && a.audio.id, ab = b.audio && b.audio.id;
+    if (!aa && ab) out.push(`Audio aggiunto (${fmtDurata(b.audio.dur)})`);
+    if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
+    if (!a.pos && b.pos) out.push("Posizione aggiunta");
+    else if (a.pos && !b.pos) out.push("Posizione rimossa");
+    else if (a.pos && b.pos && (a.pos.lat !== b.pos.lat || a.pos.lon !== b.pos.lon)) out.push("Posizione modificata");
+    return out;
+  }
+  function raggruppaPerGiorno(ricordi, crescente = false) {
+    const mp = new Map(), dir = crescente ? 1 : -1;
+    for (const r of ricordi) { const k = giornoChiave(r.when, r.tzMin); if (!mp.has(k)) mp.set(k, []); mp.get(k).push(r); }
+    return [...mp].sort((a, b) => dir * a[0].localeCompare(b[0])).map(([key, items]) => ({ key, items: items.sort((x, y) => dir * (x.when - y.when) || x.id.localeCompare(y.id)) }));
+  }
+  function csvRicordi(ricordi) {
+    return csv([["id", r => r.id], ["data_ora_locale", quando], ["fuso", r => fmtFuso(r.tzMin)], ["titolo", r => r.title], ["testo", r => r.text],
+      ["foto", r => r.photo ? "sì" : "no"], ["audio", r => r.audio ? "sì" : "no"], ["durata_audio_s", r => r.audio ? r.audio.dur : ""],
+      ["latitudine", r => r.pos ? r.pos.lat : ""], ["longitudine", r => r.pos ? r.pos.lon : ""], ["precisione_m", r => r.pos && r.pos.acc != null ? Math.round(r.pos.acc) : ""],
+      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"]],
+      [...ricordi].sort((a, b) => a.when - b.when));
+  }
+
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

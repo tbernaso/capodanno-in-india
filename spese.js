@@ -221,7 +221,7 @@ function tabDashboard(voci) {
 function render() {
   if (!root || !D.pronto) return;
   try {
-    const voci = D.voci(), st = M.statistiche(voci, { oggi: oggi() }), tot = M.fmtEUR(st.totalEUR);
+    const voci = D.conti(), st = M.statistiche(voci, { oggi: oggi() }), tot = M.fmtEUR(st.totalEUR);
     const sotto = st.numSpese ? `${M.fmtEUR(st.mediaGiorno)} al giorno` + (st.stima != null ? ` · stima a fine viaggio ${M.fmtEUR(st.stima)}` : "") : "Nessuna spesa registrata";
     const tabs = [["spese", "Spese"], ["saldi", "Saldi"], ["dash", "Dashboard"]], me = chi();
     const avv = D.persistente ? "" : `<p class="avv-p">${ic("avviso", "g")}Questo telefono non permette di salvare i dati qui. Apri l’app dall’icona sulla Home.</p>`;
@@ -688,7 +688,7 @@ async function condividi(files) {
   return "scaricato";
 }
 function paginaImpostazioni() {
-  const me = chi(), voci = D.voci(), nDemo = voci.filter(v => v.demo).length;
+  const me = chi(), voci = D.conti(), nDemo = voci.filter(v => v.demo).length;
   const html = `${topBar("Impostazioni")}<div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}
       <p class="nota nota-m">Ogni modifica porta il nome di chi l’ha fatta.</p></div></section>
@@ -722,7 +722,7 @@ function paginaImpostazioni() {
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, data = M.giornoChiave(Date.now(), tz());
       try {
         if (az === "registro") paginaRegistro();
-        else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci())], ["rimborsi", M.csvRimborsi(D.voci())], ["saldi", M.csvSaldi(D.voci())], ["registro", M.csvLog(D.log())]].map(([n, t]) => ({ nome: `india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
+        else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci())], ["rimborsi", M.csvRimborsi(D.voci())], ["saldi", M.csvSaldi(D.voci())], ["registro", M.csvLog(D.log())], ["ricordi", M.csvRicordi(D.ricordi())]].map(([n, t]) => ({ nome: `india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
         else if (az === "backup") { const r = await condividi([{ nome: `india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(await D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
         else if (az === "demo") { const n = await inserisciDemo(); toast(n ? `Inserite ${n} voci d’esempio.` : "Le voci d’esempio ci sono già."); chiudi(el); }
         else if (az === "demo-via") { const n = await D.rimuoviDemo(); toast(`Rimosse ${n} voci d’esempio.`); chiudi(el); }
@@ -769,5 +769,6 @@ async function inserisciDemo() {
   return n;
 }
 
+window.UIKit = { $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
 window.SpeseUI = { mount, _s: { S, render, paginaSpesa, apriDettaglio, inserisciDemo, chi, CATEGORIE } };
 })();
