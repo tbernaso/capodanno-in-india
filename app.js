@@ -205,6 +205,7 @@ function vaiATappa(id) {
 function vuoto(id, titolo, frase) { $(id).innerHTML = `<h1>${titolo}</h1><div class="vuoto"><p>${frase}</p></div>`; }
 if (window.SpeseUI) SpeseUI.mount($("#v-spese")); else vuoto("#v-spese", "Spese", "Le spese non si sono caricate: riapri l’app.");
 if (window.DiarioUI) DiarioUI.mount($("#v-diario")); else vuoto("#v-diario", "Diario", "Il diario non si è caricato: riapri l’app.");
+if (window.VocabolarioUI) VocabolarioUI.mount($("#v-vocabolario")); else vuoto("#v-vocabolario", "Vocabolario", "Il vocabolario non si è caricato: riapri l’app.");
 
 renderPiano(); vai("piano");
 requestAnimationFrame(tick);

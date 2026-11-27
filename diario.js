@@ -1,5 +1,5 @@
 
-/* diario.js · schermate del Diario: elenco, nuovo ricordo, dettaglio e modifica.
+/* diario.js · schermate del Diario: elenco, nuovo ricordo (a schede), dettaglio e modifica.
    Un ricordo ha titolo, testo, foto, audio (uno solo o tutti insieme) e sempre data, ora, fuso e posizione.
    Se il GPS non risponde si salva lo stesso e la posizione si aggiunge dopo. L'audio gia' registrato non si cambia: si puo' solo aggiungere a un ricordo che non ne ha. */
 (function () {
@@ -188,8 +188,10 @@ function pulisci(el) {
   if (el._a && el._a.url) { try { URL.revokeObjectURL(el._a.url); } catch {} }
 }
 
-/* ================= FORM: NUOVO RICORDO E MODIFICA ================= */
-const PASSI = ["Titolo e testo", "Foto", "Audio", "Riepilogo"];
+/* ================= FORM: NUOVO RICORDO E MODIFICA (a schede) =================
+   Tre schede (Testo, Foto, Audio) in una sola pagina: si apre quella che si vuole e si compila quello che si vuole.
+   Basta una cosa qualsiasi per poter salvare; le schede non compilate restano vuote. */
+const SCHEDE = [["t", "Testo"], ["f", "Foto"], ["a", "Audio"]];
 const stato = el => ({ title: $("[data-f=titolo]", el).value.trim(), text: $("[data-f=testo]", el).value.trim(), foto: el._foto, audio: el._a.stato === "pronto" ? el._a : null });
 const haFoto = (el, s) => !!s.foto || (s.foto === undefined && !!(el._vec && el._vec.photo));
 const haAudio = (el, s) => !!s.audio || !!(el._vec && el._vec.audio);
@@ -208,34 +210,22 @@ function modificato(el) {
   const r = costruisci(el, el._tz, el._st); if (!r.mem) return true;
   return M.descriviModificaRicordo(el._vec, r.mem).length > 0;
 }
-function riepilogoHtml(m) {
-  let h = "";
-  if (m.title) h += datoRiga("Titolo", esc(m.title));
-  if (m.text) h += datoRiga("Testo", esc(m.text.length > 240 ? m.text.slice(0, 239) + "…" : m.text));
-  if (m.photo) h += datoRiga("Foto", `allegata<small class="sec bl">${m.photo.w} × ${m.photo.h} px</small>`);
-  if (m.audio) h += datoRiga("Audio", `${M.fmtDurata(m.audio.dur)}<small class="sec bl">${kb(m.audio.bytes)} KB</small>`);
-  return h + `<p class="esito ok">${ic("spunta", "g")}<span>Pronto da salvare.</span></p>`;
-}
 function aggiorna(el) {
-  const p = el._p, s = stato(el), st = el._st, tzMin = el._tz, reg = el._a.stato === "registra", vec = el._vec;
-  $$("[data-passo]", el).forEach(x => { x.hidden = +x.dataset.passo !== p; });
-  $$(".passi i", el).forEach((i, k) => { i.className = k + 1 < p ? "fatto" : k + 1 === p ? "on" : ""; });
-  $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]}${p === 4 ? " · * obbligatorio" : ""}`;
-  const parti = []; if (s.title) parti.push("Titolo"); if (s.text) parti.push("Testo"); if (haFoto(el, s)) parti.push("Foto");
-  if (haAudio(el, s)) parti.push(`Audio ${M.fmtDurata(s.audio ? s.audio.dur : vec.audio.dur)}`); if (reg) parti.push("registrazione in corso");
-  $("[data-tot]", el).innerHTML = `<span class="tl">Nel ricordo</span><b>${parti.length ? esc(parti.join(" · ")) : "ancora niente"}</b>`;
-  const hint = $("[data-hint]", el); if (hint) hint.innerHTML = reg ? `<p class="esito nt"><span>Ferma la registrazione per continuare.</span></p>` : "";
-  let ok = !reg;
-  if (p === 4) {
-    const r = costruisci(el, tzMin, st);
-    $("[data-riep]", el).innerHTML = r.mem ? riepilogoHtml(r.mem) : `<p class="esito ko">${ic("avviso", "g")}<span>${esc(r.errore)}</span></p>`;
-    ok = ok && !!r.mem;
-  }
-  const b = $("[data-az=avanti]", el), bi = $("[data-az=indietro-p]", el);
-  b.textContent = p < 4 ? (el._ret ? "Fatto" : "Avanti") : (vec ? "Salva modifiche" : "Salva ricordo"); b.disabled = !ok; bi.hidden = p === 1 || el._ret;
+  const s = stato(el), vec = el._vec, reg = el._a.stato === "registra", sc = $("input[name=rt]:checked", el).value;
+  $$("[data-sc]", el).forEach(x => { x.hidden = x.dataset.sc !== sc; });
+  const ha = { t: !!(s.title || s.text), f: haFoto(el, s), a: haAudio(el, s) };
+  $$("[data-seg]", el).forEach(m => { const k = m.dataset.seg; m.innerHTML = (k === "a" && reg) ? `<span class="rec-dot" role="img" aria-label="in registrazione"></span>` : ha[k] ? ic("spunta", "g") : ""; });
+  const r = costruisci(el, el._tz, el._st), cambiato = !vec || (r.mem && M.descriviModificaRicordo(vec, r.mem).length > 0);
+  let ok = true, msg = "";
+  if (reg) { ok = false; msg = "Ferma la registrazione per poter salvare."; }
+  else if (!r.mem) { ok = false; msg = r.errore; }
+  else if (!cambiato) { ok = false; msg = "Nessuna modifica ancora."; }
+  $("[data-hint]", el).textContent = msg;
+  const h2 = $("[data-hint2]", el); if (h2) h2.innerHTML = reg ? `<p class="esito nt"><span>Puoi cambiare scheda: la registrazione continua. Fermala per poter salvare.</span></p>` : "";
+  const b = $("[data-az=salva]", el); b.textContent = vec ? "Salva modifiche" : "Salva ricordo"; b.disabled = !ok;
 }
 async function salva(el) {
-  const btn = $("[data-az=avanti]", el); btn.disabled = true;
+  const btn = $("[data-az=salva]", el); btn.disabled = true;
   try {
     const st = el._st, vec = el._vec, r = costruisci(el, el._tz, st); if (!r.mem) { aggiorna(el); return; }
     if (!vec && !st.pos) await Promise.race([st.p, sleep(2500)]);
@@ -256,48 +246,47 @@ async function salva(el) {
 }
 function paginaRicordo(vec) {
   const id = vec ? vec.id : D.uuid(), tzMin = vec ? vec.tzMin : tz(), ms = vec ? vec.when : Date.now();
-  const html = `<div class="pg-head">${topBar(vec ? "Modifica ricordo" : "Nuovo ricordo")}<div class="passi" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="passo-t" data-pt></p><div class="tot-fisso mem" data-tot></div></div>
-  <div class="forma passo">
-    <div data-passo="1"><section class="blocco"><h2 class="sez">Titolo e testo</h2><div class="campi">
+  const prima = vec ? ((vec.title || vec.text) ? "t" : vec.photo ? "f" : "a") : "t";
+  const tabs = SCHEDE.map(([k, l]) => `<input class="sr" type="radio" name="rt" id="rt-${k}" value="${k}"${k === prima ? " checked" : ""}><label for="rt-${k}"><span>${l}</span><em data-seg="${k}"></em></label>`).join("");
+  const html = `<div class="pg-head">${topBar(vec ? "Modifica ricordo" : "Nuovo ricordo")}<div class="tabs tabs-r" role="tablist" aria-label="Cosa vuoi aggiungere">${tabs}</div></div>
+  <div class="forma tabf">
+    <p class="nota nota-m">Apri le schede che vuoi e compila quello che ti serve, anche una sola. Le altre restano vuote.</p>
+    <section class="blocco" data-sc="t"><div class="campi">
       <label class="campo"><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
-      <label class="campo"><span>Testo</span><textarea data-f="testo" rows="4" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label>
-      <p class="nota nota-m">Basta anche una sola cosa: titolo, testo, foto o audio.</p></div></section></div>
-    <div data-passo="2" hidden><section class="blocco"><h2 class="sez">Foto</h2><div class="campi">
+      <label class="campo"><span>Testo</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label></div></section>
+    <section class="blocco" data-sc="f" hidden><div class="campi">
       <div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mf-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="mf-cam" accept="image/*" capture="environment" data-fin>
         <label class="btn s" for="mf-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="mf-gal" accept="image/*" data-fin></div>
       <div class="foto-az" data-fcambia hidden><label class="btn s" for="mf-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
-      <p class="nota nota-m">Una foto per ricordo, ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div></div></section></div>
-    <div data-passo="3" hidden><section class="blocco"><h2 class="sez">Audio</h2><div class="campi"><div class="reg-box" data-reg></div><div data-amsg></div><div data-hint></div></div></section></div>
-    <div data-passo="4" hidden>
-      <section class="blocco"><h2 class="sez">Riepilogo</h2><div class="riep" data-riep></div></section>
-      ${bloccoQuando("02", tzMin, ms)}
-      <section class="blocco"><h2 class="sez">Cambia qualcosa</h2><div class="campi">
-        <button type="button" class="btn t" data-az="vai" data-p="1">Titolo e testo</button><button type="button" class="btn t" data-az="vai" data-p="2">Foto</button><button type="button" class="btn t" data-az="vai" data-p="3">Audio</button></div></section></div>
+      <p class="nota nota-m">Una foto per ricordo, ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div></div></section>
+    <section class="blocco" data-sc="a" hidden><div class="campi"><div class="reg-box" data-reg></div><div data-amsg></div><div data-hint2></div></div></section>
+    ${bloccoQuando("", tzMin, ms)}
   </div>
-  <div class="barra-btn due"><button type="button" class="btn t" data-az="indietro-p" hidden>Indietro</button><button type="button" class="btn" data-az="avanti">Avanti</button></div>`;
+  <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="salva">Salva ricordo</button></div>`;
   const st = { pos: vec ? vec.pos : null, p: Promise.resolve(null) };
   apri(html, el => {
-    el._id = id; el._vec = vec || null; el._tz = tzMin; el._st = st; el._p = vec ? 4 : 1; el._ret = false; el._foto = vec ? undefined : null; el._a = { stato: "vuoto" }; el._rec = null;
+    el._id = id; el._vec = vec || null; el._tz = tzMin; el._st = st; el._foto = vec ? undefined : null; el._a = { stato: "vuoto" }; el._rec = null;
     if (vec && vec.audio) {
       el._a = { stato: "esistente", dur: vec.audio.dur, bytes: vec.audio.bytes };
       D.audio(vec.audio.id).then(rec => { if (!el.isConnected) return; if (rec) el._a.src = indirizzoAudio(el, rec); else el._a.manca = true; disegnaAudio(el); }).catch(() => { el._a.manca = true; disegnaAudio(el); });
     }
-    el.addEventListener("click", e => {          // chiudere con modifiche non salvate: si chiede conferma (in fase di cattura, prima della chiusura vera)
+    el.addEventListener("click", e => {          // chiudere con qualcosa di non salvato: si chiede conferma (in fase di cattura, prima della chiusura vera)
       if (!e.target.closest("[data-az=indietro]")) return;
       if (modificato(el) && !window.confirm(vec ? "Chiudere senza salvare le modifiche?" : "Chiudere senza salvare il ricordo?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
       pulisci(el);
     }, true);
     gestisciPos(el, !vec, st); disegnaFoto(el); disegnaAudio(el); aggiorna(el);
     el.addEventListener("input", () => aggiorna(el));
-    el.addEventListener("change", async e => { const t = e.target; if (t.matches("[data-fin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaFoto(el, f); } else aggiorna(el); });
-    const vai = n => { el._p = n; if (n === 4) el._ret = false; el.scrollTop = 0; aggiorna(el); };
+    el.addEventListener("change", async e => {
+      const t = e.target;
+      if (t.matches("[data-fin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaFoto(el, f); }
+      else { if (t.name === "rt") el.scrollTop = 0; aggiorna(el); }
+    });
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
-      const az = b.dataset.az, p = el._p;
-      if (az === "vai") { el._ret = true; el._p = +b.dataset.p; el.scrollTop = 0; aggiorna(el); }
-      else if (az === "indietro-p") vai(Math.max(1, p - 1));
-      else if (az === "avanti") { if (p < 4) vai(el._ret ? 4 : p + 1); else await salva(el); }
+      const az = b.dataset.az;
+      if (az === "salva") await salva(el);
       else if (az === "foto-togli") { el._foto = null; $("[data-fmsg]", el).innerHTML = ""; disegnaFoto(el); aggiorna(el); }
       else if (az === "reg-avvia") await avviaReg(el);
       else if (az === "reg-ferma") ferma(el);

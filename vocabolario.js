@@ -1,0 +1,46 @@
+/* vocabolario.js · la sezione Vocabolario: elenco con ricerca e categorie, e la scheda grande da mostrare a chi hai davanti. Tutto offline. */
+(function () {
+"use strict";
+const V = window.VOC, K = window.UIKit;
+if (!V || !K) return;
+const { $, $$, esc, ic, apri, topBar } = K;
+const S = { cat: "tutte", q: "" };
+let root = null;
+
+function riga(i) {
+  const v = V.VOCI[i];
+  return `<div class="riga voc" role="button" tabindex="0" data-v="${i}"><div class="m"><b>${esc(v.it)}</b><span class="hi" lang="hi">${esc(v.hi)}</span><span class="sec">${esc(v.pr)}</span></div>${ic("avanti", "chev")}</div>`;
+}
+function lista() {
+  const box = $("[data-lista]", root); if (!box) return;
+  const ids = V.cerca(S.q, S.cat), nomi = Object.fromEntries(V.CATEGORIE);
+  if (!ids.length) { box.innerHTML = `<div class="vuoto"><p>Nessun risultato${S.q.trim() ? " per «" + esc(S.q.trim()) + "»" : ""}.</p></div>`; return; }
+  const gruppi = [];
+  for (const i of ids) { const c = V.VOCI[i].cat; let g = gruppi.find(x => x.c === c); if (!g) { g = { c, items: [] }; gruppi.push(g); } g.items.push(i); }
+  let h = `<p class="nota nota-m" role="status">${ids.length} ${ids.length === 1 ? "risultato" : "risultati"}</p>`;
+  for (const g of gruppi) h += (gruppi.length > 1 ? `<h2 class="gh"><span>${esc(nomi[g.c])}</span><span class="sec">${g.items.length}</span></h2>` : "") + `<div class="lista">${g.items.map(riga).join("")}</div>`;
+  box.innerHTML = h;
+}
+function mostra(i) {
+  const v = V.VOCI[i];
+  apri(`${topBar("Da mostrare")}<div class="voc-g"><p class="voc-it">${esc(v.it)}</p><p class="voc-hi${v.hi.length > 14 ? " l" : ""}" lang="hi">${esc(v.hi)}</p><p class="voc-pr">${esc(v.pr)}</p>${v.nota ? `<p class="nota voc-nota">${esc(v.nota)}</p>` : ""}<p class="nota voc-nota">Puoi mostrare lo schermo a chi hai davanti.</p></div>`);
+}
+function mount(el) {
+  root = el; root.classList.add("sp");
+  const opz = [["tutte", "Tutte le categorie"]].concat(V.CATEGORIE).map(([k, l]) => `<option value="${k}"${k === S.cat ? " selected" : ""}>${esc(l)}</option>`).join("");
+  const n = V.VOCI.length;
+  root.innerHTML = `<div class="top"><span class="marchio"><span>Vocabolario</span></span><span class="vc"></span></div>
+    <section class="hero"><div class="kk"><span>04 / Vocabolario</span><span>Hindi</span></div>
+    <div class="num" style="--c:${String(n).length}"><span>${n}</span><small>parole e frasi</small></div></section>
+    <label class="campo"><span>Cerca</span><input data-q type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder=" " value="${esc(S.q)}"></label>
+    <label class="campo sel"><span>Categoria</span><select data-cat>${opz}</select></label>
+    <details class="leg-v"><summary>Come si legge la pronuncia</summary><ul>${V.LEGENDA.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>
+    <div data-lista></div>`;
+  lista();
+  root.addEventListener("input", e => { if (e.target.matches("[data-q]")) { S.q = e.target.value; lista(); } });
+  root.addEventListener("change", e => { if (e.target.matches("[data-cat]")) { S.cat = e.target.value; lista(); } });
+  root.addEventListener("click", e => { const r = e.target.closest("[data-v]"); if (r && root.contains(r)) mostra(+r.dataset.v); });
+  root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-v]")) { e.preventDefault(); mostra(+e.target.dataset.v); } });
+}
+window.VocabolarioUI = { mount, _s: { S, lista, mostra } };
+})();
