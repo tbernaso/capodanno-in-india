@@ -37,6 +37,21 @@ const CATEGORIE = [
 const catLabel = id => (CATEGORIE.find(c => c[0] === id) || [0, id])[1];
 const catIcon = id => (CATEGORIE.find(c => c[0] === id) || [0, 0, "altro"])[2];
 const MODI = [["equal", "In parti uguali"], ["exact", "Importi precisi"], ["percent", "Percentuali"], ["shares", "Quote"]];
+const urlFoto = new Map();   // id foto -> data URL, per non rileggere l'archivio a ogni disegno
+async function srcFoto(id) { if (!id) return null; if (urlFoto.has(id)) return urlFoto.get(id); const r = await D.foto(id); if (r) { urlFoto.set(id, r.data); if (urlFoto.size > 40) urlFoto.delete(urlFoto.keys().next().value); } return r ? r.data : null; }
+const urlMini = new Map();   // miniature: poche migliaia di byte, si tengono tutte
+async function srcMini(id) { if (urlMini.has(id)) return urlMini.get(id); const t = await D.miniatura(id); if (t) urlMini.set(id, t); return t; }
+// le immagini con data-mini (elenchi) usano SOLO la miniatura; le altre (dettaglio, foto grande) la foto intera
+async function caricaMiniature(radice) {
+  await Promise.all($$("img[data-foto]", radice).map(async img => {
+    const id = img.dataset.foto, src = img.hasAttribute("data-mini") ? await srcMini(id) : await srcFoto(id), box = img.closest(".mini, .foto-d");
+    if (src) { img.src = src; if (box) box.classList.remove("manca"); } else if (box) box.classList.add("manca");
+  }));
+}
+function apriFotoGrande(id, titolo) {
+  const html = `<div class="top"><button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi la foto">${ic("chiudi")}</button><span class="marchio"><span>${esc(titolo)}</span></span><span class="vc"></span></div><div class="foto-grande"><img data-foto="${esc(id)}" alt="Foto della spesa «${esc(titolo)}»"></div>`;
+  const el = apri(html, e => caricaMiniature(e)); el.classList.add("pg-foto"); return el;
+}
 const titoloVoce = v => v.kind === "settlement" ? `Rimborso ${nome(v.from)} → ${nome(v.to)}` : (v.description || catLabel(v.category));
 
 const chi = () => { try { const v = localStorage.getItem("chi"); return M.IDS.includes(v) ? v : null; } catch { return null; } };
@@ -85,7 +100,8 @@ function riga(v) {
   const sub = `${M.fmtOra(v.when, v.tzMin)} · ${chiPaga} · ${luogo}`;
   const orig = `<span class="v-inr">${v.currency === "INR" ? M.fmtINR(v.amountOrig) : "≈ " + M.fmtINR(rup(v.amountEUR))}</span>`;
   const el = v.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminata</span>` : "";
-  return `<div class="riga${v.deleted ? " elim" : ""}" role="button" tabindex="0" data-id="${esc(v.id)}"><span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span><div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${esc(sub)}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div>`;
+  const lead = v.photo ? `<span class="mini" aria-hidden="true"><img data-foto="${esc(v.photo.id)}" data-mini alt=""></span>` : `<span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span>`;
+  return `<div class="riga${v.deleted ? " elim" : ""}" role="button" tabindex="0" data-id="${esc(v.id)}">${lead}<div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${esc(sub)}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div>`;
 }
 function passa(v) {
   const f = S.filtro;
@@ -141,19 +157,64 @@ function barre(items, fmt) {
   const max = Math.max(1, ...items.map(i => i.total));
   return items.map(i => `<div class="bar"><div class="bt"><span>${esc(i.label)}</span><b>${fmt(i.total)}</b></div><div class="bb"><i style="width:${Math.max(2, Math.round(i.total / max * 100))}%"></i></div></div>`).join("");
 }
+/* ---------- grafici: scelti in base al tipo di dato ---------- */
+const COL = ["var(--indigo)", "var(--saffron)", "var(--pink)", "var(--ink)", "var(--indigo-light)", "var(--mute)"];
+const pctTxt = p => p === 0 ? "<1%" : p + "%";
+const lbl = it => it.key === "__altre" ? `Altre (${it.n})` : catLabel(it.key);
+const dopIn = (eur, inr, ap) => `<span class="v-eur">${M.fmtEUR(eur)}</span> <span class="v-inr">${ap ? "≈ " : ""}${M.fmtINR(inr)}</span>`;
+// parti di un totale -> ciambella (max 6 parti, il resto in "Altre")
+function ciambella(items, totale) {
+  const parti = M.raggruppaTop(items, 6), tot = parti.reduce((a, x) => a + x.total, 0) || 1;
+  const pc = M.allocate(100, parti.map(x => x.total));
+  let off = 0, segs = "";
+  parti.forEach((it, i) => { const p = it.total / tot * 100; segs += `<circle class="seg" cx="21" cy="21" r="15.9155" pathLength="100" stroke="${COL[i]}" stroke-dasharray="${p.toFixed(3)} ${(100 - p).toFixed(3)}" stroke-dashoffset="${(-off).toFixed(3)}" data-v="${it.total}"/>`; off += p; });
+  const desc = parti.map((it, i) => `${lbl(it)} ${pc[i]}%`).join(", ");
+  const svg = `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Spesa per categoria: ${esc(desc)}"><circle class="anello" cx="21" cy="21" r="15.9155"/><g transform="rotate(-90 21 21)">${segs}</g><text class="dc1" x="21" y="21.6" text-anchor="middle">${esc(M.fmtEUR(totale))}</text><text class="dc2" x="21" y="26" text-anchor="middle">speso</text></svg>`;
+  const leg = parti.map((it, i) => `<div class="leg"><i style="background:${COL[i]}"></i><span>${esc(lbl(it))}<small class="sec bl">${pctTxt(pc[i])} del totale</small></span><b>${dop(it.total, rup(it.total), true)}</b></div>`).join("");
+  return `<div class="grafico">${svg}</div>${leg}`;
+}
+// serie nel tempo -> colonne, con la linea della media
+function colonne(serie, media) {
+  const W = 340, H = 150, pl = 4, pr = 4, pt = 12, pb = 24, n = serie.length, ah = H - pt - pb;
+  const max = Math.max(1, ...serie.map(x => x.total), media), bw = (W - pl - pr) / n, g = Math.min(4, bw * .25);
+  let bars = "", lab = "";
+  serie.forEach((x, i) => {
+    const h = x.total ? Math.max(3, x.total / max * ah) : 2, xx = pl + i * bw + g / 2;
+    bars += `<rect x="${xx.toFixed(1)}" y="${(H - pb - h).toFixed(1)}" width="${(bw - g).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${x.total ? "var(--indigo)" : "var(--mute)"}" data-g="${x.key}" data-v="${x.total}"/>`;
+  });
+  const passo = n > 12 ? 4 : n > 7 ? 2 : 1;
+  for (let i = 0; i < n; i += passo) lab += `<text class="gx" x="${(pl + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(M.fmtGiornoBreve(serie[i].key))}</text>`;
+  const ym = H - pb - media / max * ah;
+  const top = [...serie].sort((a, b) => b.total - a.total)[0];
+  const svg = `<svg class="colonne" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spesa per giorno, ${n} giorni. Giorno più caro: ${esc(M.fmtGiornoBreve(top.key))}, ${esc(M.fmtEUR(top.total))}. Media ${esc(M.fmtEUR(media))} al giorno"><line class="base" x1="${pl}" y1="${H - pb}" x2="${W - pr}" y2="${H - pb}"/>${bars}<line class="media" x1="${pl}" y1="${ym.toFixed(1)}" x2="${W - pr}" y2="${ym.toFixed(1)}"/>${lab}</svg>`;
+  return `<div class="grafico">${svg}</div><div class="dato"><span>Giorno più caro</span><b>${esc(M.fmtGiornoBreve(top.key))} · <span class="v-eur">${M.fmtEUR(top.total)}</span></b></div><div class="dato"><span>Linea tratteggiata: media</span><b class="v-eur">${M.fmtEUR(media)}</b></div>`;
+}
+// due quantita' confrontate per persona -> coppie di barre
+function pagatoDovuto(st) {
+  const ps = M.IDS.map(id => ({ id, ...st.perPersona[id] })), max = Math.max(1, ...ps.map(p => Math.max(p.pagato, p.dovuto)));
+  const riga = (cl, et, v) => `<div class="pd"><span class="pdl">${et}</span><div class="bb ${cl}"><i style="width:${Math.max(v ? 2 : 0, Math.round(v / max * 100))}%"></i></div><span class="pdv">${dopIn(v, rup(v), true)}</span></div>`;
+  return ps.map(p => `<div class="bar"><b class="pdn">${esc(nome(p.id))}</b>${riga("p", "Ha pagato", p.pagato)}${riga("d", "Doveva", p.dovuto)}</div>`).join("") +
+    `<p class="nota nota-m"><span class="sw sw-p"></span> pagato · <span class="sw sw-d"></span> dovuto</p>`;
+}
+// due categorie di un tutto -> barra divisa
+function barraDivisa(inrEur, totale) {
+  const e = totale - inrEur, pi = Math.round(inrEur / totale * 100);
+  return `<div class="divisa" role="img" aria-label="${pi}% in rupie, ${100 - pi}% in euro"><i class="d-inr" style="flex:${Math.max(inrEur, 1)}"></i><i class="d-eur" style="flex:${Math.max(e, e ? 1 : 0)}"></i></div>
+  <div class="dato"><span><span class="sw sw-r"></span> Pagato in rupie</span><b>${M.fmtPerc(pi * 100)}</b></div><div class="dato"><span><span class="sw sw-e"></span> Pagato in euro</span><b>${M.fmtPerc((100 - pi) * 100)}</b></div>`;
+}
 function tabDashboard(voci) {
   const st = M.statistiche(voci, { oggi: oggi() });
   if (!st.numSpese) return `<div class="vuoto"><p>Quando ci sono spese, qui trovi i dati chiave.</p></div>`;
   let h = `<h2>In sintesi</h2>` + datoRiga("Totale speso", dop(st.totalEUR, rup(st.totalEUR), true)) + datoRiga("Media al giorno", dop(st.mediaGiorno, rup(st.mediaGiorno), true)) +
     (st.stima != null ? datoRiga("Stima a fine viaggio", dop(st.stima, rup(st.stima), true)) : "") + datoRiga("Spese registrate", String(st.numSpese));
-  h += `<h2>Per persona</h2>` + M.IDS.map(id => { const p = st.perPersona[id]; return `<div class="dato"><span>${esc(nome(id))}<small class="sec bl">doveva ${M.fmtEUR(p.dovuto)}</small></span><b>${dop(p.pagato, rup(p.pagato), true)}</b></div>`; }).join("") +
-    `<p class="nota nota-m">Il numero a destra è quanto ha pagato.</p>`;
-  h += `<h2>Per categoria</h2>` + barre(st.perCategoria.map(c => ({ label: catLabel(c.key), total: c.total })), M.fmtEUR);
-  const gg = [...st.perGiorno].sort((a, b) => a.key.localeCompare(b.key));
-  h += `<h2>Per giorno</h2>` + barre(gg.map(g => ({ label: M.fmtGiornoBreve(g.key), total: g.total })), M.fmtEUR);
+  h += `<h2>Per categoria</h2>` + ciambella(st.perCategoria, st.totalEUR);
+  h += `<h2>Giorno per giorno</h2>` + colonne(M.serieGiorni(voci), st.mediaGiorno);
+  h += `<h2>Chi ha pagato e chi doveva</h2>` + pagatoDovuto(st);
+  if (st.inr.count) {
+    h += `<h2>Rupie ed euro</h2>` + barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie", `${dopIn(st.inr.eur, st.inr.orig, false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) +
+      datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`);
+  }
   h += `<h2>Per luogo</h2>` + barre(st.perLuogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR);
-  if (st.inr.count) h += `<h2>Rupie ed euro</h2>` + datoRiga("Speso in rupie", M.fmtINR(st.inr.orig)) + datoRiga("Equivalente in euro", M.fmtEUR(st.inr.eur)) +
-    datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`) + datoRiga("Quota sul totale", M.fmtPerc(Math.round(st.inr.quota * 10000)));
   h += `<h2>Le spese più alte</h2><div class="lista">${st.top.map(riga).join("")}</div>`;
   return h;
 }
@@ -174,6 +235,7 @@ function render() {
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
+    caricaMiniature(root);
   } catch (e) { console.log("errore render", e); }
 }
 function azione(az, b) {
@@ -343,6 +405,7 @@ function riepilogoHtml(s) {
   h += datoRiga("Cambio", `${M.fmtTasso(inr ? s.rate : cambio())} ₹ per 1 €${inr ? "" : '<small class="sec bl">indicativo: la spesa è in euro</small>'}`);
   h += datoRiga("Descrizione", esc(s.description || "—"));
   h += `<p class="rl">Pagato da</p>` + c.payers.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
+  h += s._foto ? datoRiga("Foto", "allegata") : "";
   h += `<p class="rl">Ognuno deve</p>` + c.shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
   return h + `<p class="esito ok">${ic("spunta", "g")}<span>I conti tornano.</span></p>`;
 }
@@ -368,11 +431,29 @@ function aggiorna(el, id) {
   const m = $(`[data-passo="${p}"] [data-msg]`, el); if (m) m.innerHTML = err ? esito(err) : "";
   if (p === 3) $("[data-prev]", el).innerHTML = sp ? `<p class="rl">Ognuno deve</p>` + coppie(sp).shares.map(x => datoRiga(esc(nome(x.person)), x.h)).join("") : "";
   if (p === 4) {
+    if (sp) sp._foto = !!fotoCorrente(el);
     $("[data-riep]", el).innerHTML = sp ? riepilogoHtml(sp) : esito(err || { errore: "Controlla i passi precedenti." });
   }
   const b = $("[data-az=avanti]", el), bi = $("[data-az=indietro-p]", el);
   b.textContent = p < 4 ? (el._ret ? "Fatto" : "Avanti") : (el._nuovo ? "Salva spesa" : "Salva modifiche");
   b.disabled = !ok; bi.hidden = p === 1 || el._ret;
+}
+function fotoCorrente(el) { return el._foto === undefined ? el._fotoVecchia : el._foto; }   // scheda o { id, data, w, h } o null
+async function disegnaFoto(el) {
+  const f = fotoCorrente(el), box = $("[data-fbox]", el); if (!box) return;
+  const src = f ? (f.data || await srcFoto(f.id)) : null;
+  box.innerHTML = f ? `<div class="foto-prev">${src ? `<img src="${esc(src)}" alt="Anteprima della foto">` : `<span class="sec">Foto non disponibile su questo telefono.</span>`}</div><p class="nota nota-m">${f.w} × ${f.h} px · ${Math.round((f.bytes || Foto.byteDi(f.data)) / 1024)} KB</p>` : "";
+  $("[data-fscelte]", el).hidden = !!f; $("[data-fcambia]", el).hidden = !f;
+}
+async function sceltaFoto(el, file) {
+  const m = $("[data-fmsg]", el); m.innerHTML = "";
+  if (!file) return;
+  m.innerHTML = `<p class="esito nt"><span>Riduco la foto…</span></p>`;
+  try {
+    const o = await Foto.comprimi(file);
+    el._foto = { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes };
+    m.innerHTML = ""; await disegnaFoto(el);
+  } catch (e) { m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(e.message || "Non riesco a usare questa foto.")}</span></p>`; }
 }
 function paginaSpesa(vecchio) {
   const nuovo = !vecchio, me = chi() || M.IDS[0];
@@ -390,6 +471,13 @@ function paginaSpesa(vecchio) {
       <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cosa</h2><div class="campi">
         <label class="campo"><span>Descrizione (facoltativa)</span><textarea data-f="descr" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : "")}</textarea></label>
         <label class="campo sel"><span>Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
+      <section class="blocco"><h2 class="sez"><span class="ix">03</span>Foto (facoltativa)</h2><div class="campi">
+        <div class="foto-box" data-fbox></div>
+        <div class="foto-az" data-fscelte>
+          <label class="btn s" for="ft-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="ft-cam" accept="image/*" capture="environment" data-fin>
+          <label class="btn s" for="ft-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="ft-gal" accept="image/*" data-fin></div>
+        <div class="foto-az" data-fcambia hidden><label class="btn s" for="ft-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
+        <p class="nota nota-m">Una foto per spesa, ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div></div></section>
       <div data-msg></div></div>
     <div data-passo="2" hidden>
       <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi ha pagato</h2><div class="campi">
@@ -417,6 +505,7 @@ function paginaSpesa(vecchio) {
   const st = { pos: vecchio ? vecchio.pos : null, p: Promise.resolve(vecchio ? vecchio.pos : null) };
   apri(html, el => {
     el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo; el._p = nuovo ? 1 : 4;
+    el._foto = undefined; el._fotoVecchia = vecchio && vecchio.photo ? vecchio.photo : null; disegnaFoto(el);
     sincronizza(el); gestisciPos(el, nuovo, st); aggiorna(el, id);
     const g = $("[data-f=descr]", el); g.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); g.blur(); } });
     el.addEventListener("input", e => {
@@ -426,8 +515,9 @@ function paginaSpesa(vecchio) {
       else if (t.matches("[data-payamt]")) { t.dataset.man = "1"; ricalcola(el, "pay"); }
       aggiorna(el, id);
     });
-    el.addEventListener("change", e => {
+    el.addEventListener("change", async e => {
       const t = e.target;
+      if (t.matches("[data-fin]")) { const file = t.files && t.files[0]; t.value = ""; await sceltaFoto(el, file); return; }
       if (t.name === "val") { syncValuta(el); resetPay(el); if (modoDi(el) === "exact") resetPart(el); ricalcola(el, "pay"); ricalcola(el, "part"); }
       if (t.name === "pm") { resetPay(el); sincronizza(el); ricalcola(el, "pay"); }
       if (t.matches("[data-pay]")) { resetPay(el); sincronizza(el); ricalcola(el, "pay"); }
@@ -439,6 +529,7 @@ function paginaSpesa(vecchio) {
       const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
       const az = b.dataset.az, p = el._p;
       if (az === "vai") { el._ret = true; el._p = +b.dataset.p; el.scrollTop = 0; aggiorna(el, id); }
+      else if (az === "foto-togli") { el._foto = null; disegnaFoto(el); $("[data-fmsg]", el).innerHTML = ""; }
       else if (az === "indietro-p") vai(Math.max(1, p - 1));
       else if (az === "avanti") { if (p < 4) vai(el._ret ? 4 : p + 1); else await salvaSpesa(el, vecchio, id, tzMin, st); }
     });
@@ -451,12 +542,13 @@ async function salvaSpesa(el, vecchio, id, tzMin, st) {
     const quando = M.wallToMs($("[data-f=quando]", el).value, tzMin); if (quando == null) { toast("Scegli data e ora.", true); btn.disabled = false; return; }
     if (!vecchio && !st.pos) await Promise.race([st.p, sleep(2500)]);
     const sp = Object.assign(r.spesa, { when: quando, tzMin, pos: st.pos || null, deleted: false });
-    const me = chi() || M.IDS[0], desc = titoloVoce(sp);
-    if (!vecchio) { await D.salva(sp, "crea", me, `Nuova spesa «${desc}» ${M.fmtVal(sp.currency, sp.amountOrig)}`, []); toast("Spesa salvata."); chiudiTutte(); }
+    const me = chi() || M.IDS[0], desc = titoloVoce(sp), nf = el._foto;       // undefined = invariata
+    if (nf) sp.photo = { id: nf.id, w: nf.w, h: nf.h, bytes: nf.bytes }; else if (nf === null) sp.photo = null; else if (vecchio && vecchio.photo) sp.photo = vecchio.photo;
+    if (!vecchio) { await D.salva(sp, "crea", me, `Nuova spesa «${desc}» ${M.fmtVal(sp.currency, sp.amountOrig)}`, nf ? ["Foto aggiunta"] : [], undefined, nf || undefined); toast("Spesa salvata."); chiudiTutte(); }
     else {
       const dett = M.descriviModifica(vecchio, sp, catLabel);
       if (!dett.length) { toast("Nessuna modifica da salvare."); chiudi(el); return; }
-      await D.salva(sp, "modifica", me, `Modificata «${desc}»`, dett); toast("Modifiche salvate."); chiudiTutte(); apriDettaglio(id);
+      await D.salva(sp, "modifica", me, `Modificata «${desc}»`, dett, undefined, nf === undefined ? undefined : nf); toast("Modifiche salvate."); chiudiTutte(); apriDettaglio(id);
     }
   } catch (e) { console.log(e); toast("Non riesco a salvare: " + (e.message || e), true); btn.disabled = false; }
 }
@@ -533,21 +625,31 @@ function apriDettaglio(id) {
     corpo += `<h2>Chi ha pagato</h2>` + coppie(v).payers.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
     corpo += `<h2>Come si divide <span class="sec">(${esc((MODI.find(m => m[0] === v.mode) || [0, v.mode])[1].toLowerCase())})</span></h2>` + coppie(v).shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
   }
+  corpo += v.photo ? `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto della spesa «${esc(titoloVoce(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>` : (s ? "" : `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`);
   corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v);
   corpo += `<h2>Chi l’ha inserita</h2>` + datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
   const html = `${topBar(s ? "Rimborso" : "Spesa")}<div class="corpo-d">${corpo}
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questa voce</button>` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questa voce</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
-  apri(html, el => el.addEventListener("click", async e => {
+  apri(html, el => { caricaMiniature(el);
+    el.addEventListener("change", async e => {
+      if (!e.target.matches("[data-fdet]")) return; const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
+      try { toast("Riduco la foto…"); const o = await Foto.comprimi(file); const nf = { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes };
+        const me = chi() || M.IDS[0]; await D.salva(Object.assign({}, v, { photo: { id: nf.id, w: nf.w, h: nf.h, bytes: nf.bytes } }), "modifica", me, `Foto aggiunta a «${titoloVoce(v)}»`, ["Foto aggiunta"], undefined, nf);
+        toast("Foto aggiunta."); apriDettaglio(id);
+      } catch (err) { toast(err.message || "Non riesco a usare questa foto.", true); }
+    });
+  el.addEventListener("click", async e => {
     const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
     try {
-      if (az === "modifica") { chiudi(el); s ? paginaRimborso(null, v) : paginaSpesa(v); }
+      if (az === "foto-grande") apriFotoGrande(v.photo.id, titoloVoce(v));
+      else if (az === "modifica") { chiudi(el); s ? paginaRimborso(null, v) : paginaSpesa(v); }
       else if (az === "elimina") { if (!confirm("Eliminare questa voce? Resta nel registro e si può ripristinare.")) return; await D.salva(Object.assign({}, v, { deleted: true }), "elimina", me, `Eliminata «${titoloVoce(v)}»`, []); toast("Voce eliminata."); chiudiTutte(); }
       else if (az === "ripristina") { await D.salva(Object.assign({}, v, { deleted: false }), "ripristina", me, `Ripristinata «${titoloVoce(v)}»`, []); toast("Voce ripristinata."); apriDettaglio(id); }
       else if (az === "pos-ora") { b.disabled = true; b.textContent = "Cerco la posizione…"; const p = await posizione(); if (!p) { toast("Posizione non disponibile.", true); b.disabled = false; b.textContent = "Aggiungi la posizione attuale"; return; } await D.salva(Object.assign({}, v, { pos: p }), "posizione", me, "Posizione aggiunta", ["Posizione aggiunta (quella attuale del telefono)"]); toast("Posizione aggiunta."); apriDettaglio(id); }
     } catch (err) { console.log(err); toast("Operazione non riuscita: " + (err.message || err), true); }
-  }));
+  }); });
 }
 
 /* ================= FILTRI, REGISTRO, IMPOSTAZIONI ================= */
@@ -612,7 +714,7 @@ function paginaImpostazioni() {
         if (v !== cambio()) { const prima = cambio(); await D.impostaK("cambio", v, chi() || M.IDS[0], `Cambio predefinito ${M.fmtTasso(prima)} → ${M.fmtTasso(v)}`); toast("Cambio aggiornato."); }
       }
       if (e.target.id === "imp-file" && e.target.files[0]) {
-        try { const t = await e.target.files[0].text(); const r = await D.importa(JSON.parse(t)); toast(`Backup unito: ${r.nuove} nuove, ${r.aggiornate} aggiornate${r.scartate ? ", " + r.scartate + " scartate" : ""}.`); chiudi(el); }
+        try { const t = await e.target.files[0].text(); const r = await D.importa(JSON.parse(t)); toast(`Backup unito: ${r.nuove} nuove, ${r.aggiornate} aggiornate${r.foto ? ", " + r.foto + " foto" : ""}${r.scartate ? ", " + r.scartate + " scartate" : ""}${r.fotoMancanti ? ". Mancano " + r.fotoMancanti + " foto nel file" : ""}.`); chiudi(el); }
         catch (err) { toast("Backup non valido: " + (err.message || err), true); }
         e.target.value = "";
       }
@@ -622,7 +724,7 @@ function paginaImpostazioni() {
       try {
         if (az === "registro") paginaRegistro();
         else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci())], ["rimborsi", M.csvRimborsi(D.voci())], ["saldi", M.csvSaldi(D.voci())], ["registro", M.csvLog(D.log())]].map(([n, t]) => ({ nome: `india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
-        else if (az === "backup") { const r = await condividi([{ nome: `india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
+        else if (az === "backup") { const r = await condividi([{ nome: `india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(await D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
         else if (az === "demo") { const n = await inserisciDemo(); toast(n ? `Inserite ${n} voci d’esempio.` : "Le voci d’esempio ci sono già."); chiudi(el); }
         else if (az === "demo-via") { const n = await D.rimuoviDemo(); toast(`Rimosse ${n} voci d’esempio.`); chiudi(el); }
       } catch (err) { console.log(err); toast("Operazione non riuscita: " + (err.message || err), true); }

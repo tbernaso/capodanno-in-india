@@ -211,7 +211,7 @@
       ["importo_eur", v => dec(v.amountEUR)], ["pagato_da", v => v.payers.map(p => `${nome(p.person)}:${dec(p.eur)}`).join(" | ")],
       ["quote_eur", v => v.shares.map(p => `${nome(p.person)}:${dec(p.eur)}`).join(" | ")], ["divisione", v => v.mode],
       ["latitudine", v => v.pos ? v.pos.lat : ""], ["longitudine", v => v.pos ? v.pos.lon : ""], ["precisione_m", v => v.pos && v.pos.acc != null ? Math.round(v.pos.acc) : ""],
-      ["posizione_mancante", v => v.pos ? "no" : "sì"], ["inserita_da", v => nome(v.createdBy)], ["versione", v => v.version], ["eliminata", v => v.deleted ? "sì" : "no"]],
+      ["posizione_mancante", v => v.pos ? "no" : "sì"], ["foto", v => v.photo ? "sì" : "no"], ["inserita_da", v => nome(v.createdBy)], ["versione", v => v.version], ["eliminata", v => v.deleted ? "sì" : "no"]],
       voci.filter(v => v.kind === "expense").sort((a, b) => a.when - b.when));
   }
   function csvRimborsi(voci) {
@@ -248,6 +248,8 @@
       if (sk(a) !== sk(b) || a.mode !== b.mode) out.push(`Divisione (${MODI[b.mode] || b.mode}): ${sk(a)} → ${sk(b)}`);
     }
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
+    const fa = a.photo && a.photo.id, fb = b.photo && b.photo.id;
+    if (!fa && fb) out.push("Foto aggiunta"); else if (fa && !fb) out.push("Foto rimossa"); else if (fa && fb && fa !== fb) out.push("Foto sostituita");
     if (!a.pos && b.pos) out.push("Posizione aggiunta");
     else if (a.pos && !b.pos) out.push("Posizione rimossa");
     else if (a.pos && b.pos && (a.pos.lat !== b.pos.lat || a.pos.lon !== b.pos.lon)) out.push("Posizione modificata");
@@ -269,8 +271,32 @@
     return { log: [...m.values()].sort((x, y) => x.at - y.at), nuovi };
   }
 
+
+  /* ---------- dati per i grafici della dashboard ---------- */
+  function addGiorni(k, n) { const d = new Date(chiaveToUTC(k) + n * 86400000); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; }
+  // un elemento per ogni giorno del viaggio (anche senza spese), piu' gli eventuali giorni fuori viaggio con spese
+  function serieGiorni(voci, o = {}) {
+    const start = o.start || "2026-12-25", durata = o.days || 17;
+    const m = new Map();
+    for (const s of voci) if (s.kind === "expense" && !s.deleted) { const k = giornoChiave(s.when, s.tzMin); m.set(k, (m.get(k) || 0) + s.amountEUR); }
+    let first = start, last = addGiorni(start, durata - 1);
+    for (const k of m.keys()) { if (k < first) first = k; if (k > last) last = k; }
+    let keys = [];
+    if (giorniTra(first, last) <= 60) { for (let k = first; k <= last; k = addGiorni(k, 1)) keys.push(k); }
+    else { const viaggio = []; for (let i = 0; i < durata; i++) viaggio.push(addGiorni(start, i)); keys = [...new Set([...viaggio, ...m.keys()])].sort(); }  // date sbagliate: niente buchi enormi
+    let cum = 0;
+    return keys.map(key => { const total = m.get(key) || 0; cum += total; return { key, total, cum }; });
+  }
+  // le prime n-1 voci piu' alte e tutto il resto in "Altre" (le parti di un grafico a torta sono al massimo n)
+  function raggruppaTop(items, n, chiaveAltre = "__altre") {
+    const s = [...items].filter(i => i.total > 0).sort((a, b) => b.total - a.total || String(a.key).localeCompare(String(b.key)));
+    if (s.length <= n) return s.map(i => ({ ...i }));
+    const top = s.slice(0, n - 1).map(i => ({ ...i })), resto = s.slice(n - 1);
+    return [...top, { key: chiaveAltre, total: resto.reduce((a, i) => a + i.total, 0), n: resto.length }];
+  }
+
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);
