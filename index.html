@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prova">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Prova PWA</title>
+<style>
+  :root { font-family: -apple-system, system-ui, sans-serif; }
+  body { margin:0; padding: env(safe-area-inset-top) 14px 40px; background:#f4f4f5; color:#18181b; }
+  h1 { font-size: 20px; margin: 14px 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  .card { background:#fff; border-radius:12px; padding:12px; margin:12px 0; box-shadow:0 1px 2px #0002; }
+  button { font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#0f766e; color:#fff; margin:4px 6px 4px 0; }
+  button.sec { background:#e4e4e7; color:#18181b; }
+  button.rec { background:#b91c1c; }
+  button:disabled { opacity:.4; }
+  input[type=text] { font-size:16px; width:100%; box-sizing:border-box; padding:10px; border:1px solid #d4d4d8; border-radius:10px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:#f4f4f5; padding:8px; border-radius:8px; margin:6px 0; }
+  .ok { color:#15803d; font-weight:600; } .ko { color:#b91c1c; font-weight:600; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#e4e4e7; }
+  .row { border-top:1px solid #e4e4e7; padding:8px 0; font-size:14px; }
+  audio { width:100%; margin-top:6px; }
+  small { color:#52525b; }
+</style>
+</head>
+<body>
+<h1>Prova PWA — diario di viaggio</h1>
+<small>Versione <span id="ver"></span>. Questa pagina salva tutto solo sul telefono.</small>
+
+<div class="card">
+  <h2>0. Stato</h2>
+  <div id="state"></div>
+</div>
+
+<div class="card">
+  <h2>1. Posizione (GPS)</h2>
+  <button id="gpsBtn">Leggi posizione</button>
+  <pre id="gpsOut">—</pre>
+</div>
+
+<div class="card">
+  <h2>2. Registrazione audio</h2>
+  <button id="recBtn" class="rec">● Registra</button>
+  <button id="stopBtn" class="sec" disabled>■ Stop</button>
+  <div id="recInfo"><small>Durante la registrazione prova a bloccare lo schermo o cambiare app (vedi test 5).</small></div>
+  <div id="recList"></div>
+</div>
+
+<div class="card">
+  <h2>3. Note di testo (salvate con ora e posizione)</h2>
+  <input type="text" id="noteTxt" placeholder="Scrivi una nota di prova">
+  <button id="noteBtn">Salva nota</button>
+  <div id="noteList"></div>
+</div>
+
+<div class="card">
+  <h2>4. Connessione reale</h2>
+  <button id="pingBtn" class="sec">Prova la rete</button>
+  <pre id="pingOut">—</pre>
+</div>
+
+<div class="card">
+  <h2>5. Report da incollare nella chat</h2>
+  <button id="repBtn">Genera report</button>
+  <button id="clrBtn" class="sec">Cancella dati di prova</button>
+  <pre id="repOut">—</pre>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
