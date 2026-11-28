@@ -8,7 +8,7 @@
   "use strict";
   const M = root.Motore;
   const NOME_DB = "india-spese", VERSIONE_DB = 3;
-  const PREFIX = "data:image/jpeg;base64,", MAX_FOTO = 2 * 1024 * 1024, MAX_THUMB = 60 * 1024, MAX_AUDIO = 12 * 1024 * 1024;
+  const PREFIX = "data:image/jpeg;base64,", MAX_FOTO = 2 * 1024 * 1024, MAX_THUMB = 100 * 1024, MAX_AUDIO = 12 * 1024 * 1024;
   let db = null, voci = [], log = [], imp = {}, persistente = true, pronto = false;
   const fotoMem = new Map(), audioMem = new Map();
   const ascoltatori = [];

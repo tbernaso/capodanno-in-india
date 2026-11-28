@@ -170,3 +170,35 @@ test("posizione: un ricordo con fix vecchio e uno senza fix si salvano comunque"
   assert.equal(a.pos.age, 90000); assert.equal(M.descriviPos(a.pos).vecchia, true); assert.equal(b.pos, null); assert.equal(M.descriviPos(b.pos).stato, "manca");
   assert.ok(M.csvRicordi([a, b]).split("\r\n")[2].includes("Senza posizione"));
 });
+
+test("mappa del Diario: dal GPS al disegno del Piano", () => {
+  const fs = require("node:fs"), vm = require("node:vm"), sb = { window: {} }; vm.runInNewContext(fs.readFileSync("/mnt/data/app/piano-dati.js", "utf8"), sb);
+  const pm = sb.window.PIANO.mappa, pts = pm.citta.map(c => { const g = M.CITTA.find(x => x[0] === c[0]); return { lat: g[1], lon: g[2], x: c[1], y: c[2] }; });
+  assert.equal(pts.length, 8); const pr = M.adattaMappa(pts);
+  for (const p of pts) { const q = pr(p.lat, p.lon); assert.ok(Math.hypot(q.x - p.x, q.y - p.y) < 10, `${p.x},${p.y} -> ${q.x},${q.y}`); }   // errore massimo ~6 su 600
+  const j = pr(26.9124, 75.7873), v = pr(25.3176, 82.9739); assert.ok(j.x < v.x && v.y > j.y);                                         // est e sud nel verso giusto
+  assert.ok(pr(19.076, 72.877).y > 518); assert.ok(pr(45.46, 9.19).x < 10);                                                              // Mumbai e Milano finiscono fuori dal disegno
+  assert.equal(M.adattaMappa([]), null); assert.equal(M.adattaMappa(pts.slice(0, 2)), null);
+  assert.equal(M.adattaMappa([{ lat: 1, lon: 1, x: 0, y: 0 }, { lat: 2, lon: 2, x: 1, y: 1 }, { lat: 3, lon: 3, x: 2, y: 2 }]), null);      // punti allineati: niente trasformazione
+});
+test("mappa del Diario: raggruppare i pin vicini", () => {
+  const g = M.raggruppaPunti([{ x: 0, y: 0, id: "a" }, { x: 5, y: 5, id: "b" }, { x: 100, y: 100, id: "c" }, { x: 3, y: 2, id: "d" }], 16);
+  assert.deepEqual(g.map(x => x.items.map(i => i.id)), [["a", "b", "d"], ["c"]]); assert.ok(Math.abs(g[0].x - 8 / 3) < 1e-9); assert.deepEqual(M.raggruppaPunti([], 16), []);
+});
+test("mappa del Diario: i pin dello stesso punto si dispongono a cerchio senza toccarsi", () => {
+  assert.deepEqual(M.ventaglio(1), [{ dx: 0, dy: 0 }]); assert.deepEqual(M.ventaglio(0), [{ dx: 0, dy: 0 }]);
+  for (let n = 2; n <= 40; n++) {
+    const v = M.ventaglio(n); assert.equal(v.length, n);
+    for (let i = 0; i < n; i++) { assert.ok(Math.hypot(v[i].dx, v[i].dy) >= 19.9, `n=${n}: troppo vicino al numero al centro`); for (let j = i + 1; j < n; j++) assert.ok(Math.hypot(v[i].dx - v[j].dx, v[i].dy - v[j].dy) >= 22, `n=${n}: ${i} e ${j} si toccano`); }
+  }
+  assert.ok(M.ventaglio(3)[0].dy < 0 && Math.abs(M.ventaglio(3)[0].dx) < 1e-6);   // il primo sta in alto
+});
+
+test("luogo senza rete: citta' vicina, distanza dalla citta' piu' vicina, oppure fuori itinerario", () => {
+  assert.equal(M.luogoVicino({ lat: 26.9124, lon: 75.7873 }), "Jaipur"); assert.equal(M.luogoVicino({ lat: 26.95, lon: 75.8 }), "Jaipur");
+  assert.match(M.luogoVicino({ lat: 26.4899, lon: 74.5511 }), /^a 1\d0 km da Jaipur$/);          // Pushkar: circa 130 km
+  assert.match(M.luogoVicino({ lat: 27.5, lon: 75.8 }), /^a \d\d km da Jaipur$/);                  // meno di 100 km: numero preciso
+  assert.equal(M.luogoVicino({ lat: 45.4642, lon: 9.19 }), "Fuori itinerario"); assert.equal(M.luogoVicino({ lat: 19.076, lon: 72.877 }), "Fuori itinerario");
+  assert.equal(M.luogoVicino(null), "Senza posizione"); assert.equal(M.luogoVicino({ lat: null, lon: 1 }), "Senza posizione");
+  assert.equal(M.luogoDi({ lat: 45.4642, lon: 9.19 }), "Altrove");                                  // il raggruppamento dei grafici e il CSV non cambiano
+});

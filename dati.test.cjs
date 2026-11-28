@@ -31,7 +31,7 @@ test("foto sulle spese: salvata a parte, non si perde, sostituita, tolta, rifiut
 });
 test("miniature: salvata con la foto, creata una volta sola per le foto vecchie, una alla volta", async () => {
   await D.salva(spesa("m1", 1000), "crea", T, "x", [], undefined, Object.assign(ft("mp1", 4000), { thumb: th(900) })); assert.ok((await D.foto("mp1")).thumb);
-  await D.salva(spesa("m2", 1000), "crea", T, "x", [], undefined, Object.assign(ft("mp2", 3000), { thumb: th(70 * 1024) })); assert.equal((await D.foto("mp2")).thumb, null);
+  await D.salva(spesa("m2", 1000), "crea", T, "x", [], undefined, Object.assign(ft("mp2", 3000), { thumb: th(110 * 1024) })); assert.equal((await D.foto("mp2")).thumb, null);
   let ch = 0, att = 0, mx = 0; globalThis.Foto = { miniaturaDa: async () => { ch++; att++; mx = Math.max(mx, att); await new Promise(r => setTimeout(r, 10)); att--; return th(600); } };
   const r = await Promise.all([D.miniatura("mp2"), D.miniatura("mp2"), D.miniatura("mp1")]); assert.ok(r.every(Boolean)); assert.equal(ch, 1); assert.equal(mx, 1); await D.miniatura("mp2"); assert.equal(ch, 1);
   globalThis.Foto = { miniaturaDa: async () => { throw new Error("memoria"); } }; await D.salva(spesa("m3", 1000), "crea", T, "x", [], undefined, ft("mp3", 2500)); assert.equal(await D.miniatura("mp3"), null); assert.ok((await D.foto("mp3")).data.length > 1000);
@@ -108,3 +108,7 @@ test("backup: due telefoni, ricordi di entrambi, vince l'ultima modifica", async
   const altro = JSON.parse(JSON.stringify(await D.esporta())), x = altro.voci.find(v => v.id === "a1"); x.version = 5; x.updatedAt = Date.now() + 5000; x.text = "scritto dopo"; const r2 = await D.importa(altro); assert.equal(r2.aggiornate, 1); assert.equal(D.ricordi().find(v => v.id === "a1").text, "scritto dopo");
 });
 test("dati demo rimovibili", async () => { await D.salva(spesa("demo1", 777), "crea", T, "Prova", [], { demo: true }); const n = D.voci().length; assert.equal(await D.rimuoviDemo(), 1); assert.equal(D.voci().length, n - 1); assert.ok(!D.log().some(e => e.demo)); });
+
+test("miniatura da 90 KB: accettata (limite 100 KB, per le miniature piu' grandi del Diario)", async () => {
+  await D.salva(spesa("m90", 1000), "crea", T, "x", [], undefined, Object.assign(ft("mp90", 3000), { thumb: th(90 * 1024) })); assert.ok((await D.foto("mp90")).thumb);
+});

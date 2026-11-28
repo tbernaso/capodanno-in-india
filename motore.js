@@ -176,6 +176,15 @@
     for (const [n, la, lo] of CITTA) { const d = distKm(pos.lat, pos.lon, la, lo); if (d < bd) { bd = d; best = n; } }
     return bd <= raggioKm ? best : "Altrove";
   }
+  /* nome da mostrare quando manca il nome vero del posto (serve la rete): citta' vicina, "a N km da X" oppure "Fuori itinerario". luogoDi resta per i raggruppamenti e il CSV */
+  function luogoVicino(pos, raggioKm = 60, lontanoKm = 400) {
+    if (!pos || pos.lat == null) return "Senza posizione";
+    let best = null, bd = Infinity;
+    for (const [n, la, lo] of CITTA) { const d = distKm(pos.lat, pos.lon, la, lo); if (d < bd) { bd = d; best = n; } }
+    if (bd <= raggioKm) return best;
+    if (bd <= lontanoKm) return `a ${bd < 100 ? Math.round(bd) : Math.round(bd / 10) * 10} km da ${best}`;
+    return "Fuori itinerario";
+  }
   const somma = a => a.reduce((x, y) => x + y, 0);
   function statistiche(voci, o = {}) {
     const spese = voci.filter(v => v.kind === "expense" && !v.deleted);
@@ -371,8 +380,47 @@
     return { stato: "ok", vecchia: false, riprova: false, testo: eta ? `Posizione di ${eta}, ${pr}.` : `Posizione presa, ${pr}.` };
   }
 
+  /* ---------- mappa del Diario: da latitudine/longitudine al disegno schematico del Piano ---------- */
+  /* punti: [{ lat, lon, x, y }] (le citta' note). Ritorna (lat, lon) => { x, y }, con una trasformazione affine ai minimi quadrati; null se i punti non bastano. */
+  function adattaMappa(punti) {
+    const n = punti.length; if (n < 3) return null;
+    const mLa = somma(punti.map(p => p.lat)) / n, mLo = somma(punti.map(p => p.lon)) / n;
+    const det3 = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const riga = p => [p.lon - mLo, p.lat - mLa, 1], S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const p of punti) { const r = riga(p); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) S[i][j] += r[i] * r[j]; }
+    const D = det3(S); if (!isFinite(D) || Math.abs(D) < 1e-9) return null;
+    const risolvi = k => {
+      const B = [0, 0, 0]; for (const p of punti) { const r = riga(p); for (let i = 0; i < 3; i++) B[i] += r[i] * p[k]; }
+      return [0, 1, 2].map(c => det3(S.map((rw, i) => rw.map((v, j) => j === c ? B[i] : v))) / D);
+    };
+    const cx = risolvi("x"), cy = risolvi("y");
+    return (lat, lon) => { const a = lon - mLo, b = lat - mLa; return { x: cx[0] * a + cx[1] * b + cx[2], y: cy[0] * a + cy[1] * b + cy[2] }; };
+  }
+  /* punti: [{ x, y, ... }] nell'ordine che si vuole. Ritorna gruppi [{ x, y, items }]: un punto entra nel primo gruppo il cui centro e' piu' vicino della soglia. */
+  function raggruppaPunti(punti, soglia) {
+    const g = [];
+    for (const p of punti) {
+      let t = g.find(x => Math.hypot(x.x - p.x, x.y - p.y) < soglia);
+      if (!t) { t = { x: p.x, y: p.y, items: [] }; g.push(t); }
+      t.items.push(p); const k = t.items.length; t.x = (t.x * (k - 1) + p.x) / k; t.y = (t.y * (k - 1) + p.y) / k;
+    }
+    return g;
+  }
+  /* spostamenti in pixel per n pin nello stesso punto: a cerchio attorno al centro (pin da 22 px, mai sovrapposti; il primo in alto, poi in senso orario) */
+  function ventaglio(n) {
+    if (!(n > 1)) return [{ dx: 0, dy: 0 }];
+    const out = []; let resto = n, anello = 0;
+    while (resto > 0) {
+      const R = 26.5 + 24 * anello, cap = anello === 0 ? 7 : Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, 11.5 / R))));
+      const k = Math.min(resto, cap), r = anello === 0 ? Math.max(20, 11.5 / Math.sin(Math.PI / k)) : R;
+      for (let i = 0; i < k; i++) { const a = -Math.PI / 2 + 2 * Math.PI * i / k; out.push({ dx: +(r * Math.cos(a)).toFixed(1), dy: +(r * Math.sin(a)).toFixed(1) }); }
+      resto -= k; anello++;
+    }
+    return out;
+  }
+
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

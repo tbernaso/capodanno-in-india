@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
   const MAX = 2000, QUALITA = [0.7, 0.6, 0.5, 0.4], LIMITE = 700 * 1024, MAX_FILE = 60 * 1024 * 1024;
-  const PREFIX = "data:image/jpeg;base64,", THUMB = 160;
+  const PREFIX = "data:image/jpeg;base64,", THUMB = 320;
   class ErroreFoto extends Error { constructor(m) { super(m); this.name = "ErroreFoto"; } }
   async function apriImmagine(file) {
     if (root.createImageBitmap) {
@@ -21,7 +21,7 @@
       return { src: img, w: img.naturalWidth, h: img.naturalHeight, chiudi: () => URL.revokeObjectURL(url) };
     } catch (e) { URL.revokeObjectURL(url); throw e; }
   }
-  // ritaglio quadrato centrato, THUMB x THUMB, JPEG qualita' 60: circa 5-10 KB
+  // ritaglio quadrato centrato, THUMB x THUMB, JPEG qualita' 60: circa 15-35 KB
   function quadrata(src, lato) {
     const sw = src.width || src.naturalWidth, sh = src.height || src.naturalHeight;
     if (!sw || !sh) return null;

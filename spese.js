@@ -143,15 +143,19 @@ function conta(el, da, a, fmt, ms = 900, chiave = "") {
   };
   requestAnimationFrame(passo);
 }
+/* nome del posto: quello vero (OpenStreetMap, quando c'e' rete) oppure, finche' non arriva, il nome offline (citta' vicina); quando arriva si aggiorna sul posto, senza ridisegnare */
+const luogoTxt = pos => (window.Luoghi && Luoghi.nome(pos)) || M.luogoVicino(pos);
+const luogoSpan = pos => { if (!pos || pos.lat == null) return "senza posizione"; const k = window.Luoghi ? Luoghi.chiave(pos) : null; return `<span${k ? ` data-lk="${esc(k)}"` : ""}>${esc(luogoTxt(pos))}</span>`; };
+document.addEventListener("luoghi", e => { const d = e.detail || {}; $$("[data-lk]").forEach(el => { if (el.dataset.lk === d.key) el.textContent = d.label; }); });
 function riga(v) {
   const s = v.kind === "settlement";
   const chiPaga = s ? "Rimborso" : "Pagato da " + elenco(v.payers.map(p => nome(p.person)));
-  const luogo = v.pos ? M.luogoDi(v.pos) : "senza posizione";
-  const sub = `${M.fmtOra(v.when, v.tzMin)} · ${chiPaga} · ${luogo}`;
+  const sub = `${esc(M.fmtOra(v.when, v.tzMin))} · ${esc(chiPaga)} · ${luogoSpan(v.pos)}`;
   const orig = `<span class="v-inr">${v.currency === "INR" ? M.fmtINR(v.amountOrig) : "≈ " + M.fmtINR(rup(v.amountEUR))}</span>`;
   const el = v.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminata</span>` : "";
   const lead = `<span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span>`;
-  return `<div class="riga${v.deleted ? " elim" : ""}" style="${stileCol(s ? PAL[3] : catCol(v.category))}" role="button" tabindex="0" data-id="${esc(v.id)}">${lead}<div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${esc(sub)}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div>`;
+  const canc = v.deleted ? "" : `<button type="button" class="cw-del" data-az="sw-elimina" data-sw-id="${esc(v.id)}" tabindex="-1" aria-hidden="true">${ic("cestino")}<span>Elimina</span></button>`;
+  return `<div class="cw">${canc}<div class="riga${v.deleted ? " elim" : ""}" style="${stileCol(s ? PAL[3] : catCol(v.category))}" role="button" tabindex="0" data-id="${esc(v.id)}">${lead}<div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${sub}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div></div>`;
 }
 function passa(v) {
   const f = S.filtro;
@@ -292,6 +296,7 @@ function render() {
 function azione(az, b) {
   switch (az) {
     case "nuova-spesa": paginaSpesa(null); break;
+    case "sw-elimina": eliminaSwipe(b.dataset.swId); break;
     case "impostazioni": paginaImpostazioni(); break;
     case "filtri": paginaFiltri(); break;
     case "altre": S.limite += 30; render(); break;
@@ -300,10 +305,74 @@ function azione(az, b) {
     case "trasf": { const t = M.minimalTransfers(M.computeBalances(D.voci()))[+b.dataset.i]; if (t) paginaRimborso(t); break; }
   }
 }
+/* ================= SWIPE VERSO SINISTRA PER ELIMINARE ================= */
+/* Trascinando una scheda a sinistra compare il tasto rosso "Elimina" (primo gesto); toccarlo conferma (secondo gesto).
+   Dopo compare "Spesa eliminata · Annulla" per 6 secondi. L'eliminazione e' quella solita: la voce resta nel registro e si puo' ripristinare. */
+const SW = (() => {
+  const RIV = 96, SOGLIA = RIV / 2;
+  let s = null, ultimo = 0, attivo = false;
+  function posiziona(w, x, aperto) {
+    const r = w.querySelector(":scope > .riga"), b = w.querySelector(".cw-del"); if (!r) return;
+    r.style.transform = x ? `translateX(${x}px)` : "";
+    if (aperto !== undefined) { w.classList.toggle("open", aperto); if (b) { b.setAttribute("aria-hidden", aperto ? "false" : "true"); b.tabIndex = aperto ? 0 : -1; } }
+  }
+  function chiudiTutte(tranne) { document.querySelectorAll(".cw.open").forEach(w => { if (w !== tranne) posiziona(w, 0, false); }); }
+  function attivaSu(rt) {
+    if (attivo) return; attivo = true;
+    rt.addEventListener("pointerdown", e => {
+      if (e.target.closest(".cw-del")) return;                       // il tocco sul tasto rosso non deve richiudere la scheda
+      const r = e.target.closest(".cw > .riga");
+      if (!r || !rt.contains(r) || r.classList.contains("elim") || (e.pointerType === "mouse" && e.button !== 0)) { chiudiTutte(null); s = null; return; }
+      const w = r.parentElement; chiudiTutte(w);
+      s = { w, r, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: w.classList.contains("open") ? -RIV : 0, dir: null, x: null };
+    });
+    rt.addEventListener("pointermove", e => {
+      if (!s || e.pointerId !== s.id) return;
+      const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+      if (s.dir === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        s.dir = Math.abs(dx) > Math.abs(dy) * 1.5 ? "h" : "v";       // gesto quasi orizzontale = swipe; altrimenti e' lo scorrimento della pagina
+        if (s.dir === "h") { s.w.classList.add("trascina"); try { s.r.setPointerCapture(e.pointerId); } catch {} }
+      }
+      if (s.dir !== "h") return;
+      let x = s.base + dx; if (x > 0) x = 0; if (x < -RIV) x = -RIV - (-RIV - x) * 0.25;   // oltre il tasto si frena
+      s.x = x; s.r.style.transform = `translateX(${x}px)`;
+    });
+    const fine = e => {
+      if (!s || (e.pointerId !== undefined && e.pointerId !== s.id)) return;
+      const k = s; s = null; if (k.dir !== "h") return;
+      k.w.classList.remove("trascina"); ultimo = Date.now();
+      const aperto = k.x !== null && k.x < -SOGLIA; posiziona(k.w, aperto ? -RIV : 0, aperto);
+    };
+    rt.addEventListener("pointerup", fine); rt.addEventListener("pointercancel", fine);
+    window.addEventListener("scroll", () => chiudiTutte(null), { passive: true });
+  }
+  /* dopo uno swipe, o con la scheda aperta, il tocco sulla scheda non deve aprire il dettaglio */
+  function blocca(r) { const w = r.parentElement; if (Date.now() - ultimo < 400) return true; if (w && w.classList && w.classList.contains("open")) { posiziona(w, 0, false); return true; } return false; }
+  return { attivaSu, blocca, chiudiTutte };
+})();
+let annT = null;
+async function eliminaSwipe(id) {
+  const v = D.voci().find(x => x.id === id); if (!v || v.deleted) return;
+  const me = chi() || M.IDS[0], rimb = v.kind === "settlement";
+  try { await D.salva(Object.assign({}, v, { deleted: true }), "elimina", me, `Eliminata «${titoloVoce(v)}»`, []); }
+  catch (err) { console.log(err); toast("Non riesco a eliminare: " + (err.message || err), true); return; }
+  let el = $(".annulla-bar");
+  if (!el) { el = document.createElement("div"); el.className = "annulla-bar"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.innerHTML = `<span></span><button type="button">Annulla</button>`; $("span", el).textContent = rimb ? "Rimborso eliminato" : "Spesa eliminata";
+  void el.offsetWidth; el.classList.add("on"); clearTimeout(annT); annT = setTimeout(() => el.classList.remove("on"), 6000);
+  $("button", el).onclick = async () => {
+    el.classList.remove("on"); clearTimeout(annT);
+    const att = D.voci().find(x => x.id === id); if (!att || !att.deleted) return;
+    try { await D.salva(Object.assign({}, att, { deleted: false }), "ripristina", me, `Ripristinata «${titoloVoce(att)}»`, []); toast(rimb ? "Rimborso ripristinato." : "Spesa ripristinata."); }
+    catch (err) { toast("Non riesco a ripristinare: " + (err.message || err), true); }
+  };
+}
+
 function mount(el) {
-  root = el; root.classList.add("sp");
+  root = el; root.classList.add("sp"); SW.attivaSu(root);
   root.addEventListener("click", e => {
-    const row = e.target.closest("[data-id]"); if (row && root.contains(row)) { apriDettaglio(row.dataset.id); return; }
+    const row = e.target.closest("[data-id]"); if (row && root.contains(row)) { if (SW.blocca(row)) return; apriDettaglio(row.dataset.id); return; }
     const b = e.target.closest("[data-az]"); if (b && root.contains(b)) azione(b.dataset.az, b);
   });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });
@@ -666,7 +735,7 @@ function cronologiaHtml(ref) {
 function posHtml(v) {
   if (!v.pos) return datoRiga("Posizione", "mancante") + `<button type="button" class="btn s piu-b" data-az="pos-ora">Aggiungi la posizione attuale</button>`;
   const p = v.pos;
-  return datoRiga("Posizione", `${esc(M.luogoDi(p))}<small class="sec bl">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(p.acc)} m${p.age != null ? " · posizione di " + M.fmtEta(p.age) + (p.age > M.SOGLIA_FIX ? " (vecchia)" : "") : ""}</small>`) +
+  return datoRiga("Posizione", `${luogoSpan(p)}<small class="sec bl">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(p.acc)} m${p.age != null ? " · posizione di " + M.fmtEta(p.age) + (p.age > M.SOGLIA_FIX ? " (vecchia)" : "") : ""}</small>`) +
     `<a class="lnk" href="https://maps.apple.com/?ll=${p.lat},${p.lon}" target="_blank" rel="noopener">${ic("link", "g")}Apri in Mappe (serve la rete)</a>`;
 }
 function apriDettaglio(id) {
@@ -755,19 +824,23 @@ function paginaImpostazioni() {
     <section class="blocco"><h2 class="sez"><span class="ix">03</span>Sincronizzazione</h2><div class="campi">
       <div class="dato"><span>Stato</span><b data-sx="stato-breve">—</b></div>
       <button type="button" class="btn s piu-b" data-az="sync-apri">Apri la sincronizzazione</button></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">04</span>Dati</h2><div class="campi">
+    ${window.Luoghi ? `<section class="blocco"><h2 class="sez"><span class="ix">04</span>Nome dei luoghi</h2><div class="campi">
+      <div class="opz-w"><label class="opz"><input type="checkbox" data-f="luoghi"${Luoghi.attivo ? " checked" : ""}><span>Mostra il nome dei posti</span></label></div>
+      <p class="nota nota-m">Quando c’è la rete, l’app chiede a OpenStreetMap il nome del posto (monumento, quartiere, città) e se lo ricorda. Invia solo la posizione, arrotondata a circa 10 metri: mai il testo dei ricordi né i nomi. Senza rete, o con questa opzione spenta, vedi la città più vicina.</p></div></section>` : ""}
+    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati</h2><div class="campi">
       ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}
       <p class="avv-p">${ic("avviso", "g")}I dati restano sempre su questo telefono e la sincronizzazione ne tiene una copia online. In più, per fare una copia di sicurezza o unire i telefoni a mano: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente.</p>
       <button type="button" class="btn s piu-b" data-az="csv">Esporta i dati in CSV</button>
       <button type="button" class="btn s piu-b" data-az="backup">Esporta il backup completo</button>
       <label class="btn s piu-b" for="imp-file">Importa un backup</label><input class="sr" type="file" id="imp-file" accept=".json,application/json,text/plain">
       <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati d’esempio</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">06</span>Dati d’esempio</h2><div class="campi">
       <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi le spese d’esempio (${nDemo})</button>` : ""}</div></section></div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {
       if (e.target.name === "chi") { impostaChi(e.target.value); toast(`Ora sei ${nome(e.target.value)}.`); render(); }
+      if (e.target.matches("[data-f=luoghi]")) { Luoghi.abilita(e.target.checked); toast(e.target.checked ? "I nomi dei posti sono attivi." : "I nomi dei posti sono spenti."); }
       if (e.target.matches("[data-f=cambio]")) {
         const v = M.parseTasso(e.target.value); if (v == null) { toast("Cambio non valido.", true); return; }
         if (v !== cambio()) { const prima = cambio(); await D.impostaK("cambio", v, chi() || M.IDS[0], `Cambio predefinito ${M.fmtTasso(prima)} → ${M.fmtTasso(v)}`); toast("Cambio aggiornato."); }
@@ -829,7 +902,7 @@ async function inserisciDemo() {
   return n;
 }
 
-window.UIKit = { conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
+window.UIKit = { luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
 document.addEventListener("sezione", e => { if (e.detail === "spese" && ULT.spese !== undefined) conta($(".hero .num>:first-child", root), 0, ULT.spese, M.fmtEUR, 900, "spese-ent"); });
 window.SpeseUI = { mount, _s: { S, render, paginaSpesa, apriDettaglio, inserisciDemo, chi, CATEGORIE } };
 })();

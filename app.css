@@ -431,3 +431,53 @@ body.blocca{overflow:hidden}
 .sync-t{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
 .sync-d{font-size:18px;line-height:1.35}
 #v-piano .hb .k .sync-dot{vertical-align:middle}
+
+
+/* ===== Parte v16a: numero grande a colori, card nelle Spese, foto grandi nel Diario, swipe per eliminare ===== */
+#v-spese .hero{border-top-color:var(--saffron-deep)}   #v-spese .hero .num>:first-child,.pagina .hero .num>:first-child{color:var(--saffron-deep)}
+#v-diario .hero{border-top-color:var(--indigo)}        #v-diario .hero .num>:first-child{color:var(--indigo)}
+#v-vocabolario .hero{border-top-color:var(--pink-deep)} #v-vocabolario .hero .num>:first-child{color:var(--pink-deep)}
+/* Spese: stesse card di Diario e Vocabolario */
+#v-spese .lista{display:flex;flex-direction:column;gap:10px;margin:0 var(--m)}
+#v-spese .riga{margin:0;padding:14px 12px 14px 18px;min-height:92px;background:var(--ct,var(--tint));border:0;border-radius:16px;border-left:8px solid var(--cc,var(--ink))}
+#v-spese .riga .ic{background:#fff}
+#v-spese .gh{margin-top:30px}
+/* Diario: foto quadrata alta come tutta la scheda (120 px), attaccata al bordo sinistro */
+#v-diario .riga:has(.mini){height:120px;min-height:120px;padding:0 12px 0 0;overflow:hidden}
+#v-diario .riga .mini{width:120px;height:120px;border-radius:0;grid-column:1;grid-row:1/3;margin:0}
+#v-diario .riga:has(.mini)>.m{align-self:end}
+#v-diario .riga:has(.mini)>.dx{align-self:start}
+#v-diario .riga:has(.mini) .m b{font-size:20px;-webkit-line-clamp:2}
+#v-diario .riga:has(.mini) .m .sec{-webkit-line-clamp:2}   /* v17 luoghi: il nome del posto puo' essere lungo */
+/* swipe */
+.cw{position:relative;border-radius:16px;overflow:hidden}
+.cw>.riga{position:relative;z-index:1;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .28s var(--ease),scale .15s var(--ease)}
+.cw.trascina>.riga{transition:none}
+.cw-del{position:absolute;top:0;right:0;bottom:0;width:96px;border:0;background:var(--err);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:700 15px Arial,Helvetica,sans-serif;cursor:pointer}
+.cw-del .i{width:24px;height:24px}
+.cw-del:active{background:#8F1D17}
+.vista.ent .lista>.cw{animation:entra-riga .5s var(--ease) both;animation-delay:calc(var(--i,0)*55ms + .12s)}
+.vista.ent .lista>.cw:nth-child(2){--i:1}.vista.ent .lista>.cw:nth-child(3){--i:2}.vista.ent .lista>.cw:nth-child(4){--i:3}.vista.ent .lista>.cw:nth-child(5){--i:4}.vista.ent .lista>.cw:nth-child(6){--i:5}.vista.ent .lista>.cw:nth-child(7){--i:6}.vista.ent .lista>.cw:nth-child(8){--i:7}.vista.ent .lista>.cw:nth-child(9){--i:8}
+.vista.ent .lista>.cw:nth-child(n+10){--i:9}
+.annulla-bar{position:fixed;z-index:41;left:var(--m);right:var(--m);bottom:calc(var(--nav-h,60px) + var(--safe-bottom,0px) + 92px);display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 8px 6px 18px;border-radius:16px;background:var(--ink);color:#fff;font-size:17px;transform:translateY(24px);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s}
+.annulla-bar.on{transform:none;opacity:1;pointer-events:auto}
+.annulla-bar button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#fff;color:var(--ink);font:700 17px Arial,Helvetica,sans-serif;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.annulla-bar,.cw>.riga{transition:none}}
+
+
+/* ===== v16: mappa del Diario (vista doppia) ===== */
+body:has(#v-diario:not([hidden])){overflow-x:clip}   /* senza questo il body e' un contenitore che non scorre e "sticky" non si ferma */
+.dmap-w{position:sticky;top:var(--topH,60px);z-index:4;background:var(--bg);padding:2px var(--m) 6px}
+.dmap-w .mappa{margin:0;padding:4px}
+.dmap-in{--h:clamp(170px,26vh,260px);position:relative;width:min(100%,calc(var(--h)*1.25));aspect-ratio:590/472;margin:0 auto}
+.dmap-in svg{aspect-ratio:auto;width:100%;height:100%}
+.dmap .dcd{fill:var(--ink)}
+.dmap .dcn{font-size:21px;font-weight:700;letter-spacing:-.02em;fill:var(--ink);opacity:.7;paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.dmap .road,.dmap .air,.dmap .rail{opacity:.55}
+.pin{position:absolute;left:var(--px);top:var(--py);z-index:2;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border:2.5px solid #fff;border-radius:50%;background:var(--cc,var(--ink));box-shadow:0 1px 4px rgba(0,0,0,.45);translate:var(--dx,0px) var(--dy,0px);cursor:pointer;transition:scale .2s var(--ease),box-shadow .2s;animation:pin-in .45s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--i,0)*25ms + .2s)}
+.pin::after{content:"";position:absolute;inset:-14px}   /* area di tocco: circa 45 px */
+.pin.sel{z-index:4;scale:1.45;box-shadow:0 0 0 3px var(--ink),0 2px 6px rgba(0,0,0,.5)}
+.pin-n{position:absolute;left:var(--px);top:var(--py);z-index:3;width:18px;height:18px;margin:-9px 0 0 -9px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#fff;font:700 11px/1 Arial,Helvetica,sans-serif;pointer-events:none}
+@keyframes pin-in{from{opacity:0;scale:.2}}
+.dmap-info{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:6px 2px 0;min-height:2.5em;font-size:15px;line-height:1.25;color:var(--sec)}
+#v-diario .riga.sel{box-shadow:0 0 0 3px var(--cc,var(--ink))}
