@@ -1,0 +1,80 @@
+/* fake-supabase.cjs · finto server Supabase per le prove (accesso, tabelle, spazio file), con la stessa regola dei conflitti dello script SQL */
+"use strict";
+const http = require("node:http");
+function crea() {
+  const S = { utenti: { "viaggio@example.com": "password-lunga-123" }, t: { voci: new Map(), registro: new Map(), impostazioni: new Map(), media: new Map() }, file: new Map(),
+    access: new Set(), refresh: new Set(), n: 0, tick: 0, richieste: [], giu: false, e500: 0, rifiutaRefresh: false, rifiutaId: new Set(), url: "" };
+  const ts = () => new Date(1798000000000 + (++S.tick) * 1000).toISOString().replace("Z", "123+00:00");
+  const json = (res, st, o) => { res.writeHead(st, { "Content-Type": "application/json" }); res.end(o == null ? "" : JSON.stringify(o)); };
+  const emetti = email => { const a = "acc-" + (++S.n), r = "ref-" + S.n; S.access.add(a); S.refresh.add(r); return { access_token: a, refresh_token: r, expires_in: 3600, token_type: "bearer", user: { email } }; };
+  function instrada(req, res, u, p, corpo) {
+    if (p === "/auth/v1/token") {
+      const g = u.searchParams.get("grant_type"), b = JSON.parse(corpo.toString() || "{}");
+      if (g === "password") return S.utenti[b.email] === b.password ? json(res, 200, emetti(b.email)) : json(res, 400, { error: "invalid_grant", error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      if (g === "refresh_token") { if (S.rifiutaRefresh || !S.refresh.has(b.refresh_token)) return json(res, 400, { error: "invalid_grant" }); S.refresh.delete(b.refresh_token); return json(res, 200, emetti("viaggio@example.com")); }
+      return json(res, 400, { error: "unsupported_grant_type" });
+    }
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
+    if (!req.headers.apikey || !m || !S.access.has(m[1])) return json(res, 401, { message: "JWT expired", code: "PGRST301" });
+    if (p.startsWith("/rest/v1/")) {
+      const tab = p.split("/")[3], T = S.t[tab]; if (!T) return json(res, 404, { message: "no table" });
+      if (req.method === "GET") {
+        let r = [...T.values()];
+        for (const [k, v] of u.searchParams) {
+          if (["select", "order", "limit"].includes(k)) continue;
+          const f = /^(eq|gt|in)\.(.*)$/.exec(v); if (!f) continue;
+          if (f[1] === "eq") r = r.filter(x => String(x[k]) === f[2]);
+          else if (f[1] === "gt") r = r.filter(x => String(x[k]) > f[2]);
+          else { const l = f[2].replace(/^\(|\)$/g, "").split(","); r = r.filter(x => l.includes(String(x[k]))); }
+        }
+        r.sort((a, b) => String(a.server_at).localeCompare(String(b.server_at)));
+        const lim = +u.searchParams.get("limit"); if (lim) r = r.slice(0, lim);
+        return json(res, 200, r);
+      }
+      if (req.method === "POST") {
+        const rows = JSON.parse(corpo.toString()), prefer = req.headers.prefer || "", chiave = tab === "impostazioni" ? "k" : "id";
+        for (const r of rows) if (tab === "voci" && (!r.id || !["expense", "settlement", "memory"].includes(r.kind) || !(r.version >= 1) || S.rifiutaId.has(r.id))) return json(res, 400, { code: "23514", message: "violates check constraint" });
+        for (const r of rows) {
+          const old = T.get(r[chiave]);
+          if (!old) { T.set(r[chiave], Object.assign({ deleted: false }, r, { server_at: ts() })); continue; }
+          if (prefer.includes("ignore-duplicates")) continue;
+          if (!prefer.includes("merge-duplicates")) return json(res, 409, { code: "23505", message: "duplicate key" });
+          const vince = tab === "voci" ? (r.version > old.version || (r.version === old.version && r.updated_at > old.updated_at)) : r.updated_at > old.updated_at;
+          if (vince) T.set(r[chiave], Object.assign({ deleted: false }, r, { server_at: ts() }));
+        }
+        return json(res, 201, null);
+      }
+    }
+    if (p.startsWith("/storage/v1/object/")) {
+      if (req.method === "POST" && p.startsWith("/storage/v1/object/media/")) {
+        const k = decodeURIComponent(p.slice("/storage/v1/object/media/".length));
+        if (S.file.has(k)) return json(res, 400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
+        S.file.set(k, { buf: corpo, tipo: req.headers["content-type"] }); return json(res, 200, { Key: "media/" + k });
+      }
+      if (req.method === "GET" && p.startsWith("/storage/v1/object/authenticated/media/")) {
+        const k = decodeURIComponent(p.slice("/storage/v1/object/authenticated/media/".length)), f = S.file.get(k);
+        if (!f) return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+        res.writeHead(200, { "Content-Type": f.tipo }); return res.end(f.buf);
+      }
+    }
+    return json(res, 404, { message: "not found" });
+  }
+  const server = http.createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Headers", "apikey, authorization, content-type, prefer, x-upsert, accept, x-client-info"); res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+    const chunks = []; req.on("data", c => chunks.push(c));
+    req.on("end", () => {
+      const corpo = Buffer.concat(chunks), u = new URL(req.url, "http://x"), p = u.pathname;
+      if (p === "/__ctl") {      // solo per le prove: spegne/accende il server, simula errori, legge i conteggi
+        for (const [k, v] of u.searchParams) { if (k === "giu") S.giu = v === "1"; else if (k === "e500") S.e500 = +v; else if (k === "rifiuta") S.rifiutaId.add(v); else if (k === "perdona") S.rifiutaId.clear(); else if (k === "scadi") S.access.clear(); }
+        return json(res, 200, { voci: S.t.voci.size, registro: S.t.registro.size, media: S.t.media.size, file: S.file.size, impostazioni: S.t.impostazioni.size, giu: S.giu });
+      }
+      S.richieste.push({ m: req.method, p, q: u.search });
+      if (S.giu) { req.socket.destroy(); return; }
+      if (S.e500 > 0) { S.e500--; return json(res, 500, { message: "boom" }); }
+      try { instrada(req, res, u, p, corpo); } catch (e) { json(res, 500, { message: String(e) }); }
+    });
+  });
+  return new Promise(ok => server.listen(0, "127.0.0.1", () => { S.url = "http://127.0.0.1:" + server.address().port; ok({ S, url: S.url, chiudi: () => new Promise(r => { server.closeAllConnections && server.closeAllConnections(); server.close(r); }), scadiAccessi: () => S.access.clear() }); }));
+}
+module.exports = { crea };

@@ -411,3 +411,23 @@ body.blocca{overflow:hidden}
 .toast{transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .35s}
 .chip{transition:transform .2s var(--ease)}
 .riga:active .chip{transform:scale(1.08)}
+
+
+/* ===== Parte 3 sync: pallino di stato e schermata di sincronizzazione ===== */
+.sync-dot{display:inline-grid;place-items:center;width:44px;height:44px;margin:-12px -6px;padding:0;border:0;background:none;vertical-align:middle;flex:none;cursor:pointer}
+.sync-dot i,.sync-grande{position:relative;display:grid;place-items:center;border-radius:50%;background:var(--sd,#9A968C);box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(18,18,18,.28);color:#fff;font:700 12px/1 Arial,Helvetica,sans-serif}
+.sync-dot i{width:16px;height:16px;transition:background-color .4s}
+.sd-ok{--sd:#1B7F4B}.sd-attesa,.sd-accesso{--sd:#C77A00}.sd-corso{--sd:#2B30C4}.sd-offline{--sd:#6B675F}.sd-errore{--sd:#B3261E}.sd-off{--sd:#9A968C}
+.sync-dot i::after,.sync-grande::after{content:"";display:block}
+.sd-ok i::after,.sd-ok.sync-grande::after{width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;rotate:45deg;translate:0 -1px}
+.sd-attesa i::after,.sd-attesa.sync-grande::after{width:6px;height:6px;border-radius:50%;background:#fff}
+.sd-offline i::after,.sd-offline.sync-grande::after{width:8px;height:2px;border-radius:1px;background:#fff}
+.sd-errore i::after,.sd-errore.sync-grande::after,.sd-accesso i::after,.sd-accesso.sync-grande::after{content:"!"}
+.sd-corso i::after,.sd-corso.sync-grande::after{width:8px;height:8px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:gira .8s linear infinite}
+.sync-grande{width:72px;height:72px}
+.sync-grande::after{scale:4}
+.sync-g{padding-bottom:32px}
+.sync-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;margin:12px var(--m) 20px;padding:32px 20px 28px;background:var(--tint);border-radius:24px}
+.sync-t{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.sync-d{font-size:18px;line-height:1.35}
+#v-piano .hb .k .sync-dot{vertical-align:middle}

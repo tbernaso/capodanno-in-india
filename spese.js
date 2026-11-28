@@ -752,14 +752,17 @@ function paginaImpostazioni() {
     <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio rupie ed euro</h2><div class="campi">
       <label class="campo"><span class="req">Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
       <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">03</span>Dati</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">03</span>Sincronizzazione</h2><div class="campi">
+      <div class="dato"><span>Stato</span><b data-sx="stato-breve">—</b></div>
+      <button type="button" class="btn s piu-b" data-az="sync-apri">Apri la sincronizzazione</button></div></section>
+    <section class="blocco"><h2 class="sez"><span class="ix">04</span>Dati</h2><div class="campi">
       ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}
-      <p class="avv-p">${ic("avviso", "g")}Per ora i dati restano su questo telefono. Per unire i tre telefoni: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente.</p>
+      <p class="avv-p">${ic("avviso", "g")}I dati restano sempre su questo telefono e la sincronizzazione ne tiene una copia online. In più, per fare una copia di sicurezza o unire i telefoni a mano: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente.</p>
       <button type="button" class="btn s piu-b" data-az="csv">Esporta i dati in CSV</button>
       <button type="button" class="btn s piu-b" data-az="backup">Esporta il backup completo</button>
       <label class="btn s piu-b" for="imp-file">Importa un backup</label><input class="sr" type="file" id="imp-file" accept=".json,application/json,text/plain">
       <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">04</span>Dati d’esempio</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati d’esempio</h2><div class="campi">
       <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi le spese d’esempio (${nDemo})</button>` : ""}</div></section></div>`;
   apri(html, el => {

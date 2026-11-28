@@ -166,7 +166,7 @@
   async function azzera() { await scrivi(["voci", "log", "meta", "foto", "audio"], o => { o.voci.clear(); o.log.clear(); o.meta.clear(); o.foto.clear(); o.audio.clear(); }); fotoMem.clear(); audioMem.clear(); voci = []; log = []; imp = {}; avvisa(); }
   async function contaFoto() { return db ? (await chiavi("foto")).length : fotoMem.size; }
   async function contaAudio() { return db ? (await chiavi("audio")).length : audioMem.size; }
-  root.Dati = { init, uuid, salva, foto, audio, miniatura, contaFoto, contaAudio, impostaK, esporta, importa, rimuoviDemo, azzera,
+  root.Dati = { FORMATO, impTutte: () => clona(imp), init, uuid, salva, foto, audio, miniatura, contaFoto, contaAudio, impostaK, esporta, importa, rimuoviDemo, azzera,
     voci: () => voci, conti: () => voci.filter(v => v.kind !== "memory"), ricordi: () => voci.filter(v => v.kind === "memory"),
     log: () => log, imp: k => imp[k] ? imp[k].valore : undefined, impInfo: k => imp[k] || null,
     onChange: f => ascoltatori.push(f), get persistente() { return persistente; }, get pronto() { return pronto; } };
