@@ -319,3 +319,9 @@ test("Da chiudere: la spunta fatta su un telefono arriva agli altri ma non all'o
   await sleep(8); await b.D.impostaK(k, false, G, "Da chiudere · Anticipo: da fare"); await b.sync(); await a.sync(); assert.equal(a.D.imp(k), false); assert.equal(a.D.impInfo(k).by, G); assert.equal(a.D.imp(k2), true);
   const O = await telefono(srv).avvia(); await entraOspite(O); assert.equal(O.D.imp(k), undefined); assert.equal(O.D.imp(k2), undefined);
 }));
+
+test("prezzo del tour: l'impostazione arriva agli altri telefoni, non all'ospite", () => conServer(async srv => {
+  const a = await telefono(srv).avvia(), b = await telefono(srv).avvia(); await a.entra(); await b.entra();
+  await a.D.impostaK("tour", 327000, T, "Prezzo del tour"); await a.sync(); await b.sync(); assert.equal(b.D.imp("tour"), 327000);
+  const O = await telefono(srv).avvia(); await entraOspite(O); assert.equal(O.D.imp("tour"), undefined);
+}));

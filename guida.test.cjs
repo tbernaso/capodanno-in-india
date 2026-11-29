@@ -145,3 +145,8 @@ test("Kit: icona della sezione senza cerchio (solo contorno), voci con linea a s
   assert.match(rule(".kit-bar"), /width:3px/); assert.match(rule(".kit-v"), /color:var\(--sec-dk\)/); assert.ok(!/background/.test(rule(".kit-v")));
   assert.ok(app.includes("kit-bar") && app.includes("Motore.kitSegno")); assert.ok(!/\.kit-i\[data-k=/.test(css));
 });
+
+test("prezzo del tour: il numero sta solo nel database (mai nei file pubblici)", () => {
+  for (const f of ["app.js", "spese.js", "motore.js", "piano-dati.js", "guida-dati.js", "index.html", "sw.js"]) { const x = fs.readFileSync("/mnt/data/app/" + f, "utf8"); assert.ok(!/\b(3270|3\.270|327000|1090|1\.090|109000)\b/.test(x), f + ": c'e' il prezzo del tour"); }
+  const sp = fs.readFileSync("/mnt/data/app/spese.js", "utf8"); assert.ok(sp.includes('data-f=tour') && sp.includes('D.impostaK("tour"') && sp.includes("tourTotale: tourTot()"));
+});

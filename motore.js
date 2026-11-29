@@ -234,6 +234,9 @@
   function statistiche(voci, o = {}) {
     const spese = voci.filter(v => v.kind === "expense" && !v.deleted);
     const totalEUR = somma(spese.map(s => s.amountEUR));
+    /* Tour: il prezzo totale (o.tourTotale, centesimi, per tutti e tre) meno quello gia' registrato con la categoria «tour». Il resto e' ancora da pagare e entra nella previsione. Senza prezzo (0) non si aggiunge niente. */
+    const tourTotale = Number.isInteger(o.tourTotale) && o.tourTotale > 0 ? o.tourTotale : 0;
+    const tourPagato = somma(spese.filter(s => s.category === "tour").map(s => s.amountEUR)), tourResto = Math.max(0, tourTotale - tourPagato);
     const start = o.start || "2026-12-25", durata = o.days || 17, oggi = o.oggi || giornoChiave(Date.now(), 0);
     const perGiornoM = new Map();
     for (const s of spese) { const k = giornoChiave(s.when, s.tzMin); perGiornoM.set(k, (perGiornoM.get(k) || 0) + s.amountEUR); }
@@ -251,7 +254,7 @@
     const mediaGiorno = base === "media" ? Math.round(spesoCompleti / completi) : budget;
     const rimanenti = oggi > fine ? 0 : oggi < start ? durata : durata - trascorsi;
     const restoOggi = oggi >= start && oggi <= fine ? Math.max(0, mediaGiorno - spesoOggi) : 0;
-    const stima = totalEUR + (oggi > fine ? 0 : mediaGiorno * rimanenti + restoOggi);
+    const stima = totalEUR + tourResto + (oggi > fine ? 0 : mediaGiorno * rimanenti + restoOggi);
     const raggruppa = fn => { const m = new Map(); for (const s of spese) { const k = fn(s); m.set(k, (m.get(k) || 0) + s.amountEUR); } return [...m].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total || a.key.localeCompare(b.key)); };
     const inr = spese.filter(s => s.currency === "INR");
     const inrOrig = somma(inr.map(s => s.amountOrig)), inrEUR = somma(inr.map(s => s.amountEUR));
@@ -259,7 +262,7 @@
     const perPersona = Object.fromEntries(IDS.map(p => [p, {
       pagato: somma(spese.map(s => somma(s.payers.filter(x => x.person === p).map(x => x.eur)))),
       dovuto: somma(spese.map(s => somma(s.shares.filter(x => x.person === p).map(x => x.eur)))), saldo: bal[p] }]));
-    return { numSpese: spese.length, totalEUR, trascorsi, durata, mediaGiorno, stima, base, budget, completi, rimanenti, perGiorno,
+    return { numSpese: spese.length, totalEUR, tourTotale, tourPagato, tourResto, trascorsi, durata, mediaGiorno, stima, base, budget, completi, rimanenti, perGiorno,
       perCategoria: raggruppa(s => s.category), perLuogo: raggruppa(s => luogoDi(s.pos)),
       top: [...spese].sort((a, b) => b.amountEUR - a.amountEUR || a.id.localeCompare(b.id)).slice(0, 5),
       inr: { count: inr.length, orig: inrOrig, eur: inrEUR, tassoMedio: inrEUR ? Math.round((inrOrig / inrEUR) * 100) / 100 : null, quota: totalEUR ? inrEUR / totalEUR : 0 }, perPersona };

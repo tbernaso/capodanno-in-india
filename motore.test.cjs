@@ -288,3 +288,17 @@ test("Kit: icone, link degli hotel (Google Maps) e chiavi delle spunte «Da chiu
 test("Kit: l'icona di una voce si mostra solo se diversa da quella della sezione (altrimenti c'e' la linea)", () => {
   assert.equal(M.kitSegno("aereo", "aereo"), null); assert.equal(M.kitSegno("letto", "treno"), "treno"); assert.equal(M.kitSegno("letto", ""), null); assert.equal(M.kitSegno("letto", null), null); assert.equal(M.kitSegno(undefined, "treno"), "treno");
 });
+
+test("stima con il tour: il resto da pagare (prezzo meno quanto gia' registrato come «tour») entra nella previsione; senza prezzo non cambia niente", () => {
+  const sp = (id, euro, g, cat = "cibo", extra = {}) => Object.assign(buildExpense({ id, currency: "EUR", amount: euro, category: cat, payers: [{ person: G }], split: { mode: "equal", entries: eq(IDS) } }), { when: Date.UTC(2026, 11, g, 12, 0), tzMin: 0 }, extra);
+  const v = [sp("a", 3000, 25), sp("t1", 100000, 20, "tour")], S = (vv, o) => statistiche(vv, Object.assign({ oggi: "2026-12-26" }, o));
+  const base = S(v), con = S(v, { tourTotale: 327000 });
+  assert.equal(base.tourResto, 0); assert.equal(base.tourTotale, 0); assert.equal(con.tourPagato, 100000); assert.equal(con.tourResto, 227000); assert.equal(con.stima, base.stima + 227000); assert.equal(con.totalEUR, base.totalEUR);   // il totale speso non cambia: il resto e' solo previsione
+  assert.equal(con.mediaGiorno, base.mediaGiorno);                                                                                                                                                       // e non entra nella media al giorno
+  const piu = S([...v, sp("t2", 227000, 21, "tour")], { tourTotale: 327000 }); assert.equal(piu.tourResto, 0); assert.equal(piu.stima, S([...v, sp("t2", 227000, 21, "tour")]).stima);   // tutto pagato: nessuna aggiunta
+  assert.equal(S([...v, sp("t3", 400000, 21, "tour")], { tourTotale: 327000 }).tourResto, 0);                                                                                          // pagato piu' del prezzo: mai negativo
+  assert.equal(S([...v, sp("t4", 50000, 21, "tour", { deleted: true })], { tourTotale: 327000 }).tourResto, 227000);                                                                   // una voce eliminata non conta
+  assert.equal(S([...v, sp("v1", 60000, 21, "voli")], { tourTotale: 327000 }).tourResto, 227000);                                                                                       // i voli non sono tour
+  for (const x of [0, -5, 1.5, "3270", null, undefined, NaN]) assert.equal(S(v, { tourTotale: x }).tourResto, 0, String(x));
+  assert.equal(S(v, { tourTotale: 327000, oggi: "2027-01-12" }).stima, S(v, { oggi: "2027-01-12" }).stima + 227000);                                                                    // a viaggio finito il resto non pagato resta nel totale previsto
+});

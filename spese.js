@@ -36,7 +36,8 @@ const CATEGORIE = [
 ];
 const catLabel = id => (CATEGORIE.find(c => c[0] === id) || [0, id])[1];
 const budget = () => { const v = D.imp("budget"); return Number.isInteger(v) && v > 0 ? v : M.BUDGET_GIORNO; };   // budget giornaliero per tutti e tre, in centesimi
-const stat = voci => M.statistiche(voci, { oggi: oggi(), budget: budget() });
+const tourTot = () => { const v = D.imp("tour"); return Number.isInteger(v) && v > 0 ? v : 0; };   // prezzo del tour per tutti e tre, in centesimi (0 = non indicato)
+const stat = voci => M.statistiche(voci, { oggi: oggi(), budget: budget(), tourTotale: tourTot() });
 const catIcon = id => (CATEGORIE.find(c => c[0] === id) || [0, 0, "altro"])[2];
 const MODI = [["equal", "In parti uguali"], ["exact", "Importi precisi"], ["percent", "Percentuali"], ["shares", "Quote"]];
 const urlFoto = new Map();   // id foto -> data URL, per non rileggere l'archivio a ogni disegno
@@ -285,7 +286,8 @@ function dashSez(voci, st, sel) {
   const T = M.aTesta, dp = v => dop(v, rup(v), true);
   if (sel === "sintesi") {
     let h = sez("In sintesi", datoRiga("Spesa media", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) +
-      datoRiga("Media prevista a fine viaggio", dp(T(st.stima))) + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)));
+      datoRiga("Media prevista a fine viaggio", dp(T(st.stima))) + (st.tourTotale > 0 ? datoRiga("Tour ancora da pagare (media)", st.tourResto > 0 ? dp(T(st.tourResto)) : "Tutto pagato") : "") + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)) +
+      (st.tourTotale > 0 ? "" : `<p class="nota nota-m">La previsione non comprende la parte di tour ancora da pagare: scrivi il prezzo del tour in Impostazioni.</p>`));
     if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie (media)", `${dopIn(T(st.inr.eur), T(st.inr.orig), false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
     return h + sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
   }
@@ -325,7 +327,7 @@ function render() {
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
       <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>spesa media</small></div>
-      <p class="prev"><span>Media prevista a fine viaggio</span><b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
+      <p class="prev"><span>Media prevista a fine viaggio</span><b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.tourResto > 0 ? `<p class="sec hero-s">Compreso il tour ancora da pagare: ${esc(M.fmtEUR(M.aTesta(st.tourResto)))} (media)</p>` : ""}${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
@@ -882,7 +884,9 @@ function paginaImpostazioni() {
       <label class="campo"><span class="req">Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
       <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p>
       <label class="campo"><span class="req">Budget al giorno per tutti e tre (€)</span><input data-f="budget" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(budget() / 100).replace(".", ","))}"></label>
-      <p class="nota nota-m">Serve per la stima del totale a fine viaggio nei primi giorni. Dopo i primi 3 giorni l’app usa la media di quanto spendete davvero. Voli e tour non contano.</p></div></section>
+      <p class="nota nota-m">Serve per la stima del totale a fine viaggio nei primi giorni. Dopo i primi 3 giorni l’app usa la media di quanto spendete davvero. Voli e tour non contano.</p>
+      <label class="campo"><span>Prezzo del tour per tutti e tre (€)</span><input data-f="tour" type="text" inputmode="decimal" autocomplete="off" placeholder="Non indicato" value="${tourTot() ? esc(inpVal(tourTot()).replace(".", ",")) : ""}"></label>
+      <p class="nota nota-m">Serve alla previsione: dal prezzo toglie quello che hai già registrato come «Tour e anticipi» e somma il resto da pagare. Scrivi le cifre senza il punto delle migliaia. Lascia vuoto per non contarlo.</p></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">03</span>Sincronizzazione</h2><div class="campi">
       <div class="dato"><span>Stato</span><b data-sx="stato-breve">—</b></div>
       <button type="button" class="btn s piu-b" data-az="sync-apri">Apri la sincronizzazione</button></div></section>
@@ -908,6 +912,10 @@ function paginaImpostazioni() {
       if (e.target.matches("[data-f=budget]")) {
         const v = M.parseImporto(e.target.value); if (v == null || v <= 0) { toast("Budget non valido.", true); return; }
         if (v !== budget()) { const prima = budget(); await D.impostaK("budget", v, chi() || M.IDS[0], `Budget giornaliero ${M.fmtEUR(prima)} → ${M.fmtEUR(v)}`); toast("Budget aggiornato."); }
+      }
+      if (e.target.matches("[data-f=tour]")) {
+        const raw = e.target.value.trim(), v = raw === "" ? 0 : M.parseImporto(raw); if (v == null || v < 0) { toast("Prezzo del tour non valido.", true); return; }
+        if (v !== tourTot()) { const prima = tourTot(); await D.impostaK("tour", v, chi() || M.IDS[0], `Prezzo del tour ${prima ? M.fmtEUR(prima) : "non indicato"} → ${v ? M.fmtEUR(v) : "non indicato"}`); toast(v ? "Prezzo del tour aggiornato." : "Prezzo del tour tolto."); }
       }
       if (e.target.matches("[data-f=cambio]")) {
         const v = M.parseTasso(e.target.value); if (v == null) { toast("Cambio non valido.", true); return; }
