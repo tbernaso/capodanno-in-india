@@ -240,3 +240,17 @@ test("stima: voli e tour sono costi fissi (nel totale, fuori dalla media e dal g
   assert.equal(M.serieGiorni([...base, sp("v", 60000, 20, "voli")]).reduce((a, x) => a + x.total, 0), 9000);
   assert.equal(statistiche([sp("v", 60000, 28, "voli")], { oggi: "2026-12-29" }).base, "budget");
 });
+
+test("link mappe: geo:lat,lon (Guru Maps), con il punto decimale e senza spazi; il ripiego web ha le stesse coordinate", () => {
+  assert.equal(M.linkMappa(26.9239, 75.8267), "geo:26.9239,75.8267"); assert.equal(M.linkMappa("27.1751", "78.0421"), "geo:27.1751,78.0421");
+  assert.equal(M.linkMappa(-33.8, -70.5), "geo:-33.8,-70.5"); assert.equal(M.linkMappa(28.123456789, 77.1), "geo:28.123457,77.1");
+  for (const [a, b] of [[null, 1], [1, null], [undefined, undefined], ["x", 5], [NaN, 5], [91, 0], [0, 181], [Infinity, 0]]) assert.equal(M.linkMappa(a, b), null, String([a, b]));
+  assert.equal(M.linkMappaWeb(26.9239, 75.8267), "https://maps.apple.com/?ll=26.9239,75.8267"); assert.equal(M.linkMappaWeb(26.9239, 75.8267, "Hawa Mahal, Jaipur"), "https://maps.apple.com/?ll=26.9239,75.8267&q=Hawa%20Mahal%2C%20Jaipur");
+  assert.equal(M.linkMappaWeb(null, 1), null);
+});
+
+test("ricordo di un luogo: porta l'id del luogo e la posizione del luogo; senza luogo il ricordo resta com'era", () => {
+  const base = { id: "r1", title: "Taj Mahal", when: Date.UTC(2026, 11, 28, 1, 0), tzMin: 330 };
+  const a = M.buildMemory({ ...base, luogo: "l-taj", pos: { lat: 27.1751, lon: 78.0421, acc: null, fonte: "luogo" } }); assert.equal(a.luogo, "l-taj"); assert.equal(a.pos.fonte, "luogo"); assert.equal(a.pos.acc, null);
+  const b = M.buildMemory(base); assert.ok(!("luogo" in b)); for (const x of ["", null, undefined, 5]) assert.ok(!("luogo" in M.buildMemory({ ...base, luogo: x })), String(x));
+});

@@ -140,6 +140,7 @@ async function caricaAudio(el, v) {
   if (!rec) { box.innerHTML = `<p class="nota">Audio non presente su questo telefono.</p>`; return; }
   box.innerHTML = `<audio controls preload="metadata" src="${esc(indirizzoAudio(el, rec))}"></audio>${datoRiga("Durata", `${M.fmtDurata(v.audio.dur)} · ${kb(v.audio.bytes)} KB`)}`;
 }
+const luogoGuidaRiga = v => { const l = v.luogo ? Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === v.luogo) : null; return l ? datoRiga("Dal luogo", esc(l.nome)) : ""; };
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
   chiudiTutte(true);
@@ -148,7 +149,7 @@ function apriDettaglio(id) {
   if (v.photo) corpo += `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`;
   else if (!v.deleted) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
   if (v.audio) corpo += `<h2>Audio</h2><div class="aud" data-aud><span class="sec">Carico l’audio…</span></div>`;
-  corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v);
+  corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
   corpo += `<h2>Chi l’ha scritto</h2>` + datoRiga("Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
   const html = `${topBar("Ricordo")}<div class="corpo-d">${corpo}
@@ -275,7 +276,7 @@ function costruisci(el, tzMin, st) {
   if (when == null) return { errore: "Scegli data e ora." };
   const photo = s.foto ? { id: s.foto.id, w: s.foto.w, h: s.foto.h, bytes: s.foto.bytes } : (s.foto === undefined && vec ? vec.photo : null);
   const audio = s.audio ? { id: s.audio.id, dur: s.audio.dur, bytes: s.audio.bytes, mime: s.audio.mime } : (vec ? vec.audio : null);
-  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, when, tzMin, pos: st.pos || null }) }; }
+  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, when, tzMin, pos: st.pos || null, luogo: vec ? vec.luogo : undefined }) }; }
   catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message }; throw e; }
 }
 function modificato(el) {
@@ -368,5 +369,5 @@ function paginaRicordo(vec) {
   });
 }
 
-window.DiarioUI = { mount, _s: { cfg, S, render, paginaRicordo, apriDettaglio } };
+window.DiarioUI = { mount, apriRicordo: apriDettaglio, _s: { cfg, S, render, paginaRicordo, apriDettaglio } };
 })();

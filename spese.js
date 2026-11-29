@@ -46,7 +46,7 @@ async function srcMini(id) { if (urlMini.has(id)) return urlMini.get(id); const 
 // le immagini con data-mini (elenchi) usano SOLO la miniatura; le altre (dettaglio, foto grande) la foto intera
 async function caricaMiniature(radice) {
   await Promise.all($$("img[data-foto]", radice).map(async img => {
-    const id = img.dataset.foto, src = img.hasAttribute("data-mini") ? await srcMini(id) : await srcFoto(id), box = img.closest(".mini, .foto-d");
+    const id = img.dataset.foto, src = img.hasAttribute("data-mini") ? await srcMini(id) : await srcFoto(id), box = img.closest(".mini, .foto-d, .lg-foto");
     if (src) { img.src = src; if (box) box.classList.remove("manca"); } else if (box) box.classList.add("manca");
   }));
 }
@@ -455,7 +455,7 @@ function gestisciPos(el, nuovo, st) {
   if (nuovo) {
     const lancia = forza => { statoPos(el, null, true); st.p = posizione({ forza }).then(p => { if (p) st.pos = p; statoPos(el, st.pos || null, false); return st.pos || null; }); };
     lancia(false); el._riprova = () => lancia(true);
-  } else $("[data-pos]", el).textContent = st.pos ? `Posizione salvata, precisione ±${Math.round(st.pos.acc)} m` : "Non c’è una posizione salvata.";
+  } else $("[data-pos]", el).textContent = st.pos ? st.pos.fonte === "luogo" ? "Posizione del luogo (non quella del telefono)" : `Posizione salvata, precisione ±${Math.round(st.pos.acc)} m` : "Non c’è una posizione salvata.";
 }
 function clickComune(el, b) {
   const az = b.dataset.az;
@@ -634,7 +634,7 @@ function paginaSpesa(vecchio) {
     <div data-passo="2" hidden>
       <section class="blocco"><h2 class="sez"><span class="ix">01</span><span class="req">Chi ha pagato</span></h2><div class="campi">
         <div class="tabs val" data-w="paymode" hidden role="tablist"><input class="sr" type="radio" name="pm" id="pm-ex" value="exact" checked><label for="pm-ex"><span>Importo esatto</span></label><input class="sr" type="radio" name="pm" id="pm-pc" value="percent"><label for="pm-pc"><span>Percentuale</span></label></div>
-        ${M.IDS.map(p => { const e = payers.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-pay="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}${p === me ? " (tu)" : ""}</span></label></div>
+        ${M.IDS.map(p => { const e = payers.find(x => x.person === p); return `<div class="opz-w"><label class="opz"><input type="checkbox" data-pay="${p}"${e ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>
           <label class="campo" data-w="pay-${p}" hidden><span class="req" data-pp="${p}"></span><input data-payamt="${p}"${e && payers.length > 1 && e.amount != null ? man : ""} type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${e && payers.length > 1 && e.amount != null ? esc(inpVal(e.amount)) : ""}"></label>`; }).join("")}
         <p class="nota nota-m" data-nota-pay hidden>Scrivi quanto ha pagato ciascuno: l’ultimo valore si compila da solo.</p></div></section>
       <div data-msg></div></div>
@@ -763,8 +763,9 @@ function cronologiaHtml(ref) {
 function posHtml(v) {
   if (!v.pos) return datoRiga("Posizione", "mancante") + `<button type="button" class="btn s piu-b" data-az="pos-ora">Aggiungi la posizione attuale</button>`;
   const p = v.pos;
-  return datoRiga("Posizione", `${luogoSpan(p)}<small class="sec bl">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(p.acc)} m${p.age != null ? " · posizione di " + M.fmtEta(p.age) + (p.age > M.SOGLIA_FIX ? " (vecchia)" : "") : ""}</small>`) +
-    `<a class="lnk" href="https://maps.apple.com/?ll=${p.lat},${p.lon}" target="_blank" rel="noopener">${ic("link", "g")}Apri in Mappe (serve la rete)</a>`;
+  return datoRiga("Posizione", `${luogoSpan(p)}<small class="sec bl">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ${p.fonte === "luogo" ? "posizione del luogo, non del telefono" : `±${Math.round(p.acc)} m${p.age != null ? " · posizione di " + M.fmtEta(p.age) + (p.age > M.SOGLIA_FIX ? " (vecchia)" : "") : ""}`}</small>`) +
+    (M.linkMappa(p.lat, p.lon) ? `<a class="lnk" href="${esc(M.linkMappa(p.lat, p.lon))}">${ic("link", "g")}Apri in Guru Maps</a>` : "") +
+    `<a class="lnk" href="${esc(M.linkMappaWeb(p.lat, p.lon) || "")}" target="_blank" rel="noopener">${ic("link", "g")}Apple Mappe (serve la rete)</a>`;
 }
 function apriDettaglio(id) {
   const v = D.voci().find(x => x.id === id); if (!v) return;

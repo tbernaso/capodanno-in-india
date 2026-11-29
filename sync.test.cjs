@@ -300,3 +300,13 @@ test("dopo Esci un telefono ospite non ridiventa viaggiatore; un viaggiatore che
   const O = await telefono(srv).avvia(); await entraOspite(O); O.S.esci(); assert.equal(O.stato().ospite, false); assert.equal(O.stato().sbloccato, false);
   const V = await telefono(srv).avvia(); await V.entra(); await V.D.salva(spesa(V, "e1"), "crea", G, "x", []); assert.equal(V.D.voci().length, 1);   // il viaggiatore scrive
 }));
+
+test("ricordo di un luogo: l'altro telefono riceve foto, commento, id del luogo e posizione del luogo; modificarlo non perde il collegamento", () => conServer(async srv => {
+  const a = await telefono(srv).avvia(), b = await telefono(srv).avvia(); await a.entra(); await b.entra();
+  const mem = ricordo(a, "rl1", { title: "Taj Mahal", text: "Alba bellissima", luogo: "l-taj", photo: { id: "fl1", w: 2000, h: 1500, bytes: 3000 }, pos: { lat: 27.1751, lon: 78.0421, acc: null, fonte: "luogo" } });
+  await a.D.salva(mem, "crea", T, "x", [], undefined, ft("fl1")); await a.sync(); await b.sync();
+  const r = b.D.voci().find(v => v.id === "rl1"); assert.ok(r, "il ricordo non e' arrivato"); assert.equal(r.luogo, "l-taj"); assert.equal(r.text, "Alba bellissima"); assert.deepEqual(plain(r.pos), { lat: 27.1751, lon: 78.0421, acc: null, fonte: "luogo" });
+  assert.ok(await b.D.foto("fl1"), "la foto non e' arrivata");
+  await b.D.salva(Object.assign({}, plain(r), { text: "Alba bellissima, poi la colazione" }), "modifica", G, "x", []); await b.sync(); await a.sync();
+  const r2 = a.D.voci().find(v => v.id === "rl1"); assert.equal(r2.luogo, "l-taj"); assert.equal(r2.version, 2); assert.match(r2.text, /colazione/);
+}));

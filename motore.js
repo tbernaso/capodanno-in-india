@@ -165,6 +165,9 @@
 
   const CITTA = [["Delhi", 28.6139, 77.209], ["Jaisalmer", 26.9157, 70.9083], ["Jodhpur", 26.2389, 73.0243], ["Ranakpur", 25.1186, 73.4709],
     ["Udaipur", 24.5854, 73.7125], ["Jaipur", 26.9124, 75.7873], ["Agra", 27.1767, 78.0081], ["Varanasi", 25.3176, 82.9739]];
+  /* link alle mappe: un solo posto. geo:lat,lon apre l'app di mappe scelta sul telefono (Guru Maps, con le mappe scaricate); il link web e' il ripiego */
+  function linkMappa(lat, lon) { const a = Number(lat), o = Number(lon); if (lat == null || lon == null || !Number.isFinite(a) || !Number.isFinite(o) || Math.abs(a) > 90 || Math.abs(o) > 180) return null; return `geo:${+a.toFixed(6)},${+o.toFixed(6)}`; }
+  function linkMappaWeb(lat, lon, nome) { const g = linkMappa(lat, lon); if (!g) return null; return `https://maps.apple.com/?ll=${g.slice(4)}${nome ? "&q=" + encodeURIComponent(nome) : ""}`; }
   function distKm(la1, lo1, la2, lo2) {
     const R = 6371, r = x => x * Math.PI / 180, dLa = r(la2 - la1), dLo = r(lo2 - lo1);
     const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(la1)) * Math.cos(r(la2)) * Math.sin(dLo / 2) ** 2;
@@ -342,6 +345,7 @@
     const photo = inp.photo && inp.photo.id ? { id: String(inp.photo.id), w: inp.photo.w, h: inp.photo.h, bytes: inp.photo.bytes } : null;
     const audio = inp.audio && inp.audio.id ? { id: String(inp.audio.id), dur: inp.audio.dur, bytes: inp.audio.bytes, mime: inp.audio.mime } : null;
     const r = { id: inp.id, kind: "memory", title, text, photo, audio, when: inp.when, tzMin: inp.tzMin, pos: inp.pos || null, deleted: false };
+    if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
     must(elementiRicordo(r).length > 0, "EMPTY", "Aggiungi almeno un titolo, un testo, una foto o un audio.");
     return r;
   }
@@ -435,7 +439,7 @@
     return out;
   }
 
-  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
+  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
     msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;

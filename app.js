@@ -172,14 +172,22 @@ function curiositaHtml(l) {
   const c = (l.curiosita || []).filter(x => x && x.t); if (!c.length) return "";
   return `<p class="lbl">Curiosità</p><ul class="lg-cu">${c.map(x => `<li>${esc(x.t)}${x.fonte ? `<span class="lg-f"> · ${esc(x.fonte)}</span>` : ""}${x.verificata ? "" : `<span class="lg-f"> · da verificare</span>`}</li>`).join("")}</ul>`;
 }
+const PREC = { media: "Posizione indicativa: controllala sulla mappa.", zona: "È una zona, non un punto preciso." };
+function mappaLuogo(l) {
+  const c = l.coord, M = window.Motore, g = c && M ? M.linkMappa(c[0], c[1]) : null;
+  if (!g) return `<a class="btn s lg-m" href="https://maps.apple.com/?q=${encodeURIComponent(l.q)}" target="_blank" rel="noopener">${ic("posizione")}Apri in Mappe (serve la rete)</a>`;
+  return `<a class="btn s lg-m" href="${esc(g)}">${ic("posizione")}Apri in Guru Maps</a>
+    <p class="lg-co">${c[0].toFixed(4)}, ${c[1].toFixed(4)}${PREC[l.precisione] ? " · " + PREC[l.precisione] : ""}</p>
+    <a class="lg-w" href="${esc(M.linkMappaWeb(c[0], c[1], l.q))}" target="_blank" rel="noopener">Apple Mappe (serve la rete)</a>`;
+}
 function luogoHtml(l) {
   const gg = (l.giorni || []).map(([id, et]) => `<button type="button" class="lg-gg" data-giorno="${esc(id)}">${esc(et)}</button>`).join("");
   const sap = (l.sapere || []).map(s => `<li>${esc(s)}</li>`).join(""), org = ORIGINE[l.origine] || "Idea", v = eVisto(l.id);
-  return `<div class="luogo${v ? " visto" : ""}" id="${esc(l.id)}" data-luogo="${esc(l.id)}" data-liv="${esc(l.livello)}">
+  return `<div class="luogo${v ? " visto" : ""}" id="${esc(l.id)}" data-luogo="${esc(l.id)}" data-liv="${esc(l.livello)}" data-sig="${esc(sigRicordi(l.id))}">
     <button type="button" class="lg-ck" data-visto="${esc(l.id)}" role="checkbox" aria-checked="${v}" aria-label="Visto: ${esc(l.nome)}"><i>${ic("spunta", "g")}</i></button>
-    <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}</span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
-    <div class="lg-c"><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
-    <a class="btn s lg-m" href="https://maps.apple.com/?q=${encodeURIComponent(l.q)}" target="_blank" rel="noopener">${ic("posizione")}Apri in Mappe (serve la rete)</a>
+    <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}<span data-ricchip>${chipRicordo(l.id)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
+    <div class="lg-c"><div class="lg-ric" data-ric>${ricordoLuogoHtml(l)}</div><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
+    ${mappaLuogo(l)}
     ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details></div>`;
 }
 function luoghi() {
@@ -196,6 +204,7 @@ function luoghi() {
 }
 /* aggiorna le spunte e i conteggi senza ridisegnare (le schede aperte restano aperte) */
 function aggiornaVisti() {
+  aggiornaRicordiLuoghi();
   document.querySelectorAll(".luogo[data-luogo]").forEach(el => {
     const v = eVisto(el.dataset.luogo); el.classList.toggle("visto", v);
     const b = el.querySelector("[data-visto]"); if (b && b.getAttribute("aria-checked") !== String(v)) b.setAttribute("aria-checked", String(v));
@@ -208,10 +217,111 @@ function aggiornaVisti() {
 function cambiaVisto(id) {
   if (!window.Dati || ospiteOra()) return;
   const nuovo = !eVisto(id), l = Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === id);
-  inAttesa[id] = nuovo; aggiornaVisti();                                               // la spunta cambia subito, anche con la scrittura ancora in corso
+  inAttesa[id] = nuovo; aggiornaVisti();
+  if (nuovo && l && !ricordiDi(id).length) mostraBarra(l); else if (!nuovo) nascondiBarra(id);                                               // la spunta cambia subito, anche con la scrittura ancora in corso
   codaVisti = codaVisti.then(() => Dati.init()).then(() => Dati.impostaK(vistoKey(id), nuovo, chiSono(), `${l ? l.nome : id}: ${nuovo ? "visto" : "da vedere"}`))
     .catch(e => console.log("visto", e)).then(() => { if (inAttesa[id] === nuovo) delete inAttesa[id]; aggiornaVisti(); });   // le scritture partono una dopo l'altra, nell'ordine dei tocchi
 }
+/* ================= Ricordi dei luoghi: foto e commento dalla scheda del luogo -> ricordo del Diario (con la posizione del luogo) ================= */
+const luogoDaId = id => Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === id);
+const ricordiDi = id => (window.Dati && Dati.pronto ? Dati.ricordi() : []).filter(r => r.luogo === id && !r.deleted).sort((a, b) => b.when - a.when);
+const sigRicordi = id => ricordiDi(id).map(r => r.id + ":" + r.version).join("|") + (ospiteOra() ? "o" : "");
+const chipRicordo = id => ricordiDi(id).length ? `<span class="lg-o lg-o-ric">${ic("camera", "g")}Ricordo</span>` : "";
+const kbf = n => Math.max(1, Math.round(n / 1024));
+const creditoFoto = f => { const t = [f.autore && ("Foto: " + f.autore), f.licenza].filter(Boolean).join(" · "); return f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(t || "Fonte")}</a>` : esc(t); };
+/* la foto della guida (l.foto, con autore e licenza) si vede solo finche' nessuno ha caricato la propria */
+function ricordoLuogoHtml(l) {
+  const lista = ricordiDi(l.id), r = lista.find(x => x.photo) || lista[0];
+  let h = "";
+  if (r && r.photo) h += `<button type="button" class="lg-foto" data-lr="foto" data-rid="${esc(r.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(r.photo.id)}" alt="Foto di ${esc(l.nome)}"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`;
+  else if (l.foto && l.foto.src) h += `<figure class="lg-foto lg-stock"><img loading="lazy" src="${esc(l.foto.src)}" alt="${esc(l.foto.alt || l.nome)}"><figcaption>${creditoFoto(l.foto)}</figcaption></figure>`;
+  if (r) {
+    h += (r.text ? `<p class="lg-com">${esc(r.text)}</p>` : "") + `<p class="lg-by">${esc(Motore.nome(r.createdBy))} · ${esc(Motore.fmtGiornoBreve(Motore.giornoChiave(r.when, r.tzMin)))}, ${esc(Motore.fmtOra(r.when, r.tzMin))}${lista.length > 1 ? ` · e altri ${lista.length - 1} ${lista.length - 1 === 1 ? "ricordo" : "ricordi"}` : ""}</p>`;
+    h += `<button type="button" class="btn s lg-apri" data-lr="apri" data-rid="${esc(r.id)}">Apri il ricordo nel Diario</button>`;
+  } else if (!ospiteOra() && window.Dati && window.UIKit) h += `<button type="button" class="btn s lg-add" data-lr="nuovo" data-lid="${esc(l.id)}">${ic("camera")}Aggiungi foto e commento</button>`;
+  return h;
+}
+function aggiornaRicordiLuoghi() {
+  if (!window.UIKit) return;
+  document.querySelectorAll(".luogo[data-luogo]").forEach(el => {
+    const id = el.dataset.luogo, sig = sigRicordi(id); if (el.dataset.sig === sig) return;
+    const l = luogoDaId(id); if (!l) return; el.dataset.sig = sig;
+    const c = el.querySelector("[data-ric]"), ch = el.querySelector("[data-ricchip]");
+    if (c) c.innerHTML = ricordoLuogoHtml(l); if (ch) ch.innerHTML = chipRicordo(id);
+    const d = el.querySelector(".lg-det"); if (d && d.open) UIKit.caricaMiniature(d);
+  });
+}
+/* dopo la spunta "visto": un invito discreto, che sparisce da solo */
+let barT = null;
+function nascondiBarra(id) { const el = $(".ric-bar"); if (el && (!id || el.dataset.luogo === id)) el.classList.remove("on"); clearTimeout(barT); }
+function mostraBarra(l) {
+  let el = $(".ric-bar"); if (!el) { el = document.createElement("div"); el.className = "ric-bar"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.innerHTML = `<span></span><button type="button" data-lr="barra">Aggiungi foto e commento</button>`; $("span", el).textContent = `«${l.nome}» visto`;
+  el.dataset.luogo = l.id; void el.offsetWidth; el.classList.add("on"); clearTimeout(barT); barT = setTimeout(() => nascondiBarra(), 9000);
+}
+function paginaRicordoLuogo(l) {
+  if (!window.UIKit || !window.Dati || ospiteOra()) return;
+  const U = UIKit, tzMin = U.tz(), ms0 = Date.now(), id = Dati.uuid(), ic0 = Motore.msToWall(ms0, tzMin);
+  const quando = ms => `${esc(Motore.fmtGiornoBreve(Motore.giornoChiave(ms, tzMin)))}, ${esc(Motore.fmtOra(ms, tzMin))}`;
+  const html = `<div class="pg-head">${U.topBar("Ricordo del luogo")}</div>
+  <div class="forma"><section class="hero"><div class="kk"><span>Ricordo di</span></div><h1 class="t-ric">${esc(l.nome)}</h1></section>
+    <section class="blocco"><div class="campi">
+      <div class="foto-box" data-fbox></div>
+      <div class="foto-az" data-fscelte><label class="btn s" for="lr-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="lr-cam" accept="image/*" capture="environment" data-fin>
+        <label class="btn s" for="lr-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="lr-gal" accept="image/*" data-fin></div>
+      <div class="foto-az" data-fcambia hidden><label class="btn s" for="lr-gal">Cambia foto</label><button type="button" class="btn t" data-lr="foto-togli">Togli foto</button></div>
+      <div data-fmsg></div>
+      <label class="campo"><span>Commento</span><textarea data-f="com" rows="5" maxlength="${Motore.MAX_TESTO}" placeholder=" "></textarea></label>
+      <div class="dato"><span>Quando</span><b data-q>${quando(ms0)}</b></div>
+      <button type="button" class="btn t" data-lr="quando">Cambia data e ora</button>
+      <label class="campo" data-w="quando" hidden><span class="req">Data e ora (${esc(Motore.fmtFuso(tzMin))})</span><input data-f="quando" type="datetime-local" value="${esc(ic0)}"></label>
+      <p class="nota nota-m">Il ricordo va nel Diario, con la posizione del luogo (non quella del telefono). La tua foto sostituisce quella della guida.</p></div></section></div>
+  <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-lr="salva">Salva ricordo</button></div>`;
+  U.apri(html, el => {
+    const q = s => el.querySelector(s); el._foto = null; el._ok = false;
+    const stato = () => ({ com: q("[data-f=com]").value.trim(), foto: el._foto });
+    const aggiorna = () => { const s = stato(), ok = !!(s.foto || s.com); q("[data-lr=salva]").disabled = !ok; q("[data-hint]").textContent = ok ? "" : "Aggiungi una foto o scrivi un commento."; };
+    const disegna = () => { const f = el._foto; q("[data-fbox]").innerHTML = f ? `<div class="foto-prev"><img src="${esc(f.data)}" alt="Anteprima della foto"></div><p class="nota nota-m">${f.w} × ${f.h} px · ${kbf(f.bytes)} KB</p>` : ""; q("[data-fscelte]").hidden = !!f; q("[data-fcambia]").hidden = !f; };
+    const scelta = async file => {
+      const m = q("[data-fmsg]"); m.innerHTML = ""; if (!file) return; m.innerHTML = `<p class="esito nt"><span>Riduco la foto…</span></p>`;
+      try { const o = await Foto.comprimi(file); el._foto = { id: Dati.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes }; m.innerHTML = ""; disegna(); aggiorna(); }
+      catch (err) { m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(err.message || "Non riesco a usare questa foto.")}</span></p>`; }
+    };
+    const salva = async () => {
+      const btn = q("[data-lr=salva]"); if (btn.disabled) return; btn.disabled = true;
+      try {
+        const s = stato(), w = q("[data-f=quando]").value, when = w && w !== ic0 ? Motore.wallToMs(w, tzMin) : Date.now();
+        if (when == null) { U.toast("Scegli data e ora.", true); btn.disabled = false; return; }
+        const c = l.coord, pos = c ? { lat: c[0], lon: c[1], acc: null, fonte: "luogo" } : null;
+        const mem = Motore.buildMemory({ id, title: l.nome, text: s.com, photo: s.foto ? { id: s.foto.id, w: s.foto.w, h: s.foto.h, bytes: s.foto.bytes } : null, when, tzMin, pos, luogo: l.id });
+        const cont = [s.com && "Testo", s.foto && "Foto"].filter(Boolean);
+        await Dati.salva(mem, "crea", chiSono(), `Nuovo ricordo «${l.nome}»`, [`Dal luogo: ${l.nome}`, `Contiene: ${["Titolo", ...cont].join(", ")}`], undefined, s.foto || undefined);
+        el._ok = true; if (!eVisto(l.id)) cambiaVisto(l.id);       // se hai una foto del posto, lo hai visto
+        U.chiudi(el); U.toast("Ricordo salvato nel Diario."); nascondiBarra();
+      } catch (err) { console.log(err); U.toast("Non riesco a salvare: " + (err.message || err), true); btn.disabled = false; }
+    };
+    el.addEventListener("click", e => {          // chiudere con qualcosa di non salvato: si chiede conferma (in fase di cattura, prima della chiusura vera)
+      if (!e.target.closest("[data-az=indietro]")) return; const s = stato();
+      if (!el._ok && (s.foto || s.com) && !window.confirm("Chiudere senza salvare il ricordo?")) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+    el.addEventListener("change", async e => { if (e.target.matches("[data-fin]")) { const f = e.target.files && e.target.files[0]; e.target.value = ""; await scelta(f); } });
+    el.addEventListener("input", aggiorna);
+    el.addEventListener("click", async e => {
+      const b = e.target.closest("[data-lr]"); if (!b) return; const az = b.dataset.lr;
+      if (az === "foto-togli") { el._foto = null; q("[data-fmsg]").innerHTML = ""; disegna(); aggiorna(); }
+      else if (az === "quando") { q("[data-w=quando]").hidden = false; b.hidden = true; }
+      else if (az === "salva") await salva();
+    });
+    disegna(); aggiorna();
+  });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-lr]"); if (!b || b.closest(".pagina")) return; const az = b.dataset.lr;
+  if (az === "nuovo" || az === "barra") { const l = luogoDaId(az === "barra" ? (b.closest(".ric-bar") || {}).dataset.luogo : b.dataset.lid); if (l) { nascondiBarra(); paginaRicordoLuogo(l); } }
+  else if (az === "apri") { if (window.DiarioUI && DiarioUI.apriRicordo) DiarioUI.apriRicordo(b.dataset.rid); }
+  else if (az === "foto") { const r = (window.Dati ? Dati.ricordi() : []).find(x => x.id === b.dataset.rid); if (r && r.photo && window.UIKit) UIKit.apriFotoGrande(r.photo.id, r.title || "Foto"); }
+});
+document.addEventListener("sezione", () => nascondiBarra());
 if (window.Dati) { Dati.onChange(aggiornaVisti); Dati.init().then(aggiornaVisti); }
 
 function kit() {
@@ -223,7 +333,7 @@ function kit() {
       corpo = `<div class="chiudere">${k.voci.map(([t, d], i) => `<label><input type="checkbox" data-chiuso="${i}"${chiusi[i] ? " checked" : ""}><div><b>${esc(t)}</b><span>${esc(d)}</span></div></label>`).join("")}</div>`;
       return `<details class="kit-i" id="${esc(k.id)}"><summary><span><span class="ktit">${esc(k.titolo)}</span>${k.valore ? `<span class="kval">${esc(k.valore)}</span>` : ""}</span><span class="ico" aria-hidden="true"></span></summary><div class="kit-c">${corpo}</div></details>`;
     }
-    const r = ris[k.id], ok = !!(r && Array.isArray(r.voci)), titolo = (ok && r.titolo) || k.titolo, valore = ok ? (r.valore || "") : "", nota = ok ? r.nota : null;
+    const r = k.pubblico ? k : ris[k.id], ok = !!(r && Array.isArray(r.voci)), titolo = (ok && r.titolo) || k.titolo, valore = ok ? (r.valore || "") : "", nota = ok ? r.nota : null;
     const voci = ok ? r.voci : [["Non ancora scaricato", "Si scarica da solo quando c’è la rete e resta poi sul telefono, anche senza rete."]];
     corpo = `<ul>${voci.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ul>` + (nota ? `<p class="nt">${esc(nota)}</p>` : "");
     return `<details class="kit-i" id="${esc(k.id)}"><summary><span><span class="ktit">${esc(titolo)}</span>${valore ? `<span class="kval">${esc(valore)}</span>` : ""}</span><span class="ico" aria-hidden="true"></span></summary><div class="kit-c">${corpo}</div></details>`;
@@ -257,6 +367,7 @@ function agganciaContenuto() {
   }));
   pc.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   pc.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
+  pc.querySelectorAll(".lg-det").forEach(d => d.addEventListener("toggle", () => { if (d.open && window.UIKit) UIKit.caricaMiniature(d); }));   // la foto intera si carica solo quando la scheda si apre
   aggiornaVisti();
   pc.querySelectorAll("[data-chiuso]").forEach(c => c.addEventListener("change", () => {
     const x = store.get("piano.chiusi", {}); x[c.dataset.chiuso] = c.checked; store.set("piano.chiusi", x);

@@ -24,7 +24,7 @@ test("guida: ogni luogo del programma (Vediamo) di Jaipur e Agra ha la sua sched
   assert.deepEqual(manca, [], "luoghi del programma senza scheda: " + manca.join(", "));
 });
 test("guida: nessun prezzo e nessun orario scritto (cambiano e non li so verificare)", () => {
-  const testo = JSON.stringify(G, (k, v) => k === "giorni" || k === "q" ? undefined : v);
+  const testo = JSON.stringify(G, (k, v) => k === "giorni" || k === "q" || k === "coord" ? undefined : v);
   assert.ok(!/[€₹$]|rupie|\beuro\b|\bINR\b|\bRs\b/i.test(testo), "c'e' un prezzo");
   assert.ok(!/\b\d{1,2}[:.]\d{2}\b/.test(testo), "c'e' un orario"); assert.ok(!/\b(dalle|fino alle|alle)\s+\d{1,2}\b/i.test(testo), "c'e' un orario"); assert.ok(!/\+\s?\d{2}\s?\d|tel\.|telefono:/i.test(testo), "c'e' un numero di telefono");
 });
@@ -60,3 +60,42 @@ test("guida: Amber si sale a piedi (cosi' dice il PDF) e la jeep c'e' solo nel d
 test("guida: le curiosita' hanno sempre una fonte e un'indicazione se sono verificate", () => {
   for (const g of Object.values(G)) for (const l of g.luoghi) for (const c of l.curiosita || []) { assert.ok(c.t && c.fonte && typeof c.verificata === "boolean", l.id); }
 });
+
+test("guida: le curiosita' hanno la fonte, le leggende sono segnate «da verificare», niente prezzi o orari", () => {
+  const tutte = Object.values(G).flatMap(g => g.luoghi.flatMap(l => (l.curiosita || []).map(c => ({ id: l.id, ...c }))));
+  assert.ok(tutte.length >= 60, "poche curiosita': " + tutte.length);
+  for (const c of tutte) {
+    assert.ok(typeof c.t === "string" && c.t.length > 40, c.id + ": testo troppo corto"); assert.equal(c.fonte, "Lonely Planet", c.id); assert.equal(typeof c.verificata, "boolean", c.id);
+    if (/\b(si dice|secondo la leggenda|pare che|avrebbe|forse)\b/i.test(c.t)) assert.equal(c.verificata, false, c.id + ": una leggenda va segnata da verificare: " + c.t.slice(0, 50));
+    assert.ok(!/[€₹$]|rupie|\bINR\b/i.test(c.t), c.id + ": prezzo"); assert.ok(!/\b\d{1,2}[:.]\d{2}\b/.test(c.t), c.id + ": orario");
+  }
+  assert.ok(tutte.some(c => !c.verificata), "serve almeno una voce da verificare");
+});
+test("guida: dove le fonti non coincidono vale la Lonely Planet (Qutub 1193, Taj 1632-1653, Humayun metà Cinquecento)", () => {
+  const l = id => Object.values(G).flatMap(g => g.luoghi).find(x => x.id === id);
+  assert.match(l("l-qutub").perche, /1193/); assert.doesNotMatch(l("l-qutub").perche, /1199/); assert.match(l("l-qutub").verifica, /1199/);
+  assert.match(l("l-taj").perche, /1632/); assert.match(l("l-taj").perche, /1653/); assert.doesNotMatch(l("l-taj").perche, /22 anni/);
+  assert.match(l("l-humayun").perche, /metà del Cinquecento/); assert.doesNotMatch(l("l-humayun").perche, /1565/); assert.match(l("l-humayun").verifica, /1565/);
+  assert.match(l("l-toorji").nome, /Tunwarji/);
+});
+test("kit: «Regole utili» e' pubblica (nel file, non nel database), senza prezzi ne' numeri di telefono", () => {
+  const k = P.kit.find(x => x.id === "k-regole"); assert.ok(k, "manca"); assert.equal(k.pubblico, true); assert.ok(k.voci.length >= 10 && k.voci.every(([a, b]) => a.length > 2 && b.length > 30));
+  const txt = JSON.stringify(k); assert.ok(!/[€₹$]|rupie|\bINR\b|\bUS\b/i.test(txt)); assert.ok(!/\+\s?\d{2}\s?\d|\btel\b/i.test(txt));
+  assert.ok(P.kit.some(x => x.id === "k-aperti") && P.kit.length === 9);
+});
+
+test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/longitudine scambiata) e una precisione dichiarata", () => {
+  const M = require("/mnt/data/app/motore.js"), CIT = Object.fromEntries(M.CITTA.map(([n, la, lo]) => [n, [la, lo]]));
+  const CITTA_DI = { l_fatehpur: "Agra", l_sarnath: "Varanasi", l_ranakpur: "Ranakpur", l_agrafort: "Agra", l_deserto: "Jaisalmer" };
+  const MAXKM = { l_fatehpur: 45, l_deserto: 50, l_kuldhara: 25, l_ranakpur: 3 };
+  const luoghi = Object.values(G).flatMap(g => g.luoghi); assert.equal(luoghi.length, 57);
+  for (const l of luoghi) {
+    const id = l.id.replace("-", "_"); assert.ok(Array.isArray(l.coord) && l.coord.length === 2 && l.coord.every(Number.isFinite), l.id + ": coord"); assert.ok(["alta", "media", "zona"].includes(l.precisione), l.id + ": precisione");
+    assert.ok(M.linkMappa(l.coord[0], l.coord[1]).startsWith("geo:"), l.id);
+    const citta = CITTA_DI[id] || Object.keys(CIT).find(n => l.q.includes(n)); assert.ok(citta, l.id + ": citta' non riconosciuta da «" + l.q + "»");
+    const d = M.distKm(l.coord[0], l.coord[1], CIT[citta][0], CIT[citta][1]); assert.ok(d <= (MAXKM[id] || 15), `${l.id}: a ${d.toFixed(1)} km da ${citta}`);
+  }
+  const quanti = p => luoghi.filter(l => l.precisione === p).length; assert.ok(quanti("alta") >= 25 && quanti("media") >= 10 && quanti("zona") >= 5);
+  const doppie = new Set(); for (const l of luoghi) { const k = l.coord.join(","); if (doppie.has(k) && !["l-ghat", "l-aarti", "l-barcavara", "l-yoga", "l-assi"].includes(l.id)) assert.fail(l.id + ": stesse coordinate di un altro luogo"); doppie.add(k); }
+});
+test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 4); assert.match(k.voci[3][1], /Guru Maps/); assert.equal(k.valore, "4 punti"); });

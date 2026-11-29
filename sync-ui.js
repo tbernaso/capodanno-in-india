@@ -80,6 +80,7 @@ function creaBlocco() {
   };
   b.addEventListener("click", vai);
   el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-ba=email],[data-ba=pw]")) { e.preventDefault(); vai(); } });
+  el.addEventListener("touchmove", e => { if (el.scrollHeight <= el.clientHeight + 1) e.preventDefault(); }, { passive: false });   // niente rimbalzo se sta tutto nello schermo
   return el;
 }
 function bloccoAcc(s) {

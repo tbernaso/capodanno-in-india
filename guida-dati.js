@@ -1,9 +1,13 @@
 /* guida-dati.js · schede dei luoghi, tappa per tappa.
    "programma" = viene dal PDF dell'agenzia (affidabile); "idea" = aggiunta nostra, da controllare. Niente prezzi, orari o date non confermate.
-   "curiosita": [{ t, fonte, verificata }] resta vuoto finche' non c'e' una fonte. */
+   "curiosita": [{ t, fonte, verificata }]. fonte = la guida Lonely Planet "India del Nord" (edizione italiana, circa 2017).
+   verificata = true: fatto storico riportato dal libro; false: leggenda, "si dice", o dato che puo' essere cambiato (locali, dune): l'app scrive «da verificare».
+   Dove le fonti danno date diverse (Qutub Minar, Taj Mahal, Tomba di Humayun) si usano quelle della Lonely Planet; il dato dell'agenzia resta nel campo «verifica».
+   "coord": [lat, lon] scritte a memoria, NON ancora controllate su una fonte. "precisione": alta = monumento noto; media = punto da controllare; zona = un'area, non un punto.
+   Il pulsante «Apri in Guru Maps» usa geo:lat,lon. Da correggere con la verifica di Perplexity. */
 window.GUIDA = {
  "delhi": {
-  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci.",
+  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci. Le curiosità vengono dalla guida Lonely Planet «India del Nord», edizione italiana: dove le date non coincidono con altre fonti ho tenuto quelle della Lonely Planet.",
   "inBreve": [
    [
     "Arrivo",
@@ -36,7 +40,8 @@ window.GUIDA = {
     "perche": "Apre la visita alla città vecchia il 26 dicembre: il programma la indica come una delle moschee più grandi del paese.",
     "sapere": [
      "Si entra senza scarpe e con spalle e ginocchia coperte: calzini nello zaino.",
-     "La città vecchia è un labirinto di viuzze: resta vicino alla guida."
+     "La città vecchia è un labirinto di viuzze: resta vicino alla guida.",
+     "Il biglietto per la macchina fotografica si paga a parte, anche se non la usi; le donne possono salire sul minareto solo se accompagnate da un uomo (lo dice la Lonely Planet: chiedi all’ingresso)."
     ],
     "giorni": [
      [
@@ -45,8 +50,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Jama Masjid, Delhi",
-    "curiosita": [],
-    "verifica": "orari e regole di ingresso."
+    "curiosita": [
+     {
+      "t": "Fu l’ultima grande opera di Shah Jahan, costruita tra il 1644 e il 1658: fasce verticali di arenaria rossa e marmo bianco, due minareti e posto per circa 25.000 fedeli.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Dal minareto si vede un allineamento voluto da Lutyens per New Delhi: Jama Masjid, Connaught Place e Sansad Bhavan sono perfettamente in linea.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "orari e regole di ingresso.",
+    "coord": [
+     28.6507,
+     77.2334
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-cittavecchia",
@@ -66,7 +87,18 @@ window.GUIDA = {
      ]
     ],
     "q": "Chandni Chowk, Delhi",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Le gare di piccioni (kabootar bazi) risalgono ai Moghul: oggi gli orari di volo sono regolati per evitare scontri tra stormi e ci vogliono più di vent’anni per diventare khalifa, maestro addestratore.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "coord": [
+     28.656,
+     77.231
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-forterosso",
@@ -85,7 +117,23 @@ window.GUIDA = {
      ]
     ],
     "q": "Red Fort, Delhi",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Fu costruito tra il 1638 e il 1648 da Shah Jahan, pochi decenni prima della reggia di Versailles; le mura superano i 18 metri.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Nel 1857 l’ultimo imperatore moghul, Bahadur Shah Zafar, fu mandato in esilio in Birmania e gli inglesi rasero al suolo molti edifici interni per farne caserme.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "coord": [
+     28.6562,
+     77.241
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-rajghat",
@@ -104,8 +152,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Raj Ghat, Delhi",
-    "curiosita": [],
-    "verifica": "regole di ingresso."
+    "curiosita": [
+     {
+      "t": "Sulla lastra di marmo nero sono incise quelle che si ritiene siano le ultime parole di Gandhi: «Hai Ram» (Oh, Dio).",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "regole di ingresso.",
+    "coord": [
+     28.6411,
+     77.2495
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-lotus",
@@ -125,7 +184,12 @@ window.GUIDA = {
     ],
     "q": "Lotus Temple, Delhi",
     "curiosita": [],
-    "verifica": "orari e regole di ingresso."
+    "verifica": "orari e regole di ingresso.",
+    "coord": [
+     28.5535,
+     77.2588
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-bangla",
@@ -145,7 +209,12 @@ window.GUIDA = {
     ],
     "q": "Gurudwara Bangla Sahib, Delhi",
     "curiosita": [],
-    "verifica": "regole di ingresso e se prestano un copricapo."
+    "verifica": "regole di ingresso e se prestano un copricapo.",
+    "coord": [
+     28.6264,
+     77.209
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-indiagate",
@@ -164,7 +233,13 @@ window.GUIDA = {
      ]
     ],
     "q": "India Gate, Delhi",
-    "curiosita": []
+    "curiosita": [],
+    "verifica": "il nome del grande viale (Rajpath nella Lonely Planet, oggi Kartavya Path).",
+    "coord": [
+     28.6129,
+     77.2295
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-parlamento",
@@ -183,7 +258,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Rashtrapati Bhavan, Delhi",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Il viale reale fu il fulcro del piano di Lutyens e Baker per New Delhi, costruita tra il 1914 e il 1931 per mostrare la potenza britannica: sedici anni dopo l’inaugurazione gli inglesi se ne andarono e i palazzi passarono ai politici indiani.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "il nome del viale (Rajpath nella Lonely Planet, oggi Kartavya Path) e gli edifici del Parlamento, che sono cambiati dopo l’edizione della guida.",
+    "coord": [
+     28.6144,
+     77.1996
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-qutub",
@@ -191,7 +278,7 @@ window.GUIDA = {
     "origine": "programma",
     "nome": "Qutub Minar",
     "uno": "Il minareto che fece scuola.",
-    "perche": "La costruzione iniziò nel 1199 per celebrare la vittoria sull’ultimo regno hindu ed è il prototipo di tutti i minareti dell’India, secondo il programma.",
+    "perche": "La costruzione iniziò nel 1193 per celebrare la vittoria sull’ultimo regno hindu; il programma lo definisce il prototipo di tutti i minareti dell’India.",
     "sapere": [
      "Guarda gli intagli lungo tutta la torre."
     ],
@@ -202,8 +289,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Qutub Minar, Delhi",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Il minareto è alto quasi 73 m e si restringe salendo: circa 15 m di diametro alla base, 2,5 m in cima. Una fascia con versetti del Corano lo circonda.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari; la data d’inizio: 1193 per la Lonely Planet, 1199 per il programma dell’agenzia.",
+    "coord": [
+     28.5245,
+     77.1855
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-humayun",
@@ -211,7 +309,7 @@ window.GUIDA = {
     "origine": "programma",
     "nome": "Tomba di Humayun",
     "uno": "Marmo, cupola e giardino.",
-    "perche": "Costruita nel 1565 per ospitare le spoglie del secondo imperatore moghul: alta 50 metri, a pianta quadrangolare, sormontata da una cupola di marmo a forma di bulbo.",
+    "perche": "Costruita a metà del Cinquecento per il secondo imperatore moghul, per volere della moglie Haji Begum: mausoleo di arenaria rossa e marmo, con una cupola bianca e un giardino a quattro quadranti.",
     "sapere": [
      "Il programma la ricorda come uno dei primi esempi di quell’architettura: ritroverai lo stesso stile ad Agra."
     ],
@@ -222,8 +320,34 @@ window.GUIDA = {
      ]
     ],
     "q": "Humayun's Tomb, Delhi",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Haji Begum, la prima moglie persiana di Humayun, fece costruire il mausoleo. Sembra «fluttuare» sul giardino e unisce con grande sobrietà elementi persiani e moghul.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "La facciata alterna fasce di marmo bianco e arenaria rossa e tutta la geometria insiste sul numero otto.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Nel parco c’è la tomba del barbiere preferito dell’imperatore, segno della sua importanza a corte; nel 1857 vi cercò rifugio l’ultimo imperatore moghul, prima di essere catturato dagli inglesi.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Si dice che il mausoleo sia stato preso a modello per il Taj Mahal, costruito circa 60 anni dopo.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "orari; la data: «metà del XVI secolo» per la Lonely Planet, 1565 per il programma dell’agenzia.",
+    "coord": [
+     28.5933,
+     77.2507
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-mercatodelhi",
@@ -242,7 +366,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Chandni Chowk, Delhi",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     28.6563,
+     77.2305
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-khari",
@@ -263,7 +392,12 @@ window.GUIDA = {
     ],
     "q": "Khari Baoli, Delhi",
     "curiosita": [],
-    "verifica": "come arrivarci e a che ora conviene."
+    "verifica": "come arrivarci e a che ora conviene.",
+    "coord": [
+     28.658,
+     77.219
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-chandni",
@@ -274,7 +408,8 @@ window.GUIDA = {
     "perche": "La strada principale del bazar della città vecchia, dove si mangia in strada: dolci fritti, parathas e chai.",
     "sapere": [
      "Mangia dove c’è coda di gente del posto e si cucina davanti a te.",
-     "Acqua solo in bottiglia sigillata."
+     "Acqua solo in bottiglia sigillata.",
+     "Per i bazar, il momento migliore è metà mattina, quando le vie sono meno affollate."
     ],
     "giorni": [
      [
@@ -283,8 +418,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Paranthe Wali Gali, Delhi",
-    "curiosita": [],
-    "verifica": "indirizzi precisi e cosa è consigliabile mangiare."
+    "curiosita": [
+     {
+      "t": "Chandni Chowk significa «luogo del chiaro di luna»: ai tempi di Shah Jahan era un viale alberato con un canale al centro, dove di notte si rifletteva la luna.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Nei bazar ogni via ha la sua merce: Dariba Kalan per i gioielli d’argento, Kinari Bazaar per i ricami d’oro (zardozi), gli addobbi dei templi e i turbanti nuziali.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "indirizzi precisi e cosa è consigliabile mangiare.",
+    "coord": [
+     28.6558,
+     77.2306
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-lodhi",
@@ -303,8 +454,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Lodhi Garden, Delhi",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Il parco nacque nel 1936 per volere di Lady Willingdon, moglie del viceré inglese, che fece demolire due villaggi: tra gli alberi restano tombe del Quattrocento come la Bara Gumbad.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     28.5931,
+     77.2197
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-dilli",
@@ -314,7 +476,8 @@ window.GUIDA = {
     "uno": "Un mercato artigianale con cucina di molte regioni.",
     "perche": "Un mercato di artigianato con bancarelle di molte parti dell’India e cibi regionali.",
     "sapere": [
-     "È un posto per comprare e assaggiare con calma, più ordinato dei bazar."
+     "È un posto per comprare e assaggiare con calma, più ordinato dei bazar.",
+     "Le bancarelle di cucina regionale sono buone ed economiche: prova quelle del Nagaland o del Tamil Nadu."
     ],
     "giorni": [
      [
@@ -324,12 +487,17 @@ window.GUIDA = {
     ],
     "q": "Dilli Haat, Delhi",
     "curiosita": [],
-    "verifica": "orari e ingresso."
+    "verifica": "orari e ingresso.",
+    "coord": [
+     28.5733,
+     77.2093
+    ],
+    "precisione": "alta"
    }
   ]
  },
  "jaisalmer": {
-  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci.",
+  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci. Le curiosità vengono dalla guida Lonely Planet «India del Nord», edizione italiana: dove le date non coincidono con altre fonti ho tenuto quelle della Lonely Planet.",
   "inBreve": [
    [
     "La città d’oro",
@@ -361,7 +529,8 @@ window.GUIDA = {
     "uno": "Una fortezza dentro la città d’oro.",
     "perche": "Il programma lo indica come fortezza del XIII secolo, nel cuore della «città d’oro».",
     "sapere": [
-     "Dentro il forte vive ancora gente, con case e negozi: rispetta gli spazi privati."
+     "Dentro il forte vive ancora gente, con case e negozi: rispetta gli spazi privati.",
+     "Le strutture del forte soffrono per l’acqua usata dai turisti: meglio non sprecarla."
     ],
     "giorni": [
      [
@@ -374,8 +543,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Jaisalmer Fort",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Fu fondato nel 1156 dal capo rajput Jaisal, del clan dei Bhatti. Oggi dentro vivono circa 3000 persone, tra vicoli, case, templi, botteghe e guesthouse.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Si sale per quattro grandi portali fino al Dashera Chowk, il cortile centrale. Il forte soffre per l’acqua usata dai turisti, che mette in difficoltà le strutture.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     26.9124,
+     70.9129
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-haveli",
@@ -395,8 +580,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Patwon Ki Haveli, Jaisalmer",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "La Patwa-ki-Haveli (nel programma «Patwon Ji Ki Haveli») è la più grande di Jaisalmer: la costruirono tra il 1800 e il 1860 cinque fratelli giainisti arricchiti con broccati e gioielli. La facciata sembra un merletto color miele.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "La Nathmal-ki-Haveli fu la casa di un primo ministro. Le due ali sono opera di due fratelli, probabilmente in gara: sono simili ma non identiche. Al primo piano i dipinti usano un chilo e mezzo di foglia d’oro, e due elefanti di arenaria fanno la guardia all’ingresso.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     26.916,
+     70.9135
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-gadi",
@@ -415,7 +616,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Gadisar Lake, Jaisalmer",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     26.9084,
+     70.9155
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-deserto",
@@ -435,8 +641,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Sam Sand Dunes, Jaisalmer",
-    "curiosita": [],
-    "verifica": "dove si va e a che ora si parte."
+    "curiosita": [
+     {
+      "t": "Il Thar non è fatto solo di dune: è soprattutto una distesa arida di sterpaglie con villaggi, campi di miglio e pale eoliche, e qualche duna qua e là.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Le dune di Sam sono a circa 41 km da Jaisalmer, lunghe circa 2 km e famose per il tramonto. Nel pomeriggio c’è molta gente: per un tramonto in solitudine la Lonely Planet consiglia di evitarle.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "dove si va e a che ora si parte.",
+    "coord": [
+     26.829,
+     70.508
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-jsliberoo",
@@ -455,7 +677,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Jaisalmer",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     26.9157,
+     70.9083
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-badabagh",
@@ -475,7 +702,12 @@ window.GUIDA = {
     ],
     "q": "Bada Bagh, Jaisalmer",
     "curiosita": [],
-    "verifica": "distanza e orari."
+    "verifica": "distanza e orari.",
+    "coord": [
+     26.953,
+     70.886
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-kuldhara",
@@ -495,12 +727,17 @@ window.GUIDA = {
     ],
     "q": "Kuldhara, Jaisalmer",
     "curiosita": [],
-    "verifica": "orari e distanza."
+    "verifica": "orari e distanza.",
+    "coord": [
+     26.8223,
+     70.793
+    ],
+    "precisione": "media"
    }
   ]
  },
  "jodhpur": {
-  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci.",
+  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci. Le curiosità vengono dalla guida Lonely Planet «India del Nord», edizione italiana: dove le date non coincidono con altre fonti ho tenuto quelle della Lonely Planet.",
   "inBreve": [
    [
     "Capodanno",
@@ -542,8 +779,29 @@ window.GUIDA = {
      ]
     ],
     "q": "Mehrangarh Fort, Jodhpur",
-    "curiosita": [],
-    "verifica": "orari e se si sale a piedi o in auto."
+    "curiosita": [
+     {
+      "t": "Il forte sembra spuntare dalla roccia perché i materiali furono ricavati dalla stessa altura: sta a 120 m sopra la città e i bastioni vanno da 6 a 36 m.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "La Dodh Kangra Pol, del Cinquecento, porta ancora i segni delle cannonate del 1808, l’anno in cui il maharaja Man Singh costruì la Jai Pol dopo la vittoria su Jaipur.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Il forte è ancora gestito dai discendenti della famiglia reale di Jodhpur.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari e se si sale a piedi o in auto.",
+    "coord": [
+     26.2978,
+     73.0183
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-jaswant",
@@ -562,8 +820,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Jaswant Thada, Jodhpur",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Il cenotafio è del 1899, in marmo bianco, con belle jali; dentro ci sono i ritratti dei sovrani Rathore dal XIII secolo. Nel complesso c’è anche un monumento a un pavone che si sarebbe gettato in una pira funeraria.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     26.3056,
+     73.0225
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-bluecity",
@@ -583,8 +852,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Jodhpur Blue City",
-    "curiosita": [],
-    "verifica": "se si fa e a che ora si parte."
+    "curiosita": [
+     {
+      "t": "Dai pantaloni da cavallerizzo prendono il nome i «jodhpur»: pare che li abbia ideati sir Pratap Singh per la sua squadra di polo, che li portò in Inghilterra nel 1897.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "se si fa e a che ora si parte.",
+    "coord": [
+     26.296,
+     73.0225
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-ranakpur",
@@ -595,7 +875,8 @@ window.GUIDA = {
     "perche": "Il programma lo definisce un luogo davvero magico, nella valle Aravalli: il tempio ha 1.444 pilastri, in un’architettura affascinante. La visita è inclusa.",
     "sapere": [
      "Si entra senza scarpe: calzini nello zaino.",
-     "Spalle e ginocchia coperte."
+     "Spalle e ginocchia coperte.",
+     "Nei templi giainisti si chiede di togliere gli oggetti di pelle (cinture, borse, portafogli): lasciali in albergo."
     ],
     "giorni": [
      [
@@ -604,8 +885,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Ranakpur Jain Temple",
-    "curiosita": [],
-    "verifica": "orari e regole di ingresso."
+    "curiosita": [
+     {
+      "t": "Il tempio principale, il Chaumukha Mandir («Tempio a Quattro Facce»), è del XV secolo, in marmo bianco, dedicato ad Adinath, il primo tirthankar giainista. Ha 29 sale, 80 cupole e 1444 pilastri, ognuno scolpito in modo diverso.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari e regole di ingresso.",
+    "coord": [
+     25.1189,
+     73.4719
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-udcity",
@@ -624,8 +916,24 @@ window.GUIDA = {
      ]
     ],
     "q": "City Palace, Udaipur",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "È il palazzo più grande del Rajasthan: la facciata è lunga 244 m e alta oltre 30, e il complesso riunisce undici palazzi più piccoli.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Entrando dalla Badi Pol, a sinistra ci sono otto arcate che ricordano le otto volte in cui i maharaja furono pesati e distribuirono alla gente oro o argento dello stesso peso.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     24.5764,
+     73.6835
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-jagdish",
@@ -644,7 +952,18 @@ window.GUIDA = {
      ]
     ],
     "q": "Jagdish Temple, Udaipur",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Fu costruito nel 1651 dal maharaja Jagat Singh. Dentro c’è Vishnu come Jagannath in pietra nera, e nel santuario di fronte un Garuda di ottone, metà uomo e metà uccello.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "coord": [
+     24.58,
+     73.6835
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-sahelion",
@@ -663,7 +982,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Saheliyon Ki Bari, Udaipur",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     24.6,
+     73.685
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-miniature",
@@ -682,7 +1006,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Udaipur miniature painting",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     24.578,
+     73.683
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-pichola",
@@ -701,7 +1030,18 @@ window.GUIDA = {
      ]
     ],
     "q": "Lake Pichola, Udaipur",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Udaipur fu fondata nel 1568 dal maharaja Udai Singh II. Nel 1829 il colonnello James Tod la definì «il luogo più romantico del continente indiano».",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "coord": [
+     24.575,
+     73.676
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-bagore",
@@ -720,8 +1060,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Bagore Ki Haveli, Udaipur",
-    "curiosita": [],
-    "verifica": "orario di inizio."
+    "curiosita": [
+     {
+      "t": "Fu costruita nel Settecento da un primo ministro del Mewar sulla riva del lago: ha 138 stanze e, tra le curiosità, il turbante più grande del mondo.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orario di inizio.",
+    "coord": [
+     24.5795,
+     73.6805
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-sardar",
@@ -740,14 +1091,25 @@ window.GUIDA = {
      ]
     ],
     "q": "Sardar Market, Jodhpur",
-    "curiosita": [],
-    "verifica": "orari e se è aperto la sera di Capodanno."
+    "curiosita": [
+     {
+      "t": "La Lonely Planet cita i makhania lassi dello Shri Mishrilal Hotel, all’uscita sud del mercato, come i più cremosi della città.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "orari e se è aperto la sera di Capodanno.",
+    "coord": [
+     26.2939,
+     73.0244
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-toorji",
     "livello": "locale",
     "origine": "idea",
-    "nome": "Toorji ka Jhalra",
+    "nome": "Tunwarji ka Jhalra (Toorji)",
     "uno": "Il pozzo a gradini nel centro.",
     "perche": "Un grande pozzo a gradini nel centro di Jodhpur, vicino al mercato.",
     "sapere": [
@@ -760,8 +1122,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Toorji Ka Jhalra, Jodhpur",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Il pozzo (chiamato anche baori o wav) fu restaurato dopo decenni di incuria. Ha linee geometriche pulite, acqua limpida con dentro dei pesci e un caffè accanto.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     26.2931,
+     73.0236
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-ambrai",
@@ -781,7 +1154,12 @@ window.GUIDA = {
     ],
     "q": "Ambrai Ghat, Udaipur",
     "curiosita": [],
-    "verifica": "orari e come arrivarci."
+    "verifica": "orari e come arrivarci.",
+    "coord": [
+     24.579,
+     73.679
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-fateh",
@@ -801,12 +1179,17 @@ window.GUIDA = {
     ],
     "q": "Fateh Sagar Lake, Udaipur",
     "curiosita": [],
-    "verifica": "distanza dal centro."
+    "verifica": "distanza dal centro.",
+    "coord": [
+     24.599,
+     73.672
+    ],
+    "precisione": "zona"
    }
   ]
  },
  "jaipur": {
-  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci.",
+  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci. Le curiosità vengono dalla guida Lonely Planet «India del Nord», edizione italiana: dove le date non coincidono con altre fonti ho tenuto quelle della Lonely Planet.",
   "inBreve": [
    [
     "Come ci si muove",
@@ -839,7 +1222,8 @@ window.GUIDA = {
     "perche": "Il 4 gennaio si sale al forte a piedi. Una volta in cima si passeggia nell’enorme complesso di cortili e sale: molte stanze hanno dipinti murali, pietre preziose e specchi intarsiati nelle pareti.",
     "sapere": [
      "Si sale a piedi: scarpe comode.",
-     "Lo Sheesh Mahal, la sala degli specchi, è il pezzo forte: la luce si riflette in centinaia di specchi."
+     "Lo Sheesh Mahal, la sala degli specchi, è il pezzo forte: la luce si riflette in centinaia di specchi.",
+     "A piedi dalla strada ci vogliono circa dieci minuti; i gruppi animalisti criticano il giro a dorso di elefante."
     ],
     "giorni": [
      [
@@ -848,8 +1232,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Amber Fort, Jaipur",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Si entra dalla Suraj Pol, la Porta del Sole, nel Jaleb Chowk: il cortile dove gli eserciti di ritorno dalla guerra mostravano il bottino, mentre le donne guardavano dalle finestre con le jali.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Il forte è in arenaria giallo pallido e rosa e in marmo bianco, diviso in quattro settori, ognuno con il suo cortile.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     26.9855,
+     75.8513
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-hawa",
@@ -859,7 +1259,8 @@ window.GUIDA = {
     "uno": "Il Palazzo dei Venti, sosta breve.",
     "perche": "Una facciata elaborata dietro cui le dame di corte si nascondevano e spiavano la vita in strada. È una sosta breve sulla strada per Amber.",
     "sapere": [
-     "Si fotografa da fuori: il traffico è fitto, attraversa con la guida."
+     "Si fotografa da fuori: il traffico è fitto, attraversa con la guida.",
+     "Dentro i corridoi sono stretti e spesso affollati; l’ingresso è sul retro, non sulla facciata famosa."
     ],
     "giorni": [
      [
@@ -868,7 +1269,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Hawa Mahal, Jaipur",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Fu costruito nel 1799 dal maharaja Sawai Pratap Singh, perché le donne di corte potessero guardare le processioni senza essere viste. Ha cinque piani a nido d’ape.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari, e se il biglietto di Amber include ancora l’ingresso all’Hawa Mahal (lo diceva la Lonely Planet).",
+    "coord": [
+     26.9239,
+     75.8267
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-citypalace",
@@ -888,7 +1301,12 @@ window.GUIDA = {
     ],
     "q": "City Palace, Jaipur",
     "curiosita": [],
-    "verifica": "orari."
+    "verifica": "orari.",
+    "coord": [
+     26.9258,
+     75.8237
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-jantar",
@@ -907,8 +1325,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Jantar Mantar, Jaipur",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "L’osservatorio fu voluto da Jai Singh II nel 1728. Il nome viene dal sanscrito «yantra mantra», strumento di calcolo; è Patrimonio UNESCO dal 2010.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     26.9247,
+     75.8246
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-fatehpur",
@@ -928,8 +1357,49 @@ window.GUIDA = {
      ]
     ],
     "q": "Fatehpur Sikri",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Fu capitale dell’impero moghul solo dal 1571 al 1585. Akbar la fondò dopo che il santo sufi Salim Chishti gli predisse la nascita di un erede; fu abbandonata presto, in gran parte per la mancanza d’acqua.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "La Buland Darwaza, la Porta della Vittoria, è alta 54 m e celebra la vittoria di Akbar in Gujarat.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "La tomba del santo Salim Chishti è di marmo bianco, finita nel 1581: le donne che sperano in un figlio vi legano un filo alle jali, come fece Akbar, che qui cercò un erede.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Il Panch Mahal ha cinque piani digradanti: il più basso ha 84 colonne tutte diverse, in tutto sono 176.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Nel Khwabgah, la Casa dei Sogni, c’è un letto gigante di pietra: oggi ci dormono solo i pipistrelli.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Si dice che il disegno intarsiato dei portali della moschea abbia ispirato gli artisti che 82 anni dopo costruirono il Taj Mahal.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     },
+     {
+      "t": "Akbar avrebbe fatto costruire tre palazzi per le sue mogli preferite, una hindu, una musulmana e una cristiana: gli abitanti hindu di Sikri contestano alcune di queste affermazioni.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     27.094,
+     77.6679
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-taj",
@@ -937,11 +1407,12 @@ window.GUIDA = {
     "origine": "programma",
     "nome": "Taj Mahal",
     "uno": "Il marmo più famoso del mondo. Due volte.",
-    "perche": "Costruito in 22 anni con 20.000 uomini: il marmo fu estratto a 200 miglia di distanza e portato da una flotta di mille elefanti. Lo fece costruire Shah Jahan per la moglie Mumtaz Mahal, nel Seicento. Il programma lo definisce «il più famoso monumento all’amore».",
+    "perche": "Costruito tra il 1632 e il 1653 con circa 20.000 uomini: secondo il programma, il marmo arrivò da lontano portato da una flotta di mille elefanti. Lo fece costruire Shah Jahan per la moglie Mumtaz Mahal. Il programma lo definisce «il più famoso monumento all’amore».",
     "sapere": [
      "È chiuso il venerdì: noi ci andiamo martedì e mercoledì.",
      "Guarda da vicino gli intarsi di marmo: è il dettaglio più bello, secondo il programma.",
-     "All’alba la visita è guidata in italiano."
+     "All’alba la visita è guidata in italiano.",
+     "Una piccola torcia aiuta a vedere gli intarsi nella camera centrale, che è buia (controlla prima cosa si può portare dentro)."
     ],
     "giorni": [
      [
@@ -954,8 +1425,34 @@ window.GUIDA = {
      ]
     ],
     "q": "Taj Mahal, Agra",
-    "curiosita": [],
-    "verifica": "orari e cosa si può portare dentro."
+    "curiosita": [
+     {
+      "t": "Mumtaz Mahal morì nel 1631 dando alla luce il 14° figlio; il cantiere partì l’anno dopo e il complesso fu finito nel 1653. Lavorarono circa 20.000 persone, anche artigiani arrivati dall’Europa e dall’Asia centrale.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Il poeta Rabindranath Tagore lo definì «una lacrima di marmo sospesa sulla guancia del tempo».",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Secondo la leggenda, i capelli di Shah Jahan diventarono grigi da un giorno all’altro per il dolore.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     },
+     {
+      "t": "I quattro minareti, alti 40 m, non sono perfettamente dritti: forse sono inclinati di proposito, perché in caso di terremoto non cadessero sul mausoleo.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "orari e cosa si può portare dentro. La Lonely Planet diceva che i biglietti si comprano il giorno prima: chiedi alla guida.",
+    "coord": [
+     27.1751,
+     78.0421
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-agrafort",
@@ -974,8 +1471,29 @@ window.GUIDA = {
      ]
     ],
     "q": "Agra Fort",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Fu iniziato da Akbar nel 1565 e ampliato dal nipote Shah Jahan, che lo trasformò in palazzo con il suo materiale preferito, il marmo bianco.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Dopo essere stato deposto dal figlio Aurangzeb nel 1658, Shah Jahan vi rimase prigioniero otto anni: secondo la tradizione guardava il Taj Mahal dalle finestre.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Le doppie mura superano i 20 m di altezza e girano per oltre 2,5 km: dentro c’è una città nella città.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     27.1795,
+     78.0211
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-mercatojp",
@@ -995,8 +1513,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Johari Bazaar, Jaipur",
-    "curiosita": [],
-    "verifica": "quali bazar sono aperti di domenica."
+    "curiosita": [
+     {
+      "t": "Il Johari Bazaar è il mercato dei gioielli: orafi e artigiani lavorano il meenakari, gli smalti colorati tipici di Jaipur.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "quali bazar sono aperti di domenica.",
+    "coord": [
+     26.9205,
+     75.8275
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-galtaji",
@@ -1016,8 +1545,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Galta Ji Temple, Jaipur",
-    "curiosita": [],
-    "verifica": "orari e come arrivarci."
+    "curiosita": [
+     {
+      "t": "Si dice che l’acqua delle vasche arrivi da una sorgente che esce dalla bocca di una mucca scolpita, e che sia profonda come tanti elefanti.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     },
+     {
+      "t": "In una sala vicino alla vasca bassa ci sono affreschi in discrete condizioni: atleti, un maharaja che gioca a polo e Krishna con le gopi.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari e come arrivarci.",
+    "coord": [
+     26.919,
+     75.86
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-itimad",
@@ -1036,8 +1581,24 @@ window.GUIDA = {
      ]
     ],
     "q": "Itimad-ud-Daulah, Agra",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "Il «piccolo Taj» fu costruito tra il 1622 e il 1628 da Nur Jahan, moglie di Jahangir, per suo padre Mirza Ghiyas Beg, nonno di Mumtaz Mahal e primo ministro dell’imperatore.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Fu il primo edificio moghul interamente di marmo, con jali lavorate con grande maestria.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     27.1925,
+     78.0317
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-mehtab",
@@ -1056,8 +1617,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Mehtab Bagh, Agra",
-    "curiosita": [],
-    "verifica": "orari."
+    "curiosita": [
+     {
+      "t": "È un giardino moghul del XVI secolo da cui si vede il retro del Taj Mahal, con il fiume in mezzo. Dal sentiero che scende al fiume, accanto al parco, la vista è la stessa e gratuita, ma più stretta.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orari.",
+    "coord": [
+     27.18,
+     78.046
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-sadar",
@@ -1077,7 +1649,12 @@ window.GUIDA = {
     ],
     "q": "Sadar Bazaar, Agra",
     "curiosita": [],
-    "verifica": "orari e se è aperto."
+    "verifica": "orari e se è aperto.",
+    "coord": [
+     27.1666,
+     78.0116
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-albert",
@@ -1097,7 +1674,12 @@ window.GUIDA = {
     ],
     "q": "Albert Hall Museum, Jaipur",
     "curiosita": [],
-    "verifica": "orari."
+    "verifica": "orari.",
+    "coord": [
+     26.9117,
+     75.819
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-panna",
@@ -1117,12 +1699,17 @@ window.GUIDA = {
     ],
     "q": "Panna Meena Ka Kund, Jaipur",
     "curiosita": [],
-    "verifica": "orari e distanza da Amber."
+    "verifica": "orari e distanza da Amber.",
+    "coord": [
+     26.9865,
+     75.8525
+    ],
+    "precisione": "media"
    }
   ]
  },
  "varanasi": {
-  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci.",
+  "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci. Le curiosità vengono dalla guida Lonely Planet «India del Nord», edizione italiana: dove le date non coincidono con altre fonti ho tenuto quelle della Lonely Planet.",
   "inBreve": [
    [
     "Arrivo",
@@ -1155,7 +1742,8 @@ window.GUIDA = {
     "perche": "I ghat sono lunghe scalinate che conducono al Gange: il programma ricorda i colori, le preghiere, i fedeli e le puja che qui si celebrano, tra le più suggestive di tutta l’India. Si vedono anche i falò delle cremazioni.",
     "sapere": [
      "Alle cremazioni non si fotografa e si sta a distanza.",
-     "La sera si può fare un giro libero dei ghat con l’auto."
+     "La sera si può fare un giro libero dei ghat con l’auto.",
+     "Non seguire chi ti offre «un panorama migliore» sui ghat delle cremazioni: poi chiede soldi con insistenza."
     ],
     "giorni": [
      [
@@ -1164,7 +1752,28 @@ window.GUIDA = {
      ]
     ],
     "q": "Dashashwamedh Ghat, Varanasi",
-    "curiosita": []
+    "curiosita": [
+     {
+      "t": "Varanasi è una delle città abitate da più tempo al mondo; per gli hindu morire qui dà il moksha, la liberazione dal ciclo delle reincarnazioni.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Quasi nessun edificio ha più di due secoli: Aurangzeb distrusse la maggior parte dei templi, e i palazzi sui ghat furono costruiti da raja e famiglie ricche di tutta l’India per stare vicino al fiume.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Il Dashashwamedh Ghat deve il nome al sacrificio di dieci cavalli (das = dieci, aswa = cavallo) che, secondo le leggende hindu, Brahma vi compì.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "coord": [
+     25.307,
+     83.0104
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-aarti",
@@ -1184,8 +1793,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Dashashwamedh Ghat, Varanasi",
-    "curiosita": [],
-    "verifica": "orario di inizio."
+    "curiosita": [
+     {
+      "t": "L’aarti si fa ogni sera al Dashashwamedh Ghat, con puja, falò e danze; anche il Kedar Ghat ha la sua cerimonia serale.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "orario di inizio.",
+    "coord": [
+     25.307,
+     83.0104
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-barcavara",
@@ -1196,7 +1816,8 @@ window.GUIDA = {
     "perche": "Il giro in barca, incluso, all’alba dell’8 gennaio: per il programma è uno dei momenti più importanti e sacri per gli induisti, molto suggestivo per chi visita.",
     "sapere": [
      "Porta un maglione: sull’acqua, all’alba, fa freddo.",
-     "Lo si fa prima che il sole si alzi."
+     "Lo si fa prima che il sole si alzi.",
+     "Se prendi una barca per conto tuo, concorda prezzo e valuta prima di salire: c’è chi dice «100!» e alla fine intende dollari."
     ],
     "giorni": [
      [
@@ -1205,7 +1826,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Varanasi ghats boat ride",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     25.307,
+     83.0104
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-yoga",
@@ -1224,7 +1850,12 @@ window.GUIDA = {
      ]
     ],
     "q": "Varanasi yoga",
-    "curiosita": []
+    "curiosita": [],
+    "coord": [
+     25.2883,
+     83.0058
+    ],
+    "precisione": "media"
    },
    {
     "id": "l-assi",
@@ -1247,8 +1878,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Assi Ghat, Varanasi",
-    "curiosita": [],
-    "verifica": "distanza dall’hotel e a che ora è più vivo."
+    "curiosita": [
+     {
+      "t": "È il ghat più a sud, vicino alla confluenza del piccolo fiume Assi con il Gange: i pellegrini vengono a venerare un lingam di Shiva sotto un albero di pipal. All’alba si ascoltano musica e si fa yoga; la sera il ghat si riempie di venditori e artisti di strada.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "distanza dall’hotel e a che ora è più vivo.",
+    "coord": [
+     25.2883,
+     83.0058
+    ],
+    "precisione": "alta"
    },
    {
     "id": "l-vicolivara",
@@ -1258,7 +1900,8 @@ window.GUIDA = {
     "uno": "Un labirinto di botteghe, dolci e seta.",
     "perche": "Una rete di vicoli stretti dietro i ghat: botteghe di dolci, di spezie e di tessuti.",
     "sapere": [
-     "Se cerchi la seta di Varanasi, chiedi alla guida un negozio sicuro."
+     "Se cerchi la seta di Varanasi, chiedi alla guida un negozio sicuro.",
+     "Non entrare nei negozi con la guida o l’autista: le commissioni alzano i prezzi del 40-60%. Esistono negozi fasulli con nomi quasi uguali a quelli famosi: chiedi un biglietto da visita."
     ],
     "giorni": [
      [
@@ -1267,8 +1910,19 @@ window.GUIDA = {
      ]
     ],
     "q": "Vishwanath Gali, Varanasi",
-    "curiosita": [],
-    "verifica": "orari e dove comprare in sicurezza."
+    "curiosita": [
+     {
+      "t": "La Lonely Planet indica il Blue Lassi, aperto dal 1925 e con più di 80 gusti, come il miglior lassi di Varanasi.",
+      "fonte": "Lonely Planet",
+      "verificata": false
+     }
+    ],
+    "verifica": "orari e dove comprare in sicurezza.",
+    "coord": [
+     25.3109,
+     83.0107
+    ],
+    "precisione": "zona"
    },
    {
     "id": "l-sarnath",
@@ -1287,8 +1941,29 @@ window.GUIDA = {
      ]
     ],
     "q": "Sarnath",
-    "curiosita": [],
-    "verifica": "distanza, orari e tempi di viaggio."
+    "curiosita": [
+     {
+      "t": "Il Dhamekh Stupa è alto 34 m e segna il punto in cui il Buddha pronunciò il primo sermone. Le incisioni floreali e geometriche risalgono al V secolo d.C., alcune parti in mattoni a circa il 200 a.C.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Vicino c’è una colonna di Ashoka del III secolo a.C. con un editto inciso: era alta 15 m e sormontata dal celebre capitello dei quattro leoni, oggi nel museo. Della colonna restano solo i frammenti della base.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     },
+     {
+      "t": "Il sito fu saccheggiato nel XII secolo e dimenticato fino al 1835, quando lo «riscoprirono» gli archeologi inglesi.",
+      "fonte": "Lonely Planet",
+      "verificata": true
+     }
+    ],
+    "verifica": "distanza, orari e tempi di viaggio.",
+    "coord": [
+     25.3809,
+     83.0243
+    ],
+    "precisione": "alta"
    }
   ]
  }
