@@ -266,3 +266,21 @@ test("ricordo di un luogo: porta l'id del luogo e la posizione del luogo; senza 
   const a = M.buildMemory({ ...base, luogo: "l-taj", pos: { lat: 27.1751, lon: 78.0421, acc: null, fonte: "luogo" } }); assert.equal(a.luogo, "l-taj"); assert.equal(a.pos.fonte, "luogo"); assert.equal(a.pos.acc, null);
   const b = M.buildMemory(base); assert.ok(!("luogo" in b)); for (const x of ["", null, undefined, 5]) assert.ok(!("luogo" in M.buildMemory({ ...base, luogo: x })), String(x));
 });
+
+test("Kit: icone, link degli hotel (Google Maps) e chiavi delle spunte «Da chiudere»", () => {
+  assert.equal(M.chiaveChiuso("01 · Anticipo"), "chiuso:anticipo"); assert.equal(M.chiaveChiuso("02 · Arrivo 26.12"), "chiuso:arrivo-26-12"); assert.equal(M.chiaveChiuso("04 · Mappe offline"), "chiuso:mappe-offline");
+  assert.equal(M.chiaveChiuso("Città è"), "chiuso:citta-e"); assert.equal(M.chiaveChiuso("  "), "chiuso:voce"); assert.equal(M.chiaveChiuso(null), "chiuso:voce");
+  const g = "https://www.google.com/maps/search/?api=1&query=";
+  assert.equal(M.linkHotel("Delhi · Florence"), g + "hotel%20Florence%2C%20Delhi"); assert.equal(M.linkHotel("Varanasi · Surya Kaiser Palace"), g + "hotel%20Surya%20Kaiser%20Palace%2C%20Varanasi");
+  assert.equal(M.linkHotel("Agra → Varanasi"), null); assert.equal(M.linkHotel(null), null); assert.equal(M.linkHotel(""), null);
+  assert.equal(M.linkHotel("Delhi · Florence", { u: "https://maps.app.goo.gl/abc123" }), "https://maps.app.goo.gl/abc123");
+  for (const u of ["javascript:alert(1)", "http://x.it", "https://", "https://a b", 5, null]) assert.ok(M.linkHotel("Delhi · Florence", { u }).startsWith(g), String(u));
+  const I = (s, t, e, f) => M.kitIcona(s, t, e, f);
+  assert.equal(I("k-voli", "Delhi → Jaisalmer"), "aereo"); assert.equal(I("k-voli", "Arrivo a Delhi"), "aereo"); assert.equal(I("k-voli", "Volo internazionale"), "aereo");
+  assert.equal(I("k-hotel", "Delhi · Florence"), "letto"); assert.equal(I("k-hotel", "Agra → Varanasi"), "treno"); assert.equal(I("k-incluso", "Treno notturno"), "treno"); assert.equal(I("k-incluso", "Auto"), "auto");
+  assert.equal(I("k-pratico", "Bagaglio"), "valigia"); assert.equal(I("k-pagamenti", "Per prenotare"), "calendario"); assert.equal(I("k-pagamenti", "Dopo la conferma"), "spunta"); assert.equal(I("k-escluso", "Pranzi e cene"), "tazza"); assert.equal(I("k-escluso", "Assicurazioni"), "croce");
+  assert.equal(I("k-condizioni", "Disdetta"), "chiudi"); assert.equal(I("k-condizioni", "Imprevisti"), "avviso");
+  assert.equal(I("k-escluso", "Tutto il resto", null, "chiudi"), "chiudi"); assert.equal(I("k-x", "???", null, "boh"), "info");
+  assert.equal(I("k-regole", "Foto", { i: "camera" }), "camera"); assert.equal(I("k-regole", "Foto", { i: "inesistente" }, "persone"), "persone");
+  for (const n of M.ICONE_KIT) assert.match(n, /^[a-z]+$/);
+});

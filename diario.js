@@ -286,7 +286,8 @@ function modificato(el) {
 }
 function aggiorna(el) {
   const s = stato(el), vec = el._vec, reg = el._a.stato === "registra", sc = $("input[name=rt]:checked", el).value;
-  $$("[data-sc]", el).forEach(x => { x.hidden = x.dataset.sc !== sc; });
+  const cambiaScheda = el._sc !== undefined && el._sc !== sc; el._sc = sc;
+  $$("[data-sc]", el).forEach(x => { const mostra = x.dataset.sc === sc; x.hidden = !mostra; if (mostra && cambiaScheda) K.anima(x); });
   const ha = { t: !!(s.title || s.text), f: haFoto(el, s), a: haAudio(el, s) };
   $$("[data-seg]", el).forEach(m => { const k = m.dataset.seg; m.innerHTML = (k === "a" && reg) ? `<span class="rec-dot" role="img" aria-label="in registrazione"></span>` : ha[k] ? ic("spunta", "g") : ""; });
   const r = costruisci(el, el._tz, el._st), cambiato = !vec || (r.mem && M.descriviModificaRicordo(vec, r.mem).length > 0);

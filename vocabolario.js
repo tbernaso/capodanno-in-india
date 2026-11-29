@@ -40,7 +40,7 @@ function mount(el) {
     <div data-lista></div>`;
   lista();
   root.addEventListener("input", e => { if (e.target.matches("[data-q]")) { S.q = e.target.value; lista(); } });
-  root.addEventListener("change", e => { if (e.target.matches("[data-cat]")) { S.cat = e.target.value; lista(); } });
+  root.addEventListener("change", e => { if (e.target.matches("[data-cat]")) { S.cat = e.target.value; K.transizione($("[data-lista]", root), lista); } });
   root.addEventListener("click", e => { const r = e.target.closest("[data-v]"); if (r && root.contains(r)) mostra(+r.dataset.v); });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-v]")) { e.preventDefault(); mostra(+e.target.dataset.v); } });
 }

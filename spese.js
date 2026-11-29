@@ -197,7 +197,7 @@ function tabSpese(voci) {
       if (k !== giorno) {
         if (aperto) h += `</div>`;
         giorno = k; aperto = true;
-        h += `<h2 class="gh"><span>${esc(M.fmtGiorno(k))}</span><span class="sec">${M.fmtEUR(M.aTesta(perGiorno.get(k) || 0))} a testa</span></h2><div class="lista">`;
+        h += `<h2 class="gh"><span>${esc(M.fmtGiorno(k))}</span><span class="sec">Media ${M.fmtEUR(M.aTesta(perGiorno.get(k) || 0))}</span></h2><div class="lista">`;
       }
       h += riga(v);
     }
@@ -278,46 +278,54 @@ function datiGrafico(voci) {
   const vp = M.vociDiPersona(voci, S.pers), sp = M.statistiche(vp, { oggi: oggi(), budget: T(budget()) });
   return { totale: sp.totalEUR, media: sp.mediaGiorno, base: sp.base, cat: sp.perCategoria.filter(x => x.total > 0), luogo: sp.perLuogo.filter(x => x.total > 0), serie: M.serieGiorni(vp) };
 }
-const persSel = () => `<div class="pers-sel" role="group" aria-label="Per chi">${[["", "A testa"], ...M.IDS.map(p => [p, nome(p)])].map(([k, l]) => `<button type="button" class="pers-b${S.pers === k ? " on" : ""}" aria-pressed="${S.pers === k}" data-az="pers" data-v="${k}">${esc(l)}</button>`).join("")}</div>`;
+const persSel = () => `<div class="pers-sel" role="group" aria-label="Per chi">${[["", "Media"], ...M.IDS.map(p => [p, nome(p)])].map(([k, l]) => `<button type="button" class="pers-b${S.pers === k ? " on" : ""}" aria-pressed="${S.pers === k}" data-az="pers" data-v="${k}">${esc(l)}</button>`).join("")}</div>`;
+function dashSez(voci, st, sel) {
+  const sez = (t, c, cl = "") => `<section class="dsez${cl}"><h2>${t}</h2>${c}</section>`;
+  const etMedia = st.base === "media" ? "Media al giorno (reale)" : "Budget medio al giorno (stima)";
+  const T = M.aTesta, dp = v => dop(v, rup(v), true);
+  if (sel === "sintesi") {
+    let h = sez("In sintesi", datoRiga("Spesa media", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) +
+      datoRiga("Media prevista a fine viaggio", dp(T(st.stima))) + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)));
+    if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie (media)", `${dopIn(T(st.inr.eur), T(st.inr.orig), false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
+    return h + sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
+  }
+  if (sel === "pers") return sez("Chi ha pagato e chi doveva", pagatoDovuto(st));
+  const g = datiGrafico(voci), chi = S.pers ? nome(S.pers) : "Media";
+  if (sel === "cat") return g.cat.length ? sez(`Per categoria · ${esc(chi)}`, ciambella(g.cat, g.totale, S.pers ? "speso" : "media")) + sez(`Per luogo · ${esc(chi)}`, barre(g.luogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR))
+    : sez(`Per categoria · ${esc(chi)}`, `<div class="vuoto"><p>Nessuna spesa a carico di ${esc(chi)}.</p></div>`);
+  return sez(`Giorno per giorno · ${esc(chi)}`, colonne(g.serie, g.media) + `<p class="nota nota-m">La linea tratteggiata è il ${g.base === "media" ? "valore medio" : "budget al giorno"}. Voli e tour non sono nel grafico.</p>`);
+}
+/* la scelta «per chi» sta fuori dalla parte che cambia con le sezioni dei grafici: cosi' le pillole restano e cambiano colore sul posto */
+const dashInner = (voci, sel) => (sel === "cat" || sel === "gg" ? persSel() : "") + `<div class="dsez-w">${dashSez(voci, stat(voci), sel)}</div>`;
 function tabDashboard(voci) {
   const st = stat(voci);
   if (!st.numSpese) return `<div class="vuoto"><p>Quando ci sono spese, qui trovi i dati chiave.</p></div>`;
   const SUB = [["sintesi", "Sintesi"], ["cat", "Categorie"], ["pers", "Persone"], ["gg", "Giorni"]], sel = SUB.some(x => x[0] === S.dsub) ? S.dsub : "sintesi";
   const nav = `<div class="dsub" role="tablist" aria-label="Parti della dashboard">${SUB.map(([k, l]) => `<button type="button" role="tab" class="dsub-b${k === sel ? " on" : ""}" aria-selected="${k === sel}" data-az="dsub" data-v="${k}">${l}</button>`).join("")}</div>`;
-  const sez = (t, c, cl = "") => `<section class="dsez${cl}"><h2>${t}</h2>${c}</section>`;
-  const etMedia = st.base === "media" ? "Media al giorno (reale)" : "Budget al giorno (stima)";
-  let h = nav;
-  const T = M.aTesta, dp = v => dop(v, rup(v), true);
-  if (sel === "sintesi") {
-    h += sez("In sintesi", datoRiga("Speso a testa", dp(T(st.totalEUR))) + datoRiga(etMedia + ", a testa", dp(T(st.mediaGiorno))) +
-      datoRiga("Previsto a fine viaggio, a testa", dp(T(st.stima))) + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso, tutti e tre", dp(st.totalEUR)));
-    if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie, a testa", `${dopIn(T(st.inr.eur), T(st.inr.orig), false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
-    h += sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
-  } else if (sel === "pers") {
-    h += sez("Chi ha pagato e chi doveva", pagatoDovuto(st));
-  } else {
-    const g = datiGrafico(voci), chi = S.pers ? nome(S.pers) : "a testa";
-    h += persSel();
-    if (sel === "cat") h += g.cat.length ? sez(`Per categoria · ${esc(chi)}`, ciambella(g.cat, g.totale, S.pers ? "speso" : "a testa")) + sez(`Per luogo · ${esc(chi)}`, barre(g.luogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR))
-      : sez(`Per categoria · ${esc(chi)}`, `<div class="vuoto"><p>Nessuna spesa a carico di ${esc(chi)}.</p></div>`);
-    else h += sez(`Giorno per giorno · ${esc(chi)}`, colonne(g.serie, g.media) + `<p class="nota nota-m">La linea tratteggiata è il ${g.base === "media" ? "valore medio" : "budget al giorno"}${S.pers ? "" : ", a testa"}. Voli e tour non sono nel grafico.</p>`);
-  }
-  return h;
+  return nav + `<div class="dsub-corpo">${dashInner(voci, sel)}</div>`;
+}
+const corpoHtml = voci => S.tab === "spese" ? tabSpese(voci) : S.tab === "saldi" ? tabSaldi(voci) : tabDashboard(voci);
+/* cambio di scheda/pillola senza ridisegnare tutto: tab e pillole restano (la loro transizione parte), cambia solo il contenuto sotto, con dissolvenza */
+function cambiaVista(mut) {
+  mut();
+  const box = root && $(".corpo-s", root);
+  if (!box || !D.pronto) { render(); return; }
+  transizione(box, () => { box.innerHTML = corpoHtml(D.conti()); caricaMiniature(box); });
 }
 function render() {
   if (!root || !D.pronto) return;
   try {
     const voci = D.conti(), st = stat(voci), pt = M.aTesta(st.totalEUR), tot = M.fmtEUR(pt);
-    const baseTxt = st.base === "media" ? `in base a quanto spendete: ${M.fmtEUR(M.aTesta(st.mediaGiorno))} al giorno a testa` : `in base a ${M.fmtEUR(M.aTesta(st.budget))} al giorno a testa (stima iniziale)`;
+    const baseTxt = st.base === "media" ? `in base alla media di ${M.fmtEUR(M.aTesta(st.mediaGiorno))} al giorno` : `in base a ${M.fmtEUR(M.aTesta(st.budget))} al giorno (stima iniziale)`;
     const tabs = [["spese", "Spese"], ["saldi", "Saldi"], ["dash", "Dashboard"]], me = chi();
     const avv = D.persistente ? "" : `<p class="avv-p">${ic("avviso", "g")}Questo telefono non permette di salvare i dati qui. Apri l’app dall’icona sulla Home.</p>`;
-    const corpo = S.tab === "spese" ? tabSpese(voci) : S.tab === "saldi" ? tabSaldi(voci) : tabDashboard(voci);
+    const corpo = corpoHtml(voci);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Spese</span></span><div class="gr">
       <button type="button" class="cerchio av" data-az="impostazioni" aria-label="Impostazioni, ${esc(me ? nome(me) : "scegli chi sei")}">${esc(me ? nome(me)[0] : "?")}</button></div></div>
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
-      <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>speso a testa</small></div>
-      <p class="prev"><span>Previsto a fine viaggio</span><b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
+      <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>spesa media</small></div>
+      <p class="prev"><span>Media prevista a fine viaggio</span><b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
@@ -329,8 +337,18 @@ function render() {
 function azione(az, b) {
   switch (az) {
     case "nuova-spesa": paginaSpesa(null); break;
-    case "dsub": { const y = scrollY; S.dsub = b.dataset.v; render(); scrollTo(0, y); break; }
-    case "pers": { const y = scrollY; S.pers = M.IDS.includes(b.dataset.v) ? b.dataset.v : ""; render(); scrollTo(0, y); break; }
+    case "dsub": {
+      const k = b.dataset.v; if (k === S.dsub) break; const y = scrollY; S.dsub = k;
+      b.closest(".dsub").querySelectorAll(".dsub-b").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });   // la pillola cambia sul posto: la transizione dei colori parte
+      const box = $(".dsub-corpo", root); if (!box) { render(); scrollTo(0, y); break; }
+      transizione(box, () => { box.innerHTML = dashInner(D.conti(), S.dsub); caricaMiniature(box); scrollTo(0, y); }); break;
+    }
+    case "pers": {
+      const v = M.IDS.includes(b.dataset.v) ? b.dataset.v : ""; if (v === S.pers) break; const y = scrollY; S.pers = v;
+      b.closest(".pers-sel").querySelectorAll(".pers-b").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
+      const box = $(".dsez-w", root); if (!box) { render(); scrollTo(0, y); break; }
+      transizione(box, () => { const voci = D.conti(); box.innerHTML = dashSez(voci, stat(voci), S.dsub); scrollTo(0, y); }); break;
+    }
     case "sw-elimina": eliminaSwipe(b.dataset.swId); break;
     case "impostazioni": paginaImpostazioni(); break;
     case "filtri": paginaFiltri(); break;
@@ -411,7 +429,7 @@ function mount(el) {
     const b = e.target.closest("[data-az]"); if (b && root.contains(b)) azione(b.dataset.az, b);
   });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });
-  root.addEventListener("change", e => { if (e.target.name === "st") { S.tab = e.target.value; S.limite = 30; render(); } });
+  root.addEventListener("change", e => { if (e.target.name === "st") cambiaVista(() => { S.tab = e.target.value; S.limite = 30; }); });
   D.onChange(render);
   function identitaSeServe() {
     const s = window.Sync ? Sync.stato() : null;
@@ -585,7 +603,8 @@ const PASSI = ["Quanto e cosa", "Chi ha pagato", "Come dividere", "Riepilogo"];
 function aggiorna(el, id) {
   sincronizza(el); aggTot(el);
   const p = el._p, imp = leggiImporto(el);
-  $$("[data-passo]", el).forEach(s => { s.hidden = +s.dataset.passo !== p; });
+  const cambiaPasso = el._pv !== undefined && el._pv !== p; el._pv = p;
+  $$("[data-passo]", el).forEach(x => { const mostra = +x.dataset.passo === p; x.hidden = !mostra; if (mostra && cambiaPasso) anima(x); });
   $$(".passi i", el).forEach((i, k) => { i.className = k + 1 < p ? "fatto" : k + 1 === p ? "on" : ""; });
   $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]} · * obbligatorio`;
   let ok = false, err = null, sp = null;
@@ -988,7 +1007,21 @@ async function inserisciRicordiDemo() {
   return n;
 }
 
-window.UIKit = { luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
+/* cambio di contenuto con una dissolvenza: il vecchio esce in fretta, il nuovo entra dal basso. Con «riduci movimento» il cambio e' immediato. */
+const trTok = new WeakMap();
+function transizione(box, fn) {
+  if (!box || riduciMov()) { fn(); return; }
+  const tok = (trTok.get(box) || 0) + 1; trTok.set(box, tok);
+  box.classList.remove("tr-in"); box.classList.add("tr-out");
+  setTimeout(() => {
+    if (trTok.get(box) !== tok) return;                      // nel frattempo e' partito un altro cambio: vale l'ultimo
+    box.classList.remove("tr-out");
+    if (!box.isConnected) return;                             // la pagina e' stata ridisegnata: il contenuto nuovo c'e' gia'
+    fn(); void box.offsetWidth; box.classList.add("tr-in"); setTimeout(() => { if (trTok.get(box) === tok) box.classList.remove("tr-in"); }, 450);
+  }, 140);
+}
+function anima(el) { if (!el || riduciMov()) return; el.classList.remove("tr-in"); void el.offsetWidth; el.classList.add("tr-in"); setTimeout(() => el.classList.remove("tr-in"), 450); }
+window.UIKit = { transizione, anima, luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
 document.addEventListener("sezione", e => { if (e.detail === "spese" && ULT.spese !== undefined) conta($(".hero .num>:first-child", root), 0, ULT.spese, M.fmtEUR, 900, "spese-ent"); });
 window.SpeseUI = { mount, _s: { S, render, paginaSpesa, apriDettaglio, inserisciDemo, chi, CATEGORIE } };
 })();

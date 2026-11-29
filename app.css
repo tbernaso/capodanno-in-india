@@ -124,7 +124,7 @@ details[open]>summary .ico::after{transform:rotate(0)}
 .kit h2{margin:10px var(--m) 24px;font-size:30px;line-height:1.05;letter-spacing:-.045em}
 .kit-i{margin:0 var(--m);border-bottom:1px solid var(--line-dk)}
 .kit-i:first-of-type{border-top:2px solid var(--paper)}
-.kit-i>summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:12px;align-items:center;padding:16px 0;min-height:72px;cursor:pointer}
+.kit-i>summary{list-style:none;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;column-gap:14px;align-items:center;padding:16px 0;min-height:72px;cursor:pointer}
 .kit-i>summary::-webkit-details-marker{display:none}
 .kit-i .ktit{display:block;font-size:22px;font-weight:700;letter-spacing:-.035em;line-height:1.1}
 .kit-i .kval{display:block;color:var(--sec-dk);font-size:var(--t-sec);margin-top:4px}
@@ -623,8 +623,6 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 .blocco-acc{overscroll-behavior:none;touch-action:pan-y}
 
 /* ===== v26: link alle mappe (Guru Maps, mappe scaricate) ===== */
-.lg-co{margin:8px 0 0;font-size:14px;line-height:1.35;color:var(--sec);overflow-wrap:anywhere}
-.lg-w{display:inline-flex;align-items:center;min-height:var(--h-tap);color:var(--aink);font-size:14px;font-weight:700;text-decoration:underline}
 
 /* ===== v27: foto e commento dalla scheda del luogo ===== */
 .lg-ric{margin:0 0 12px}
@@ -656,13 +654,14 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 
 /* ===== v29: pillole delle tappe con i colori delle città, CTA uguali, pulsanti flottanti nelle pagine, scelta «per chi» nei grafici ===== */
 .lg-nav .dsub-b{display:inline-flex;align-items:center;gap:8px}
-.lg-nav .dsub-b::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 0 1.5px rgba(18,18,18,.18)}
+.lg-nav .dsub-b::before{content:"";width:10px;height:10px;margin-right:0;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 0 1.5px rgba(18,18,18,.18);transition:width .25s var(--ease),margin .25s var(--ease),opacity .2s}
 .lg-nav .dsub-b.on{background:var(--accent);color:var(--on);box-shadow:none}
-.lg-nav .dsub-b.on::before{display:none}
-/* «Apri in Guru Maps» e «Prossima tappa»: stesso riquadro (stessi bordi e stessa altezza) */
-.lg-c .lg-m{margin-left:-52px;margin-right:-14px;width:auto}
-.lg-next{display:flex;width:calc(100% - 2 * var(--m) - 8px);margin:6px var(--m) 24px calc(var(--m) + 8px)}
-.lg-c .lg-m,.lg-next{height:var(--h-btn);min-height:var(--h-btn);padding:0 16px;line-height:1.15}
+.lg-nav .dsub-b.on::before{width:0;margin-right:-8px;opacity:0;box-shadow:none}   /* il pallino si chiude dolcemente quando la pillola si riempie */
+/* nella scheda: i giorni del programma e «Apri in Guru Maps» hanno la stessa larghezza (tutta la colonna) e la stessa altezza */
+.lg-gs{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.lg-gg{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--h-btn);padding:8px 16px;border-radius:var(--r-btn);font-size:var(--t-body);line-height:1.15;text-align:center}
+.lg-c .lg-m{width:100%;margin:8px 0 0;min-height:var(--h-btn);padding:8px 16px;line-height:1.15}
+.lg-next{display:flex;width:calc(100% - 2 * var(--m) - 8px);margin:6px var(--m) 24px calc(var(--m) + 8px);min-height:var(--h-btn)}
 /* Avanti / Salva: galleggiano senza riquadro dietro, come «Aggiungi spesa» */
 .pagina .barra-btn{background:transparent;pointer-events:none;padding:0 var(--m) calc(var(--safe-bottom) + 12px)}
 .pagina .barra-btn .btn,.pagina .barra-btn .hint-b{pointer-events:auto}
@@ -671,5 +670,43 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 .pagina .barra-btn .btn:disabled{opacity:.5;box-shadow:none}
 .pagina .barra-btn .hint-b{width:fit-content;max-width:100%;margin:0 auto 8px;padding:8px 14px;border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(18,18,18,.18)}
 .pers-sel{display:flex;flex-wrap:wrap;gap:8px;margin:0 var(--m) 14px}
-.pers-b{min-height:var(--h-tap);padding:0 16px;border:0;border-radius:999px;background:#fff;color:var(--sec);box-shadow:inset 0 0 0 1.5px var(--line);font:700 15px Arial,Helvetica,sans-serif;cursor:pointer;transition:background .25s,color .25s}
+.pers-b{min-height:var(--h-tap);padding:0 16px;border:0;border-radius:999px;background:#fff;color:var(--sec);box-shadow:inset 0 0 0 1.5px var(--line);font:700 15px Arial,Helvetica,sans-serif;cursor:pointer;transition:background .25s,color .25s,box-shadow .25s}
 .pers-b.on{background:var(--ink);color:#fff;box-shadow:none}
+
+/* ===== v30: cambi di contenuto con dissolvenza (Piano, Luoghi, Spese, passi dei form), crediti delle foto ===== */
+.tr-out{opacity:0;transform:translateY(-6px);transition:opacity .14s ease-in,transform .14s ease-in}
+.tr-in{animation:entra-su .38s var(--ease) both}
+@media (prefers-reduced-motion:reduce){.tr-out{transition:none}.tr-in{animation:none}}
+.lg-cred{margin:0 var(--m) 28px}
+.lg-cred>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:var(--h-tap);font-size:15px;color:var(--sec);cursor:pointer}
+.lg-cred>summary::-webkit-details-marker{display:none}
+.lg-cred>summary span{font-size:13px}
+.lg-cred>summary::after{content:"+";margin-left:auto;font-size:22px;line-height:1}
+.lg-cred[open]>summary::after{content:"–"}
+.lg-cred ul{margin:4px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.35;color:var(--sec)}
+.lg-cred li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
+.lg-cred li b{color:var(--ink)}
+.lg-cred li a{color:var(--aink);overflow-wrap:anywhere}
+
+/* ===== v31: Kit con le icone, hotel su Google Maps, «Da chiudere» condiviso ===== */
+.kit-ic,.kit-v{display:grid;place-items:center;border-radius:50%;background:var(--kt,#fff);color:var(--kc,var(--ink));font-style:normal;flex:none}
+.kit-ic{width:44px;height:44px}
+.kit-ic .i{width:24px;height:24px}
+.kit-v{width:36px;height:36px;margin-top:1px}
+.kit-v .i{width:20px;height:20px}
+.kit-c li{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:14px;padding:14px 0}
+.kit-c li b{font-size:17px;color:var(--paper);margin-bottom:3px}
+.kit-c li span{display:block;font-size:var(--t-body);line-height:1.35;color:var(--sec-dk)}
+.kit-lk{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-tap);margin-top:8px;padding:0 16px;border-radius:999px;background:var(--paper);color:var(--ink);font-size:15px;font-weight:700;text-decoration:none}
+.kit-lk .i{width:18px;height:18px}
+.kit-i[data-k=k-voli]{--kc:#2B30C4;--kt:#DDDDF3}
+.kit-i[data-k=k-hotel]{--kc:#C44A00;--kt:#FFE2C7}
+.kit-i[data-k=k-incluso]{--kc:#1B7F4B;--kt:#D9F0E1}
+.kit-i[data-k=k-escluso]{--kc:#B3261E;--kt:#F9D9D6}
+.kit-i[data-k=k-pagamenti]{--kc:#8A5A00;--kt:#F9E3A3}
+.kit-i[data-k=k-condizioni]{--kc:#B51F5B;--kt:#FDDBE8}
+.kit-i[data-k=k-pratico]{--kc:#121212;--kt:#E3E0D8}
+.kit-i[data-k=k-regole]{--kc:#2B30C4;--kt:#DDDDF3}
+.kit-i[data-k=k-aperti]{--kc:#C44A00;--kt:#FFE2C7}
+.chiudere small{display:block;margin-top:2px;font-size:13px;color:var(--saffron)}
+.chiudere small:empty{display:none}

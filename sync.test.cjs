@@ -310,3 +310,12 @@ test("ricordo di un luogo: l'altro telefono riceve foto, commento, id del luogo 
   await b.D.salva(Object.assign({}, plain(r), { text: "Alba bellissima, poi la colazione" }), "modifica", G, "x", []); await b.sync(); await a.sync();
   const r2 = a.D.voci().find(v => v.id === "rl1"); assert.equal(r2.luogo, "l-taj"); assert.equal(r2.version, 2); assert.match(r2.text, /colazione/);
 }));
+
+test("Da chiudere: la spunta fatta su un telefono arriva agli altri ma non all'ospite; vince l'ultima scelta; la chiave non dipende dal numero davanti", () => conServer(async srv => {
+  const MM = require(A + "motore.js"), a = await telefono(srv).avvia(), b = await telefono(srv).avvia(); await a.entra(); await b.entra();
+  const k = MM.chiaveChiuso("01 · Anticipo"), k2 = MM.chiaveChiuso("03 · Capodanno"); assert.equal(k, "chiuso:anticipo");
+  await a.D.impostaK(k, true, T, "Da chiudere · 01 · Anticipo: fatto"); await a.D.impostaK(k2, true, T, "Da chiudere · Capodanno: fatto"); await a.sync(); await b.sync();
+  assert.equal(b.D.imp(k), true); assert.equal(b.D.impInfo(k).by, T); assert.equal(b.D.imp(k2), true);
+  await sleep(8); await b.D.impostaK(k, false, G, "Da chiudere · Anticipo: da fare"); await b.sync(); await a.sync(); assert.equal(a.D.imp(k), false); assert.equal(a.D.impInfo(k).by, G); assert.equal(a.D.imp(k2), true);
+  const O = await telefono(srv).avvia(); await entraOspite(O); assert.equal(O.D.imp(k), undefined); assert.equal(O.D.imp(k2), undefined);
+}));

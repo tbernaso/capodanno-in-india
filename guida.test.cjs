@@ -115,3 +115,25 @@ test("foto dei luoghi: il file c'e', e' leggero, e' in cache offline, e c'e' il 
 test("sito privato: la pagina chiede ai motori di ricerca di non indicizzarla", () => {
   const h = fs.readFileSync("/mnt/data/app/index.html", "utf8"); assert.match(h, /<meta name="robots" content="[^"]*noindex[^"]*">/);
 });
+
+test("schede dei luoghi: «Apri in Guru Maps» senza coordinate, avvisi o link ad Apple Maps sotto; foto della guida senza didascalia (i crediti stanno in fondo alla pagina)", () => {
+  const app = fs.readFileSync("/mnt/data/app/app.js", "utf8"), i = app.indexOf("function mappaLuogo"), f = app.slice(i, app.indexOf("\n}\n", i));
+  assert.ok(f.includes("Apri in Guru Maps")); for (const no of ["maps.apple", "lg-co", "lg-w", "controllala", "linkMappaWeb", "toFixed"]) assert.ok(!f.includes(no), no);
+  const j = app.indexOf("function ricordoLuogoHtml"), r = app.slice(j, app.indexOf("\n}\n", j)); assert.ok(!r.includes("figcaption")); assert.ok(app.includes("lg-cred") && app.includes("function creditiHtml"));
+});
+test("spese: nessuna scritta «a testa» (si dice «Media»)", () => {
+  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"); assert.ok(!/a testa/i.test(s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "")), "c'e' ancora «a testa»"); assert.ok(s.includes("Media prevista a fine viaggio") && s.includes("spesa media"));
+});
+
+test("Kit: ogni sezione e ogni regola ha un'icona che esiste davvero; le icone nuove sono nella pagina", () => {
+  const M = require("/mnt/data/app/motore.js"), html = fs.readFileSync("/mnt/data/app/index.html", "utf8"), simboli = new Set([...html.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1]));
+  for (const n of ["aereo", "letto", "treno", "auto"]) assert.ok(simboli.has(n), "manca l'icona " + n);
+  for (const n of M.ICONE_KIT) assert.ok(simboli.has(n), "icona non disegnata: " + n);
+  for (const k of P.kit) { assert.ok(P.kitIcone[k.id] && M.ICONE_KIT.includes(P.kitIcone[k.id]), k.id + ": icona della sezione"); }
+  const reg = P.kit.find(x => x.id === "k-regole"); for (const v of reg.voci) assert.ok(v[2] && M.ICONE_KIT.includes(v[2].i), v[0] + ": icona");
+  assert.equal(new Set(reg.voci.map(v => v[2].i)).size >= 9, true, "icone troppo ripetute");
+});
+test("Kit: nel codice, le spunte «Da chiudere» passano dal database (condivise) e l'hotel ha il link a Google Maps", () => {
+  const a = fs.readFileSync("/mnt/data/app/app.js", "utf8"), i = a.indexOf("function agganciaContenuto"), f = a.slice(i, a.indexOf("\nfunction vaiAGiorno", i));
+  assert.ok(f.includes("cambiaChiuso(") && !f.includes('store.set("piano.chiusi"')); assert.ok(a.includes("Dati.impostaK(k, nuovo") && a.includes("Apri su Google Maps") && a.includes("Motore.linkHotel"));
+});

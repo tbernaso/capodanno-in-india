@@ -177,6 +177,31 @@
   /* a testa = diviso per il numero dei partecipanti; quote di una persona = la sua parte di ogni spesa (per i grafici "a persona") */
   const aTesta = c => Math.round(c / IDS.length);
   function vociDiPersona(voci, p) { return voci.map(v => v.kind !== "expense" || v.deleted ? v : Object.assign({}, v, { amountEUR: somma(v.shares.filter(x => x.person === p).map(x => x.eur)) })); }
+  /* ---------- Kit: icone, link degli hotel, chiavi delle spunte «Da chiudere» ---------- */
+  const ICONE_KIT = ["aereo", "letto", "treno", "auto", "valigia", "casa", "spunta", "chiudi", "euro", "documento", "info", "campana", "persona", "persone", "edificio", "avviso", "messaggio", "camera", "lucchetto", "tazza", "croce", "sacchetto", "ricevuta", "calendario", "carta", "modifica", "etichetta", "stella", "aiuto", "telefono", "link", "posizione", "scarica"];
+  const KIT_REGOLE = [[/treno/, "treno"], [/bagaglio/, "valigia"], [/\bvol[oi]\b|aere|arrivo|partenza|→/, "aereo"], [/alloggio|hotel|notte|camera/, "letto"], [/\bauto\b|autista|taxi/, "auto"], [/assistenza|aiuto/, "aiuto"], [/guid/, "persone"], [/ingress/, "etichetta"],
+    [/esperienz|stagione/, "stella"], [/tass|bonifico|ricevut|commission/, "ricevuta"], [/pranz|cena|cibo|acqua/, "tazza"], [/visto|passaporto|document/, "documento"], [/assicur|salute|sicurezza/, "croce"], [/personali|shopping|acquist/, "sacchetto"],
+    [/conferma/, "spunta"], [/prenotare/, "calendario"], [/prezzo|mance|soldi|in india/, "euro"], [/\bcarta\b/, "carta"], [/modific/, "modifica"], [/disdetta/, "chiudi"], [/imprevist|raggiri/, "avviso"], [/internet/, "link"]];
+  /* icona di una voce del Kit: quella scritta nella voce ({i}), altrimenti dalle parole del titolo, altrimenti quella della sezione */
+  function kitIcona(sez, titolo, extra, fallback) {
+    const ok = n => ICONE_KIT.includes(n), t = String(titolo || "").toLowerCase();
+    if (extra && ok(extra.i)) return extra.i;
+    if (sez === "k-hotel") return t.includes("·") ? "letto" : "treno";
+    for (const [re, ic] of KIT_REGOLE) if (re.test(t)) return ic;
+    return ok(fallback) ? fallback : "info";
+  }
+  /* hotel: «Citta · Nome» -> ricerca su Google Maps (apre la scheda dell'attivita'); con un indirizzo preciso nella voce ({u}, solo https) si usa quello */
+  const urlSicuro = u => typeof u === "string" && /^https:\/\/[^\s]+$/.test(u) ? u : null;
+  function linkHotel(titolo, extra) {
+    const u = extra && urlSicuro(extra.u); if (u) return u;
+    const m = /^\s*([^·]+?)\s*·\s*(.+?)\s*$/.exec(String(titolo || "")); if (!m) return null;
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`hotel ${m[2]}, ${m[1]}`);
+  }
+  /* «01 · Anticipo» -> «chiuso:anticipo»: la stessa chiave su tutti i telefoni, senza il numero davanti */
+  function chiaveChiuso(titolo) {
+    const s = String(titolo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^[\d\s·.\-–]+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return "chiuso:" + (s || "voce");
+  }
   function distKm(la1, lo1, la2, lo2) {
     const R = 6371, r = x => x * Math.PI / 180, dLa = r(la2 - la1), dLo = r(lo2 - lo1);
     const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(la1)) * Math.cos(r(la2)) * Math.sin(dLo / 2) ** 2;
@@ -448,7 +473,7 @@
     return out;
   }
 
-  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona,
+  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, linkHotel, chiaveChiuso,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
     msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
