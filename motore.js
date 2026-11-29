@@ -176,6 +176,10 @@
     for (const [n, la, lo] of CITTA) { const d = distKm(pos.lat, pos.lon, la, lo); if (d < bd) { bd = d; best = n; } }
     return bd <= raggioKm ? best : "Altrove";
   }
+  /* zona di riferimento = tappa del Piano. Ranakpur e Udaipur appartengono alla tappa di Jodhpur, Agra a quella di Jaipur. Oltre il raggio (60 km) da ogni citta' non c'e' zona (null). */
+  const ZONE = [["delhi", "Delhi"], ["jaisalmer", "Jaisalmer"], ["jodhpur", "Jodhpur"], ["jaipur", "Jaipur"], ["varanasi", "Varanasi"]];
+  const ZONA_DI = { Delhi: "delhi", Jaisalmer: "jaisalmer", Jodhpur: "jodhpur", Ranakpur: "jodhpur", Udaipur: "jodhpur", Jaipur: "jaipur", Agra: "jaipur", Varanasi: "varanasi" };
+  function zonaDi(pos, raggioKm = 60) { return ZONA_DI[luogoDi(pos, raggioKm)] || null; }
   /* nome da mostrare quando manca il nome vero del posto (serve la rete): citta' vicina, "a N km da X" oppure "Fuori itinerario". luogoDi resta per i raggruppamenti e il CSV */
   function luogoVicino(pos, raggioKm = 60, lontanoKm = 400) {
     if (!pos || pos.lat == null) return "Senza posizione";
@@ -421,6 +425,6 @@
 
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

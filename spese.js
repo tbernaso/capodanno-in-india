@@ -72,8 +72,20 @@ function apri(html, setup) {
   el.addEventListener("click", e => { const b = e.target.closest("[data-az=indietro]"); if (b) chiudi(el); });
   setup && setup(el); return el;
 }
-function chiudi(el) { const i = pagine.indexOf(el); if (i >= 0) pagine.splice(i, 1); el.remove(); if (!pagine.length) document.body.classList.remove("blocca"); }
-function chiudiTutte() { [...pagine].forEach(chiudi); }
+/* chiusura: l'animazione inversa dell'apertura (la pagina scende e svanisce). La pagina esce subito dall'elenco delle pagine aperte e dal blocco dello scorrimento;
+   resta solo il tempo dell'animazione, senza ricevere tocchi. Con "riduci movimento" e con subito=true sparisce all'istante. */
+function chiudi(el, subito) {
+  const i = pagine.indexOf(el); if (i >= 0) pagine.splice(i, 1);
+  if (!pagine.length) document.body.classList.remove("blocca");
+  if (!el.isConnected || el.classList.contains("esce")) return;
+  if (subito || riduciMov()) { el.remove(); return; }
+  el.classList.add("esce"); el.setAttribute("aria-hidden", "true");
+  el.querySelectorAll("audio").forEach(a => { try { a.pause(); } catch {} });
+  const via = () => el.remove();
+  el.addEventListener("animationend", e => { if (e.target === el) via(); });
+  setTimeout(via, 500);                                              // rete di sicurezza se l'evento non arriva
+}
+function chiudiTutte(subito) { [...pagine].forEach(p => chiudi(p, subito)); }
 const topBar = (titolo, chiudibile = true) => `<div class="top">${chiudibile ? `<button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi">${ic("chiudi")}</button>` : `<span></span>`}<span class="marchio"><span>${esc(titolo)}</span></span><span class="vc"></span></div>`;
 const datoRiga = (k, v) => `<div class="dato"><span>${k}</span><b>${v}</b></div>`;
 
@@ -740,7 +752,7 @@ function posHtml(v) {
 }
 function apriDettaglio(id) {
   const v = D.voci().find(x => x.id === id); if (!v) return;
-  chiudiTutte();
+  chiudiTutte(true);
   const s = v.kind === "settlement", tot = M.fmtEUR(v.amountEUR);
   let corpo = `<section class="hero"><div class="kk"><span>${s ? "Rimborso" : esc(catLabel(v.category))}</span><span>${v.deleted ? "eliminata" : "versione " + v.version}</span></div>
     <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>${v.currency === "INR" ? esc(M.fmtINR(v.amountOrig)) + " al cambio " + esc(M.fmtTasso(v.rate)) : "in euro"}</small></div></section>`;
@@ -814,7 +826,7 @@ async function condividi(files) {
   return "scaricato";
 }
 function paginaImpostazioni() {
-  const me = chi(), voci = D.conti(), nDemo = voci.filter(v => v.demo).length;
+  const me = chi(), voci = D.conti(), nDemo = D.voci().filter(v => v.demo).length;
   const html = `${topBar("Impostazioni")}<div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}
       <p class="nota nota-m">Ogni modifica porta il nome di chi l’ha fatta.</p></div></section>
@@ -836,7 +848,9 @@ function paginaImpostazioni() {
       <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">06</span>Dati d’esempio</h2><div class="campi">
       <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
-      ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi le spese d’esempio (${nDemo})</button>` : ""}</div></section></div>`;
+      <button type="button" class="btn s piu-b" data-az="demo-ric">Inserisci ricordi d’esempio</button>
+      <p class="nota nota-m">Servono per provare l’app: non vengono sincronizzati e si tolgono tutti insieme.</p>
+      ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section></div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {
       if (e.target.name === "chi") { impostaChi(e.target.value); toast(`Ora sei ${nome(e.target.value)}.`); render(); }
@@ -858,7 +872,8 @@ function paginaImpostazioni() {
         else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci())], ["rimborsi", M.csvRimborsi(D.voci())], ["saldi", M.csvSaldi(D.voci())], ["registro", M.csvLog(D.log())], ["ricordi", M.csvRicordi(D.ricordi())]].map(([n, t]) => ({ nome: `capodanno-in-india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
         else if (az === "backup") { const r = await condividi([{ nome: `capodanno-in-india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(await D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
         else if (az === "demo") { const n = await inserisciDemo(); toast(n ? `Inserite ${n} voci d’esempio.` : "Le voci d’esempio ci sono già."); chiudi(el); }
-        else if (az === "demo-via") { const n = await D.rimuoviDemo(); toast(`Rimosse ${n} voci d’esempio.`); chiudi(el); }
+        else if (az === "demo-ric") { const n = await inserisciRicordiDemo(); toast(n ? `Inseriti ${n} ricordi d’esempio.` : "I ricordi d’esempio ci sono già."); chiudi(el); }
+        else if (az === "demo-via") { const n = await D.rimuoviDemo(); toast(`Rimossi ${n} dati d’esempio.`); chiudi(el); }
       } catch (err) { console.log(err); toast("Operazione non riuscita: " + (err.message || err), true); }
     });
   });
@@ -898,6 +913,42 @@ async function inserisciDemo() {
   if (!esiste.has("demo-r1")) {
     const r = Object.assign(M.buildSettlement({ id: "demo-r1", from: Dv, to: G, currency: "EUR", amount: 2000 }), { when: dt(30, 21, 0, 330), tzMin: 330, pos: pos(JA[0], JA[1], 12) });
     await D.salva(r, "crea", Dv, "Rimborso Davide → Giuditta 20,00 €", [], { demo: true }); n++;
+  }
+  return n;
+}
+
+/* ricordi d'esempio per vedere come appaiono pin, colori e foto: coordinate APPROSSIMATIVE di luoghi dell'itinerario, solo per provare. Non vanno online e si tolgono con "Rimuovi i dati d'esempio". */
+async function inserisciRicordiDemo() {
+  const T = "tommaso", G = "giuditta", Dv = "davide", dt = (g, m, h, mi) => Date.UTC(m === 1 ? 2027 : 2026, m - 1, g, h, mi) - 330 * 60000;
+  const L = [
+    ["r1", "Chandni Chowk all’alba", "Profumo di dolci fritti e fili elettrici ovunque.", T, 26, 12, 8, 30, 28.6562, 77.2310],
+    ["r2", "Jama Masjid", "Salita al minareto: tutta Delhi sotto di noi.", G, 27, 12, 10, 15, 28.6507, 77.2334],
+    ["r3", "India Gate al tramonto", "", Dv, 27, 12, 17, 40, 28.6129, 77.2295],
+    ["r4", "Il forte dorato", "La città vive ancora dentro le mura.", T, 28, 12, 11, 0, 26.9124, 70.9126],
+    ["r5", "Notte tra le dune", "Cena sotto le stelle e canti accanto al fuoco.", G, 29, 12, 21, 30, 26.8240, 70.5240],
+    ["r6", "Havelis di Jaisalmer", "", Dv, 30, 12, 15, 20, 26.9166, 70.9126],
+    ["r7", "Capodanno sotto la fortezza", "Mezzanotte con i tamburi, tutta la città blu accesa.", T, 31, 12, 23, 50, 26.2976, 73.0187],
+    ["r8", "Torre dell’orologio", "Spezie, sari e un chai da ricordare.", G, 1, 1, 10, 20, 26.2958, 73.0192],
+    ["r9", "Jaswant Thada", "", Dv, 1, 1, 15, 5, 26.3003, 73.0245],
+    ["r10", "Tempio di Ranakpur", "Colonne scolpite una a una, nessuna uguale.", T, 2, 1, 11, 30, 25.1186, 73.4709],
+    ["r11", "Lago Pichola", "Barca al tramonto.", G, 2, 1, 18, 0, 24.5700, 73.6800],
+    ["r12", "Hawa Mahal", "La facciata rosa dalla terrazza di fronte.", Dv, 3, 1, 9, 40, 26.9239, 75.8267],
+    ["r13", "Salita ad Amber", "", T, 4, 1, 10, 10, 26.9855, 75.8513],
+    ["r14", "City Palace", "Il cortile dei pavoni.", G, 4, 1, 15, 30, 26.9255, 75.8236],
+    ["r15", "Jantar Mantar", "Le meridiane giganti funzionano davvero.", Dv, 4, 1, 16, 20, 26.9248, 75.8246],
+    ["r16", "Sosta a Pushkar", "Fuori dall’itinerario: un lago e tanti fiori.", T, 3, 1, 16, 0, 26.4899, 74.5511],
+    ["r17", "Il Taj Mahal", "All’alba, senza folla.", G, 5, 1, 17, 15, 27.1751, 78.0421],
+    ["r18", "Aarti al Dashashwamedh Ghat", "Fuoco, campane e una barca ogni metro.", Dv, 7, 1, 18, 40, 25.3070, 83.0104],
+    ["r19", "Alba dalla barca", "", T, 8, 1, 6, 50, 25.2882, 83.0066],
+    ["r20", "Sarnath", "Il parco dove tutto è silenzio.", G, 9, 1, 9, 30, 25.3813, 83.0242],
+    ["r21", "Partenza da Malpensa", "Si parte!", Dv, 25, 12, 18, 0, 45.63, 8.72],
+    ["r22", "Appunti sul volo", "Cose da fare appena atterriamo.", T, 25, 12, 22, 0, null, null],
+  ];
+  const esiste = new Set(D.voci().map(v => v.id)); let n = 0;
+  for (const [k, titolo, testo, autore, g, m, h, mi, la, lo] of L) {
+    const id = "demo-" + k; if (esiste.has(id)) continue;
+    const r = M.buildMemory({ id, title: titolo, text: testo, when: dt(g, m, h, mi), tzMin: 330, pos: la == null ? null : { lat: la, lon: lo, acc: 12, age: 3000 } });
+    await D.salva(r, "crea", autore, `Nuovo ricordo «${titolo}»`, [], { demo: true }); n++;
   }
   return n;
 }

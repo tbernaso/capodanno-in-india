@@ -13,7 +13,7 @@ const MIMES = ["audio/mp4", "audio/aac", "audio/webm;codecs=opus", "audio/webm"]
 function mimeScelto() { try { return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "") : ""; } catch { return ""; } }
 const kb = n => Math.max(1, Math.round(n / 1024));
 const S = { eliminati: false, sel: null }, ULT = {};
-document.addEventListener("sezione", e => { if (e.detail === "diario") misuraTop(); if (e.detail === "diario" && ULT.n !== undefined) conta($(".hero .num>:first-child", root), 0, ULT.n, String, 900, "diario-ent"); });
+document.addEventListener("sezione", e => { if (e.detail === "diario") misuraTop(); if (e.detail === "diario" && ULT.n !== undefined) conta($(".dmap-num b", root), 0, ULT.n, String, 900, "diario-ent"); });
 const titoloRicordo = r => r.title || `${M.fmtGiorno(M.giornoChiave(r.when, r.tzMin))}, ${M.fmtOra(r.when, r.tzMin)}`;
 
 /* un audio salvato si ascolta da un indirizzo temporaneo: lo si libera quando la pagina si chiude */
@@ -26,8 +26,11 @@ function indirizzoAudio(el, rec) {
 /* ================= ELENCO ================= */
 let root = null;
 const chipsDi = r => [r.text && "Testo", r.photo && "Foto", r.audio && `Audio ${M.fmtDurata(r.audio.dur)}`].filter(Boolean);
-const colGiorno = k => { const [y, m, dd] = k.split("-").map(Number); return colDi(Math.floor(Date.UTC(y, m - 1, dd) / 86400000)); };
-function riga(r, col) {
+/* colore = zona di riferimento (tappa del Piano); grigio se fuori zona o senza posizione */
+const GRIGIO = ["#6B675F", "#E6E1D5"], ZCOL = { delhi: PAL[6], jaisalmer: PAL[0], jodhpur: PAL[1], jaipur: PAL[2], varanasi: PAL[3] };
+const colZona = pos => { const z = pos && pos.lat != null ? M.zonaDi(pos) : null; return (z && ZCOL[z]) || GRIGIO; };
+function riga(r) {
+  const col = colZona(r.pos);
   const sub = `${esc(M.fmtOra(r.when, r.tzMin))} · ${esc(nome(r.createdBy))} · ${luogoSpan(r.pos)}`;
   const lead = r.photo ? `<span class="mini"><img data-foto="${esc(r.photo.id)}" data-mini alt=""></span>` : `<span class="ic">${ic(r.audio && !r.text && !r.title ? "messaggio" : "libro")}</span>`;
   const el = r.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminato</span>` : "";
@@ -36,7 +39,7 @@ function riga(r, col) {
 /* ================= MAPPA: vista doppia, pin sulla mappa del Piano e lista sotto ================= */
 /* La mappa e' il disegno schematico del Piano (funziona offline). Ogni ricordo con posizione e' un pin del colore del suo giorno;
    ricordi vicini si dispongono a cerchio con il numero al centro. Toccare un pin evidenzia la scheda e la porta in vista; toccarlo ancora apre il ricordo. */
-const VB = { x: 10, y: 46, w: 590, h: 472 };
+const VB = { x: 10, y: 0, w: 590, h: 590 };   // quadrato
 let proiez, INFO = { senza: 0, fuori: 0, nPin: 0, per: new Map() };
 function proietta() {
   if (proiez !== undefined) return proiez;
@@ -44,10 +47,11 @@ function proietta() {
   const pts = []; for (const c of pm.citta) { const g = M.CITTA.find(x => x[0] === c[0]); if (g) pts.push({ lat: g[1], lon: g[2], x: c[1], y: c[2] }); }
   proiez = M.adattaMappa(pts); return proiez;
 }
-function mappaHtml(attivi) {
+const rigaNumero = n => `<div class="dmap-r"><div class="dmap-num"><b>${n}</b><small>${n === 1 ? "ricordo" : "ricordi"}</small></div><p class="dmap-info" data-dinfo role="status"></p></div>`;
+function mappaHtml(attivi, n) {
   INFO = { senza: 0, fuori: 0, nPin: 0, per: new Map() };
   const pm = window.PIANO && window.PIANO.mappa, pr = proietta();
-  if (!pm || !pr || !attivi.length) return "";
+  if (!pm || !pr || !attivi.length) return `<section class="dmap-w">${rigaNumero(n)}</section>`;
   const punti = [];
   for (const r of attivi) {
     if (!r.pos || r.pos.lat == null || r.pos.lon == null) { INFO.senza++; continue; }
@@ -57,22 +61,24 @@ function mappaHtml(attivi) {
   }
   INFO.nPin = punti.length; punti.sort((a, b) => a.r.when - b.r.when);
   let pins = "", k = 0;
-  for (const g of M.raggruppaPunti(punti, 16)) {
+  for (const g of M.raggruppaPunti(punti, 42)) {
     const off = M.ventaglio(g.items.length), px = ((g.x - VB.x) / VB.w * 100).toFixed(2), py = ((g.y - VB.y) / VB.h * 100).toFixed(2);
     g.items.forEach((p, i) => {
       const inf = INFO.per.get(p.r.id);
-      pins += `<button type="button" class="pin" data-pin="${esc(p.r.id)}" style="--px:${px}%;--py:${py}%;--dx:${off[i].dx}px;--dy:${off[i].dy}px;--i:${k++};${stileCol(colGiorno(M.giornoChiave(p.r.when, p.r.tzMin)))}" aria-label="${esc(inf.titolo + ", " + luogoTxt(inf.pos))}"></button>`;
+      pins += `<button type="button" class="pin" data-pin="${esc(p.r.id)}" style="--px:${px}%;--py:${py}%;--dx:${off[i].dx}px;--dy:${off[i].dy}px;--i:${k++};${stileCol(colZona(p.r.pos))}" aria-label="${esc(inf.titolo + ", " + luogoTxt(inf.pos))}"></button>`;
     });
     if (g.items.length > 1) pins += `<span class="pin-n" style="--px:${px}%;--py:${py}%" aria-hidden="true">${g.items.length}</span>`;
   }
   const land = pm.regioni.map(([c, dd]) => `<path class="rg-${c}" d="${dd}"/>`).join(""), tr = pm.tratte.map(([dd, c]) => `<path class="${c === "road" ? "road" : c}" d="${dd}"/>`).join("");
   const citta = pm.citta.map(c => `<circle class="dcd" cx="${c[1]}" cy="${c[2]}" r="5"/><text class="dcn" x="${c[3]}" y="${c[4]}" text-anchor="${c[5]}">${esc(c[0])}</text>`).join("");
-  return `<div class="dmap-w"><div class="mappa dmap"><div class="dmap-in"><svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa orientativa con i ricordi"><g class="land">${land}</g>${tr}${citta}</svg>${pins}</div></div><p class="dmap-info" data-dinfo role="status"></p></div>`;
+  const etic = (pm.etichette || []).map(([t, x, y]) => `<text class="reg-t" x="${x}" y="${y}">${esc(t.toUpperCase())}</text>`).join("");
+  const leg = M.ZONE.map(([k, nm]) => `<span style="${stileCol(ZCOL[k])}"><i></i>${esc(nm)}</span>`).join("") + `<span style="${stileCol(GRIGIO)}"><i></i>Fuori zona</span>`;
+  return `<section class="dmap-w"><div class="mappa dmap"><div class="dmap-in"><svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa orientativa con i ricordi"><g class="land">${land}</g>${etic}${tr}${citta}</svg>${pins}</div></div><div class="dmap-leg" aria-label="Colori delle zone">${leg}</div>${rigaNumero(n)}</section>`;
 }
 function testoInfo() {
   const extra = [INFO.senza && `${INFO.senza} senza posizione`, INFO.fuori && `${INFO.fuori} fuori mappa`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
-  if (p) return `«${p.titolo}» · ${luogoTxt(p.pos)} · tocca ancora il pin per aprirlo`;
-  if (!INFO.nPin) return "Nessun ricordo con una posizione sulla mappa" + (extra ? " · " + extra : "");
+  if (p) return `«${p.titolo}» · ${luogoTxt(p.pos)} · tocca di nuovo per aprirlo`;
+  if (!INFO.nPin) return "Nessun ricordo sulla mappa" + (extra ? " · " + extra : "");
   return "Tocca un pin per trovare il ricordo" + (extra ? " · " + extra : "");
 }
 function misuraTop() { if (!root) return; const t = $(".top", root); if (t && t.offsetHeight) root.style.setProperty("--topH", t.offsetHeight + "px"); }
@@ -83,10 +89,12 @@ function applicaSel(scorri) {
   const cards = $$(".riga[data-id]", root); cards.forEach(r => r.classList.toggle("sel", r.dataset.id === S.sel));
   const inf = $("[data-dinfo]", root); if (inf) inf.textContent = testoInfo();
   if (scorri && S.sel) {
-    const r = cards.find(x => x.dataset.id === S.sel), w = $(".dmap-w", root); if (!r) return;
-    const base = (parseFloat(root.style.getPropertyValue("--topH")) || 60) + (w ? w.offsetHeight : 0);       // il bordo basso della mappa quando e' ferma in alto
-    const y = Math.max(0, window.scrollY + r.getBoundingClientRect().top - base - 10), ridotto = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: y, behavior: ridotto ? "auto" : "smooth" });
+    const r = cards.find(x => x.dataset.id === S.sel); if (!r) return;
+    const alto = (parseFloat(root.style.getPropertyValue("--topH")) || 60) + 8, basso = innerHeight - 160, b = r.getBoundingClientRect();   // 160 px: barra in basso e tasto "Nuovo ricordo"
+    let dy = 0; if (b.bottom > basso) dy = b.bottom - basso; else if (b.top < alto) dy = b.top - alto;
+    if (!dy) return;                                                                                                                                  // gia' tutta in vista: non si muove niente
+    const ridotto = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior: ridotto ? "auto" : "smooth" });
   }
 }
 window.addEventListener("resize", misuraTop);
@@ -99,15 +107,13 @@ function render() {
     const gruppi = M.raggruppaPerGiorno(rs), n = attivi.length, nGiorni = M.raggruppaPerGiorno(attivi).length;
     let corpo = "";
     if (!rs.length) corpo = `<div class="vuoto"><p>Nessun ricordo ancora. Scrivi, registra o scatta il primo.</p></div>`;
-    else for (const g of gruppi) corpo += `<h2 class="gh" style="${stileCol(colGiorno(g.key))}"><span>${esc(M.fmtGiorno(g.key))}</span><span class="sec">${g.items.length} ${g.items.length === 1 ? "ricordo" : "ricordi"}</span></h2><div class="lista">${g.items.map(r => riga(r, colGiorno(g.key))).join("")}</div>`;
-    const mappa = mappaHtml(attivi);
+    else for (const g of gruppi) corpo += `<h2 class="gh"><span>${esc(M.fmtGiorno(g.key))}</span><span class="sec">${g.items.length} ${g.items.length === 1 ? "ricordo" : "ricordi"}</span></h2><div class="lista">${g.items.map(r => riga(r)).join("")}</div>`;
+    const mappa = mappaHtml(attivi, n);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span><span class="vc"></span></div>
-      <section class="hero"><div class="kk"><span>03 / Diario</span><span>${nGiorni} ${nGiorni === 1 ? "giorno" : "giorni"}</span></div>
-      <div class="num" style="--c:${String(n).length}"><span>${n}</span><small>${n === 1 ? "ricordo" : "ricordi"}</small></div></section>
       ${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
       <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo">${ic("piu")}Nuovo ricordo</button></div>`;
     caricaMiniature(root); misuraTop(); applicaSel(false);
-    const nEl = $(".hero .num>:first-child", root), prec = ULT.n; ULT.n = n;
+    const nEl = $(".dmap-num b", root), prec = ULT.n; ULT.n = n;
     if (!root.hidden) conta(nEl, prec === undefined ? n : prec, n, String, 900, "diario");
   } catch (e) { console.log("errore diario", e); }
 }
@@ -136,7 +142,7 @@ async function caricaAudio(el, v) {
 }
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
-  chiudiTutte();
+  chiudiTutte(true);
   let corpo = `<section class="hero"><div class="kk"><span>Ricordo</span><span>${v.deleted ? "eliminato" : "versione " + v.version}</span></div><h1 class="t-ric">${esc(titoloRicordo(v))}</h1></section>`;
   if (v.text) corpo += `<h2>Testo</h2><p class="testo-r">${esc(v.text)}</p>`;
   if (v.photo) corpo += `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`;

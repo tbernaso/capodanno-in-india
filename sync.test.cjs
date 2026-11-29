@@ -213,3 +213,10 @@ test("la configurazione vera dell'app ha l'indirizzo e la chiave giusti e non la
   const c = fs.readFileSync(A + "sync-config.js", "utf8"), sb = {}; vm.createContext(sb); vm.runInContext(c.replace("window.", "this."), sb);
   assert.equal(sb.SYNC_CONFIG.url, "https://nyeaylzwlczoyvdnryhg.supabase.co"); assert.ok(/^sb_publishable_[A-Za-z0-9_]{20,}$/.test(sb.SYNC_CONFIG.anonKey)); assert.ok(!/secret|service_role/i.test(sb.SYNC_CONFIG.anonKey));
 });
+
+test("un ricordo d'esempio non va online (ne' la sua cronologia)", () => conServer(async srv => {
+  const t = await telefono(srv).avvia(); await t.entra();
+  await t.D.salva(ricordo(t, "demo-r1"), "crea", T, "demo", [], { demo: true }); await t.D.salva(ricordo(t, "r-vero"), "crea", T, "vero", []);
+  const s = await t.sync(); assert.equal(s.stato, "ok"); assert.deepEqual([...srv.S.t.voci.keys()], ["r-vero"]); assert.equal(srv.S.t.registro.size, 1);
+  assert.equal(await t.D.rimuoviDemo(), 1); assert.equal(t.D.voci().length, 1);
+}));

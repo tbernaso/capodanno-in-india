@@ -202,3 +202,14 @@ test("luogo senza rete: citta' vicina, distanza dalla citta' piu' vicina, oppure
   assert.equal(M.luogoVicino(null), "Senza posizione"); assert.equal(M.luogoVicino({ lat: null, lon: 1 }), "Senza posizione");
   assert.equal(M.luogoDi({ lat: 45.4642, lon: 9.19 }), "Altrove");                                  // il raggruppamento dei grafici e il CSV non cambiano
 });
+
+test("zona di un ricordo = tappa del Piano; grigio (null) se lontano da ogni citta'", () => {
+  const z = (la, lo) => M.zonaDi({ lat: la, lon: lo });
+  assert.equal(z(28.6507, 77.2334), "delhi"); assert.equal(z(26.9124, 70.9126), "jaisalmer"); assert.equal(z(26.2976, 73.0187), "jodhpur");
+  assert.equal(z(25.1186, 73.4709), "jodhpur"); assert.equal(z(24.57, 73.68), "jodhpur");            // Ranakpur e Udaipur: tappa di Jodhpur
+  assert.equal(z(26.9239, 75.8267), "jaipur"); assert.equal(z(27.1751, 78.0421), "jaipur");          // Agra: tappa di Jaipur
+  assert.equal(z(25.307, 83.0104), "varanasi");
+  assert.equal(z(26.4899, 74.5511), null); assert.equal(z(45.63, 8.72), null); assert.equal(z(19.076, 72.877), null);   // Pushkar, Malpensa, Mumbai: fuori zona
+  assert.equal(M.zonaDi(null), null); assert.equal(M.zonaDi({ lat: null, lon: null }), null);
+  assert.deepEqual(M.ZONE.map(x => x[0]), ["delhi", "jaisalmer", "jodhpur", "jaipur", "varanasi"]);
+});

@@ -67,7 +67,7 @@ async function accedi(el) {
   lsSet(CH_MAIL, m.value.trim()); p.value = ""; toast("Accesso eseguito.");
 }
 function apriSheet() {
-  if (document.querySelector("[data-sx=sheet]")) return;
+  if (document.querySelector(".pagina:not(.esce) [data-sx=sheet]")) return;
   const html = `${topBar("Sincronizzazione")}<div class="forma sync-g" data-sx="sheet">
     <section class="sync-hero"><i class="sync-grande sd-off" data-sx="grande"></i><p class="sync-t" data-sx="titolo"></p><p class="sync-d" data-sx="desc"></p></section>
     ${datoRiga("Account", `<span data-sx="mail">—</span>`)}${datoRiga("Ultimo controllo", `<span data-sx="ultimo">mai</span>`)}${datoRiga("Da inviare", `<span data-sx="daInviare">—</span>`)}

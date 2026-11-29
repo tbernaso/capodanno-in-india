@@ -465,19 +465,80 @@ body.blocca{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.annulla-bar,.cw>.riga{transition:none}}
 
 
-/* ===== v16: mappa del Diario (vista doppia) ===== */
-body:has(#v-diario:not([hidden])){overflow-x:clip}   /* senza questo il body e' un contenitore che non scorre e "sticky" non si ferma */
-.dmap-w{position:sticky;top:var(--topH,60px);z-index:4;background:var(--bg);padding:2px var(--m) 6px}
-.dmap-w .mappa{margin:0;padding:4px}
-.dmap-in{--h:clamp(170px,26vh,260px);position:relative;width:min(100%,calc(var(--h)*1.25));aspect-ratio:590/472;margin:0 auto}
-.dmap-in svg{aspect-ratio:auto;width:100%;height:100%}
-.dmap .dcd{fill:var(--ink)}
-.dmap .dcn{font-size:21px;font-weight:700;letter-spacing:-.02em;fill:var(--ink);opacity:.7;paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
-.dmap .road,.dmap .air,.dmap .rail{opacity:.55}
+/* ===== v18: mappa del Diario quadrata, in cima alla pagina (sale con la pagina) ===== */
+body:has(#v-diario:not([hidden])){overflow-x:clip}   /* serve perche' la barra del titolo resti ferma */
+.dmap-w{margin:6px var(--m) 4px}
+.dmap-w .mappa.dmap{margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;background:#FBF9F3}
+.dmap-in{position:relative;width:100%;aspect-ratio:1}
+.dmap-in svg{display:block;width:100%;height:100%;aspect-ratio:auto}
+.dmap .land path{stroke:#FBF9F3;stroke-width:4}
+.dmap .reg-t{font-size:17px;letter-spacing:.16em;fill:var(--sec);opacity:.55}
+.dmap .dcd{fill:#fff;stroke:var(--ink);stroke-width:3}
+.dmap .dcn{font-size:19px;font-weight:700;letter-spacing:-.02em;fill:#3A3833;opacity:.8;paint-order:stroke;stroke:#FBF9F3;stroke-width:5px;stroke-linejoin:round}
+.dmap .road,.dmap .air,.dmap .rail{opacity:.45}
 .pin{position:absolute;left:var(--px);top:var(--py);z-index:2;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border:2.5px solid #fff;border-radius:50%;background:var(--cc,var(--ink));box-shadow:0 1px 4px rgba(0,0,0,.45);translate:var(--dx,0px) var(--dy,0px);cursor:pointer;transition:scale .2s var(--ease),box-shadow .2s;animation:pin-in .45s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--i,0)*25ms + .2s)}
 .pin::after{content:"";position:absolute;inset:-14px}   /* area di tocco: circa 45 px */
 .pin.sel{z-index:4;scale:1.45;box-shadow:0 0 0 3px var(--ink),0 2px 6px rgba(0,0,0,.5)}
 .pin-n{position:absolute;left:var(--px);top:var(--py);z-index:3;width:18px;height:18px;margin:-9px 0 0 -9px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#fff;font:700 11px/1 Arial,Helvetica,sans-serif;pointer-events:none}
 @keyframes pin-in{from{opacity:0;scale:.2}}
-.dmap-info{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:6px 2px 0;min-height:2.5em;font-size:15px;line-height:1.25;color:var(--sec)}
+.dmap-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font-size:14px;color:var(--sec)}
+.dmap-leg span{display:inline-flex;align-items:center;gap:6px}
+.dmap-leg i{width:12px;height:12px;border-radius:50%;background:var(--cc)}
+.dmap-r{display:flex;align-items:center;gap:14px;margin:12px 2px 8px;min-height:58px}
+.dmap-num{display:flex;flex-direction:column;align-items:flex-start;flex:none;min-width:58px}
+.dmap-num b{font-size:46px;font-weight:700;line-height:.9;letter-spacing:-.06em;color:var(--indigo);font-variant-numeric:tabular-nums}
+.dmap-num small{font-size:14px;color:var(--sec);margin-top:4px}
+.dmap-info{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:0;font-size:16px;line-height:1.25;color:var(--text)}
+.vista.ent .dmap-w{animation:entra-su .5s var(--ease) both}
 #v-diario .riga.sel{box-shadow:0 0 0 3px var(--cc,var(--ink))}
+
+
+/* ===== v19: chiusura animata (inversa dell'apertura), schermata "gira il telefono", Luoghi ===== */
+@keyframes pagina-giu{to{opacity:0;top:36px}}
+.pagina.esce{animation:pagina-giu .38s cubic-bezier(.8,0,.8,.3) both;pointer-events:none}   /* la curva e' quella dell'apertura vista al contrario */
+.ruota{display:none}
+@media (orientation:landscape) and (max-height:520px) and (min-aspect-ratio:3/2){
+  .ruota{display:grid;place-items:center;position:fixed;inset:0;z-index:100;background:var(--ink);color:#fff;text-align:center;padding:24px}
+  .ruota .i{width:64px;height:64px;animation:ruota-tel 2.4s ease-in-out infinite}
+  .ruota p{font-size:26px;font-weight:700;margin:14px 0 6px;letter-spacing:-.02em}
+  .ruota small{font-size:16px;opacity:.8}
+}
+@keyframes ruota-tel{0%,25%{rotate:90deg}65%,100%{rotate:0deg}}
+.luoghi{padding-bottom:24px}
+.cap{margin-bottom:34px}
+.cap-h{background:var(--accent);color:var(--on);padding:26px var(--m) 24px}
+.cap-h .k{font-size:var(--t-sec);font-weight:700}
+.cap-t{font-size:clamp(64px,22vw,92px);font-weight:700;line-height:.85;letter-spacing:-.07em;text-transform:uppercase;margin:12px 0 0 -.03em}
+.cap-p{margin:14px var(--m)}
+.cap-vuoto .cap-h{padding:16px var(--m)}
+.cap-vuoto .cap-t{font-size:34px;margin-top:6px}
+.cap .avv-p{margin:14px var(--m) 6px}
+.cap-s{display:flex;align-items:baseline;gap:10px;margin:26px var(--m) 10px;padding-top:10px;border-top:2px solid var(--ink);font-size:22px;letter-spacing:-.02em}
+.cap-s span{font-size:15px;color:var(--sec);font-weight:400}
+.inbreve{margin:0 var(--m)}
+.inbreve dt{margin-top:14px;font-size:14px;font-weight:700;color:var(--aink);text-transform:uppercase;letter-spacing:.04em}
+.inbreve dd{margin:3px 0 0;font-size:18px;line-height:1.35}
+.luogo{margin:0 var(--m) 10px;background:var(--tint);border-radius:16px;border-left:8px solid var(--accent);overflow:hidden}
+.luogo>summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:10px;align-items:start;padding:14px 12px 14px 16px;min-height:var(--h-tap);cursor:pointer}
+.luogo>summary::-webkit-details-marker{display:none}
+.luogo>summary>.lg-s,.luogo>summary>.lg-n,.luogo>summary>.lg-u{grid-column:1;display:block}
+.luogo>summary>.ico{grid-column:2;grid-row:1/4;align-self:center;background:#fff}
+.lg-s{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+.lg-b{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--accent);color:var(--on)}
+.lg-b2{background:#fff;color:var(--aink);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.lg-d{display:inline-flex;align-items:center;gap:5px;font-size:14px;color:var(--sec)}
+.lg-n{font-size:23px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.lg-u{margin-top:4px;font-size:16px;line-height:1.3;color:var(--text)}
+.luogo[open]>summary .ico{background:var(--ink)}
+.luogo[open]>summary .ico::before,.luogo[open]>summary .ico::after{background:#fff}
+.luogo[open]>summary .ico::after{transform:rotate(0)}
+.lg-c{padding:0 14px 16px 16px}
+.lg-p{font-size:18px;line-height:1.4;margin:0 0 10px}
+.lg-c .lbl{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--aink);margin:14px 0 4px}
+.lg-c ul{margin:0;padding-left:20px;font-size:17px;line-height:1.35}
+.lg-c li{margin-bottom:6px}
+.lg-gs{display:flex;flex-wrap:wrap;gap:8px}
+.lg-gg{min-height:var(--h-tap);padding:0 14px;border:0;border-radius:999px;background:#fff;color:var(--ink);font:700 15px Arial,Helvetica,sans-serif;box-shadow:inset 0 0 0 1.5px var(--accent);cursor:pointer}
+.lg-m{margin-top:14px;text-decoration:none}
+.lg-v{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:14px;line-height:1.3;color:var(--sec)}
+.lg-v .g{margin-top:2px;flex:none}

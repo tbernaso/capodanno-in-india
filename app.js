@@ -108,7 +108,7 @@ function testata() {
     <div class="carta">${SC.hero}</div></header><dl class="stats">${stats}</dl>`;
 }
 function tabs() {
-  const t = [["rotta", "Rotta"], ["tappe", "Tappe"], ["kit", "Il kit"]];
+  const t = [["rotta", "Rotta"], ["tappe", "Tappe"], ["luoghi", "Luoghi"], ["kit", "Il kit"]];
   return `<div class="tabs tabs-p" role="tablist">` + t.map(([id, l]) =>
     `<input class="sr" type="radio" name="pt" id="pt-${id}" value="${id}"${state.tab === id ? " checked" : ""}><label for="pt-${id}"><span>${l}</span></label>`).join("") + `</div>`;
 }
@@ -158,6 +158,30 @@ function tappa(t) {
 }
 function tappe() { return P.tappe.map(tappa).join(""); }
 
+/* ================= Luoghi: guida ai posti da vedere, per tappa ================= */
+function luogoHtml(l) {
+  const top = l.livello === "top", gg = (l.giorni || []).map(([id, et]) => `<button type="button" class="lg-gg" data-giorno="${esc(id)}">${esc(et)}</button>`).join("");
+  const sap = (l.sapere || []).map(s => `<li>${esc(s)}</li>`).join("");
+  return `<details class="luogo" id="${esc(l.id)}"><summary><span class="lg-s"><span class="lg-b${top ? "" : " lg-b2"}">${top ? "Da non perdere" : "Se avanza tempo"}</span><span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
+    <div class="lg-c"><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
+    <a class="btn s lg-m" href="https://maps.apple.com/?q=${encodeURIComponent(l.q)}" target="_blank" rel="noopener">${ic("posizione")}Apri in Mappe (serve la rete)</a>
+    ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details>`;
+}
+function luoghi() {
+  const G = window.GUIDA || {};
+  const cap = P.tappe.map(t => {
+    const g = G[t.id], testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div></div>`;
+    if (!g) return `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
+    const top = g.luoghi.filter(l => l.livello === "top"), altri = g.luoghi.filter(l => l.livello !== "top");
+    return `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
+      <p class="avv-p">${ic("avviso", "g")}<span>${esc(g.avviso)}</span></p>
+      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      <h3 class="cap-s">Da non perdere <span>${top.length}</span></h3>${top.map(luogoHtml).join("")}
+      <h3 class="cap-s">Se avanza tempo <span>${altri.length}</span></h3>${altri.map(luogoHtml).join("")}</section>`;
+  }).join("");
+  return `<div class="luoghi">${cap}</div>`;
+}
+
 function kit() {
   const chiusi = store.get("piano.chiusi", {});
   const voce = k => {
@@ -183,7 +207,7 @@ function renderPiano() {
   v.querySelectorAll("input[name=pt]").forEach(r => r.addEventListener("change", () => { state.tab = r.value; store.set("piano.tab", r.value); aggiornaContenuto(); }));
   agganciaContenuto(); avviaScene();
 }
-function contenuto() { return state.tab === "rotta" ? rotta() : state.tab === "tappe" ? tappe() : kit(); }
+function contenuto() { return state.tab === "rotta" ? rotta() : state.tab === "tappe" ? tappe() : state.tab === "luoghi" ? luoghi() : kit(); }
 function aggiornaContenuto() { $("#pc").innerHTML = contenuto(); agganciaContenuto(); avviaScene(); }
 function agganciaContenuto() {
   const pc = $("#pc");
@@ -196,9 +220,14 @@ function agganciaContenuto() {
     const l = b.closest(".tappa").querySelectorAll("details"); const apri = [...l].some(d => !d.open);
     l.forEach(d => d.open = apri); b.textContent = apri ? "Chiudi tutto" : "Apri tutto";
   }));
+  pc.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   pc.querySelectorAll("[data-chiuso]").forEach(c => c.addEventListener("change", () => {
     const x = store.get("piano.chiusi", {}); x[c.dataset.chiuso] = c.checked; store.set("piano.chiusi", x);
   }));
+}
+function vaiAGiorno(id) {
+  state.tab = "tappe"; store.set("piano.tab", "tappe"); renderPiano();
+  const el = document.getElementById(id); if (el) { el.open = true; el.scrollIntoView({ block: "start" }); }
 }
 function vaiATappa(id) {
   state.tab = "tappe"; store.set("piano.tab", "tappe"); renderPiano();
@@ -214,4 +243,5 @@ if (window.VocabolarioUI) VocabolarioUI.mount($("#v-vocabolario")); else vuoto("
 renderPiano(); vai("piano");
 requestAnimationFrame(tick);
 
+try { const o = screen.orientation; if (o && o.lock) o.lock("portrait").catch(() => {}); } catch (e) {}   // dove il sistema lo permette (Android); su iPhone il sito non puo' bloccare la rotazione
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
