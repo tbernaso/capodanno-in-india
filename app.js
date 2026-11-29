@@ -174,7 +174,7 @@ function curiositaHtml(l) {
 }
 const PREC = { media: "Posizione indicativa: controllala sulla mappa.", zona: "È una zona, non un punto preciso." };
 function mappaLuogo(l) {
-  const c = l.coord, M = window.Motore, g = c && M ? M.linkMappa(c[0], c[1]) : null;
+  const c = l.coord, M = window.Motore, g = c && M ? M.linkMappa(c[0], c[1], M.zoomLuogo(l)) : null;
   if (!g) return `<a class="btn s lg-m" href="https://maps.apple.com/?q=${encodeURIComponent(l.q)}" target="_blank" rel="noopener">${ic("posizione")}Apri in Mappe (serve la rete)</a>`;
   return `<a class="btn s lg-m" href="${esc(g)}">${ic("posizione")}Apri in Guru Maps</a>
     <p class="lg-co">${c[0].toFixed(4)}, ${c[1].toFixed(4)}${PREC[l.precisione] ? " · " + PREC[l.precisione] : ""}</p>
@@ -195,7 +195,7 @@ const tappaLuoghi = () => { const s = store.get("piano.luogo", ""); return P.tap
 /* Luoghi: una tappa alla volta, scelta da un menu a pillole (come la dashboard dei costi) */
 function luoghi() {
   const G = window.GUIDA || {}, sel = tappaLuoghi(), ix = P.tappe.findIndex(t => t.id === sel), t = P.tappe[ix], g = G[t.id];
-  const nav = `<div class="dsub lg-nav" role="tablist" aria-label="Tappe del viaggio">${P.tappe.map(x => `<button type="button" role="tab" class="dsub-b${x.id === sel ? " on" : ""}" aria-selected="${x.id === sel}" data-lgt="${esc(x.id)}">${esc(LG_ETI[x.id] || x.nome)}</button>`).join("")}</div>`;
+  const nav = `<div class="dsub lg-nav" role="tablist" aria-label="Tappe del viaggio">${P.tappe.map(x => `<button type="button" role="tab" class="dsub-b${x.id === sel ? " on" : ""}" aria-selected="${x.id === sel}" data-lgt="${esc(x.id)}" data-tema="${esc(x.tema)}">${esc(LG_ETI[x.id] || x.nome)}</button>`).join("")}</div>`;
   const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}</div>`;
   let corpo;
   if (!g) corpo = `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
@@ -374,7 +374,11 @@ function agganciaContenuto() {
   }));
   pc.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   pc.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
-  pc.querySelectorAll("[data-lgt]").forEach(b => b.addEventListener("click", () => { store.set("piano.luogo", b.dataset.lgt); aggiornaContenuto(); scrollTo(0, Math.max(0, $("#pc").getBoundingClientRect().top + scrollY - 8)); }));
+  pc.querySelectorAll("[data-lgt]").forEach(b => b.addEventListener("click", () => {
+    const y = scrollY, avanti = b.classList.contains("lg-next");     // le pillole non muovono la pagina; «Prossima tappa» (in fondo) porta in cima alla tappa nuova
+    store.set("piano.luogo", b.dataset.lgt); aggiornaContenuto();
+    scrollTo(0, avanti ? Math.max(0, $("#pc").getBoundingClientRect().top + scrollY - 8) : y);
+  }));
   centraPillola();
   pc.querySelectorAll(".lg-det").forEach(d => d.addEventListener("toggle", () => { if (d.open && window.UIKit) UIKit.caricaMiniature(d); }));   // la foto intera si carica solo quando la scheda si apre
   aggiornaVisti();

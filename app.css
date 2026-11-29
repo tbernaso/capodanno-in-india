@@ -13,7 +13,7 @@
 [data-tema=zafferano]{--accent:#FF7A00;--on:#2A2C2F;--aink:#A34E00;--tint:#FFE2C7}
 [data-tema=indaco]{--accent:#2B30C4;--on:#FFFFFF;--aink:#2B30C4;--tint:#DDDDF3}
 [data-tema=rosa]{--accent:#F55D98;--on:#2A2C2F;--aink:#A73F67;--tint:#FDDBE8}
-html,body{overflow-x:hidden;max-width:100%}
+html,body{overflow-x:clip;max-width:100%}   /* clip, non hidden: hidden fa di body un contenitore di scorrimento e le barre «sticky» (pillole delle tappe) non restano ferme */
 body{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button{font-family:Arial,Helvetica,sans-serif;color:inherit}
 .tel .scena{padding-bottom:calc(var(--nav-h) + var(--safe-bottom) + 32px)}
@@ -653,3 +653,23 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 .lg-nav::-webkit-scrollbar{display:none}
 .lg-nav .dsub-b{flex:0 0 auto;padding:0 16px;white-space:nowrap}
 .lg-next{display:block;width:calc(100% - 2 * var(--m));margin:6px var(--m) 24px}
+
+/* ===== v29: pillole delle tappe con i colori delle città, CTA uguali, pulsanti flottanti nelle pagine, scelta «per chi» nei grafici ===== */
+.lg-nav .dsub-b{display:inline-flex;align-items:center;gap:8px}
+.lg-nav .dsub-b::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 0 1.5px rgba(18,18,18,.18)}
+.lg-nav .dsub-b.on{background:var(--accent);color:var(--on);box-shadow:none}
+.lg-nav .dsub-b.on::before{display:none}
+/* «Apri in Guru Maps» e «Prossima tappa»: stesso riquadro (stessi bordi e stessa altezza) */
+.lg-c .lg-m{margin-left:-52px;margin-right:-14px;width:auto}
+.lg-next{display:flex;width:calc(100% - 2 * var(--m) - 8px);margin:6px var(--m) 24px calc(var(--m) + 8px)}
+.lg-c .lg-m,.lg-next{height:var(--h-btn);min-height:var(--h-btn);padding:0 16px;line-height:1.15}
+/* Avanti / Salva: galleggiano senza riquadro dietro, come «Aggiungi spesa» */
+.pagina .barra-btn{background:transparent;pointer-events:none;padding:0 var(--m) calc(var(--safe-bottom) + 12px)}
+.pagina .barra-btn .btn,.pagina .barra-btn .hint-b{pointer-events:auto}
+.pagina .barra-btn .btn{box-shadow:0 10px 28px rgba(18,18,18,.32),0 2px 6px rgba(18,18,18,.2)}
+.pagina .barra-btn .btn.t{background:#fff;color:var(--ink)}
+.pagina .barra-btn .btn:disabled{opacity:.5;box-shadow:none}
+.pagina .barra-btn .hint-b{width:fit-content;max-width:100%;margin:0 auto 8px;padding:8px 14px;border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(18,18,18,.18)}
+.pers-sel{display:flex;flex-wrap:wrap;gap:8px;margin:0 var(--m) 14px}
+.pers-b{min-height:var(--h-tap);padding:0 16px;border:0;border-radius:999px;background:#fff;color:var(--sec);box-shadow:inset 0 0 0 1.5px var(--line);font:700 15px Arial,Helvetica,sans-serif;cursor:pointer;transition:background .25s,color .25s}
+.pers-b.on{background:var(--ink);color:#fff;box-shadow:none}

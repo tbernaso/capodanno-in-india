@@ -4,7 +4,7 @@
    verificata = true: fatto storico riportato dal libro; false: leggenda, "si dice", o dato che puo' essere cambiato (locali, dune): l'app scrive «da verificare».
    Dove le fonti danno date diverse (Qutub Minar, Taj Mahal, Tomba di Humayun) si usano quelle della Lonely Planet; il dato dell'agenzia resta nel campo «verifica».
    "coord": [lat, lon] scritte a memoria, NON ancora controllate su una fonte. "precisione": alta = monumento noto; media = punto da controllare; zona = un'area, non un punto.
-   Il pulsante «Apri in Guru Maps» usa geo:lat,lon. Da correggere con la verifica di Perplexity.
+   Il pulsante «Apri in Guru Maps» usa guru://show?place=lat,lon,zoom (zoom: 17 alta, 16 media, 14 zona; "zoom" sul luogo lo cambia). Da correggere con la verifica di Perplexity.
    "foto": {src, alt, autore, licenza, url} (o {src, alt, fonte, url} se autore e licenza non sono noti): foto da Wikimedia Commons, nella cartella dell'app; il credito si vede sotto la foto. */
 window.GUIDA = {
  "delhi": {
@@ -716,7 +716,8 @@ window.GUIDA = {
      "autore": "Vijay.dhankahr28",
      "licenza": "CC BY-SA 4.0",
      "url": "https://commons.wikimedia.org/wiki/File:Jaisalmer_Sam_Sand_Dunes.jpg"
-    }
+    },
+    "zoom": 14
    },
    {
     "id": "l-jsliberoo",

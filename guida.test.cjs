@@ -91,7 +91,7 @@ test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/l
   const luoghi = Object.values(G).flatMap(g => g.luoghi); assert.equal(luoghi.length, 57);
   for (const l of luoghi) {
     const id = l.id.replace("-", "_"); assert.ok(Array.isArray(l.coord) && l.coord.length === 2 && l.coord.every(Number.isFinite), l.id + ": coord"); assert.ok(["alta", "media", "zona"].includes(l.precisione), l.id + ": precisione");
-    assert.ok(M.linkMappa(l.coord[0], l.coord[1]).startsWith("geo:"), l.id);
+    assert.match(M.linkMappa(l.coord[0], l.coord[1], M.zoomLuogo(l)), /^guru:\/\/show\?place=-?\d+(\.\d+)?,-?\d+(\.\d+)?,1[2-8]$/, l.id);
     const citta = CITTA_DI[id] || Object.keys(CIT).find(n => l.q.includes(n)); assert.ok(citta, l.id + ": citta' non riconosciuta da «" + l.q + "»");
     const d = M.distKm(l.coord[0], l.coord[1], CIT[citta][0], CIT[citta][1]); assert.ok(d <= (MAXKM[id] || 15), `${l.id}: a ${d.toFixed(1)} km da ${citta}`);
   }

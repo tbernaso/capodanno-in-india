@@ -165,9 +165,18 @@
 
   const CITTA = [["Delhi", 28.6139, 77.209], ["Jaisalmer", 26.9157, 70.9083], ["Jodhpur", 26.2389, 73.0243], ["Ranakpur", 25.1186, 73.4709],
     ["Udaipur", 24.5854, 73.7125], ["Jaipur", 26.9124, 75.7873], ["Agra", 27.1767, 78.0081], ["Varanasi", 25.3176, 82.9739]];
-  /* link alle mappe: un solo posto. geo:lat,lon apre l'app di mappe scelta sul telefono (Guru Maps, con le mappe scaricate); il link web e' il ripiego */
-  function linkMappa(lat, lon) { const a = Number(lat), o = Number(lon); if (lat == null || lon == null || !Number.isFinite(a) || !Number.isFinite(o) || Math.abs(a) > 90 || Math.abs(o) > 180) return null; return `geo:${+a.toFixed(6)},${+o.toFixed(6)}`; }
-  function linkMappaWeb(lat, lon, nome) { const g = linkMappa(lat, lon); if (!g) return null; return `https://maps.apple.com/?ll=${g.slice(4)}${nome ? "&q=" + encodeURIComponent(nome) : ""}`; }
+  /* link alle mappe: un solo posto. guru://show?place=lat,lon,zoom apre Guru Maps (con le mappe scaricate) gia' al livello di zoom voluto; il link web e' il ripiego.
+     Livelli di zoom (da tarare sul telefono): monumento noto 17, punto da controllare 16, zona 14. */
+  const ZOOM_MAPPA = { alta: 17, media: 16, zona: 14 }, ZOOM_BASE = 17;
+  const zoomValido = z => { const n = Number(z); return z != null && z !== "" && Number.isFinite(n) && n >= 1 && n <= 20 ? Math.round(n) : ZOOM_BASE; };
+  const coordValide = (lat, lon) => { const a = Number(lat), o = Number(lon); return lat != null && lon != null && lat !== "" && lon !== "" && Number.isFinite(a) && Number.isFinite(o) && Math.abs(a) <= 90 && Math.abs(o) <= 180 ? [+a.toFixed(6), +o.toFixed(6)] : null; };
+  function linkMappa(lat, lon, zoom) { const c = coordValide(lat, lon); return c ? `guru://show?place=${c[0]},${c[1]},${zoomValido(zoom)}` : null; }
+  function linkMappaWeb(lat, lon, nome) { const c = coordValide(lat, lon); return c ? `https://maps.apple.com/?ll=${c[0]},${c[1]}${nome ? "&q=" + encodeURIComponent(nome) : ""}` : null; }
+  const zoomLuogo = l => l && l.zoom != null ? zoomValido(l.zoom) : (l && ZOOM_MAPPA[l.precisione]) || 16;
+  const zoomPos = acc => acc == null || !Number.isFinite(+acc) ? ZOOM_BASE : +acc > 500 ? 14 : +acc > 100 ? 16 : ZOOM_BASE;   // posizione GPS: piu' e' imprecisa, piu' si allarga
+  /* a testa = diviso per il numero dei partecipanti; quote di una persona = la sua parte di ogni spesa (per i grafici "a persona") */
+  const aTesta = c => Math.round(c / IDS.length);
+  function vociDiPersona(voci, p) { return voci.map(v => v.kind !== "expense" || v.deleted ? v : Object.assign({}, v, { amountEUR: somma(v.shares.filter(x => x.person === p).map(x => x.eur)) })); }
   function distKm(la1, lo1, la2, lo2) {
     const R = 6371, r = x => x * Math.PI / 180, dLa = r(la2 - la1), dLo = r(lo2 - lo1);
     const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(la1)) * Math.cos(r(la2)) * Math.sin(dLo / 2) ** 2;
@@ -439,7 +448,7 @@
     return out;
   }
 
-  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb,
+  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
     msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;

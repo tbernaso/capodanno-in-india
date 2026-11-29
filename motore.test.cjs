@@ -241,12 +241,24 @@ test("stima: voli e tour sono costi fissi (nel totale, fuori dalla media e dal g
   assert.equal(statistiche([sp("v", 60000, 28, "voli")], { oggi: "2026-12-29" }).base, "budget");
 });
 
-test("link mappe: geo:lat,lon (Guru Maps), con il punto decimale e senza spazi; il ripiego web ha le stesse coordinate", () => {
-  assert.equal(M.linkMappa(26.9239, 75.8267), "geo:26.9239,75.8267"); assert.equal(M.linkMappa("27.1751", "78.0421"), "geo:27.1751,78.0421");
-  assert.equal(M.linkMappa(-33.8, -70.5), "geo:-33.8,-70.5"); assert.equal(M.linkMappa(28.123456789, 77.1), "geo:28.123457,77.1");
-  for (const [a, b] of [[null, 1], [1, null], [undefined, undefined], ["x", 5], [NaN, 5], [91, 0], [0, 181], [Infinity, 0]]) assert.equal(M.linkMappa(a, b), null, String([a, b]));
+test("link mappe: guru://show?place=lat,lon,zoom (Guru Maps), punto decimale e senza spazi; il ripiego web ha le stesse coordinate", () => {
+  assert.equal(M.linkMappa(26.9239, 75.8267), "guru://show?place=26.9239,75.8267,17"); assert.equal(M.linkMappa("27.1751", "78.0421", 14), "guru://show?place=27.1751,78.0421,14");
+  assert.equal(M.linkMappa(-33.8, -70.5, 16.4), "guru://show?place=-33.8,-70.5,16"); assert.equal(M.linkMappa(28.123456789, 77.1, 17), "guru://show?place=28.123457,77.1,17");
+  for (const z of [0, 21, NaN, "x", null, undefined, ""]) assert.equal(M.linkMappa(1, 2, z), "guru://show?place=1,2,17", "zoom " + z);
+  for (const [a, b] of [[null, 1], [1, null], [undefined, undefined], ["x", 5], [NaN, 5], [91, 0], [0, 181], [Infinity, 0], ["", ""]]) { assert.equal(M.linkMappa(a, b, 15), null, String([a, b])); assert.equal(M.linkMappaWeb(a, b), null, String([a, b])); }
   assert.equal(M.linkMappaWeb(26.9239, 75.8267), "https://maps.apple.com/?ll=26.9239,75.8267"); assert.equal(M.linkMappaWeb(26.9239, 75.8267, "Hawa Mahal, Jaipur"), "https://maps.apple.com/?ll=26.9239,75.8267&q=Hawa%20Mahal%2C%20Jaipur");
-  assert.equal(M.linkMappaWeb(null, 1), null);
+  assert.equal(M.zoomLuogo({ precisione: "alta" }), 17); assert.equal(M.zoomLuogo({ precisione: "media" }), 16); assert.equal(M.zoomLuogo({ precisione: "zona" }), 14); assert.equal(M.zoomLuogo({ precisione: "zona", zoom: 13 }), 13); assert.equal(M.zoomLuogo({}), 16);
+  assert.equal(M.zoomPos(8), 17); assert.equal(M.zoomPos(150), 16); assert.equal(M.zoomPos(900), 14); assert.equal(M.zoomPos(null), 17);
+});
+test("a testa e per persona: il totale diviso per tre; le quote delle tre persone sommano al totale di ogni spesa", () => {
+  assert.equal(M.aTesta(30000), 10000); assert.equal(M.aTesta(10000), 3333); assert.equal(M.aTesta(0), 0);
+  const e1 = buildExpense({ id: "q1", currency: "EUR", amount: 10000, category: "ristoranti", description: "Cena", payers: [{ person: T }], split: { mode: "equal", entries: eq(IDS) } });
+  const e2 = buildExpense({ id: "q2", currency: "EUR", amount: 9000, category: "taxi", description: "Taxi", payers: [{ person: G }], split: { mode: "exact", entries: [{ person: T, value: 2000 }, { person: G, value: 7000 }] } });
+  const del = Object.assign({}, e1, { id: "q3", deleted: true }), voci = [e1, e2, del];
+  for (const v of [e1, e2]) assert.equal(sum(IDS.map(p => M.vociDiPersona([v], p)[0].amountEUR)), v.amountEUR);
+  assert.equal(M.vociDiPersona(voci, D)[1].amountEUR, 0); assert.equal(M.vociDiPersona(voci, G)[1].amountEUR, 7000); assert.equal(M.vociDiPersona(voci, T)[2].amountEUR, del.amountEUR);   // l'eliminata non si tocca
+  const tot = p => statistiche(M.vociDiPersona(voci, p), { oggi: "2026-12-27" }).totalEUR; assert.equal(sum(IDS.map(tot)), 19000); assert.equal(e1.amountEUR, 10000);
+  assert.equal(voci[0].amountEUR, 10000);   // l'originale non cambia
 });
 
 test("ricordo di un luogo: porta l'id del luogo e la posizione del luogo; senza luogo il ricordo resta com'era", () => {
