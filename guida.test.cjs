@@ -24,7 +24,7 @@ test("guida: ogni luogo del programma (Vediamo) di Jaipur e Agra ha la sua sched
   assert.deepEqual(manca, [], "luoghi del programma senza scheda: " + manca.join(", "));
 });
 test("guida: nessun prezzo e nessun orario scritto (cambiano e non li so verificare)", () => {
-  const testo = JSON.stringify(G, (k, v) => k === "giorni" || k === "q" || k === "coord" ? undefined : v);
+  const testo = JSON.stringify(G, (k, v) => k === "giorni" || k === "q" || k === "coord" || k === "foto" ? undefined : v);
   assert.ok(!/[€₹$]|rupie|\beuro\b|\bINR\b|\bRs\b/i.test(testo), "c'e' un prezzo");
   assert.ok(!/\b\d{1,2}[:.]\d{2}\b/.test(testo), "c'e' un orario"); assert.ok(!/\b(dalle|fino alle|alle)\s+\d{1,2}\b/i.test(testo), "c'e' un orario"); assert.ok(!/\+\s?\d{2}\s?\d|tel\.|telefono:/i.test(testo), "c'e' un numero di telefono");
 });
@@ -99,3 +99,19 @@ test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/l
   const doppie = new Set(); for (const l of luoghi) { const k = l.coord.join(","); if (doppie.has(k) && !["l-ghat", "l-aarti", "l-barcavara", "l-yoga", "l-assi"].includes(l.id)) assert.fail(l.id + ": stesse coordinate di un altro luogo"); doppie.add(k); }
 });
 test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 4); assert.match(k.voci[3][1], /Guru Maps/); assert.equal(k.valore, "4 punti"); });
+
+test("foto dei luoghi: il file c'e', e' leggero, e' in cache offline, e c'e' il credito (autore e licenza, o almeno il link alla pagina d'origine)", () => {
+  const sw = fs.readFileSync("/mnt/data/app/sw.js", "utf8"), luoghi = Object.values(G).flatMap(g => g.luoghi), conFoto = luoghi.filter(l => l.foto);
+  assert.ok(conFoto.length >= 30, "poche foto: " + conFoto.length);
+  for (const l of conFoto) {
+    const f = l.foto, p = "/mnt/data/app/" + f.src; assert.match(f.src, /^[a-z0-9-]+\.jpg$/, l.id + ": nome file"); assert.ok(fs.existsSync(p), l.id + ": manca " + f.src);
+    const b = fs.readFileSync(p); assert.ok(b.length > 20000 && b.length < 260000, `${l.id}: peso ${b.length}`); assert.ok(b[0] === 0xff && b[1] === 0xd8, l.id + ": non e' un JPEG"); assert.ok(sw.includes('"' + f.src + '"'), l.id + ": non e' nella cache offline");
+    assert.ok(f.alt && f.url && f.url.startsWith("https://commons.wikimedia.org/wiki/File:"), l.id + ": link alla pagina d'origine");
+    assert.ok((f.autore && f.licenza) || f.fonte === "Wikimedia Commons", l.id + ": credito");
+    assert.ok(!b.includes(Buffer.from("GPS")) && !b.includes(Buffer.from("Exif")), l.id + ": dati nascosti (EXIF/GPS) ancora nel file");
+  }
+  assert.equal(new Set(conFoto.map(l => l.foto.src)).size, conFoto.length, "due luoghi con la stessa foto");
+});
+test("sito privato: la pagina chiede ai motori di ricerca di non indicizzarla", () => {
+  const h = fs.readFileSync("/mnt/data/app/index.html", "utf8"); assert.match(h, /<meta name="robots" content="[^"]*noindex[^"]*">/);
+});

@@ -4,7 +4,8 @@
    verificata = true: fatto storico riportato dal libro; false: leggenda, "si dice", o dato che puo' essere cambiato (locali, dune): l'app scrive «da verificare».
    Dove le fonti danno date diverse (Qutub Minar, Taj Mahal, Tomba di Humayun) si usano quelle della Lonely Planet; il dato dell'agenzia resta nel campo «verifica».
    "coord": [lat, lon] scritte a memoria, NON ancora controllate su una fonte. "precisione": alta = monumento noto; media = punto da controllare; zona = un'area, non un punto.
-   Il pulsante «Apri in Guru Maps» usa geo:lat,lon. Da correggere con la verifica di Perplexity. */
+   Il pulsante «Apri in Guru Maps» usa geo:lat,lon. Da correggere con la verifica di Perplexity.
+   "foto": {src, alt, autore, licenza, url} (o {src, alt, fonte, url} se autore e licenza non sono noti): foto da Wikimedia Commons, nella cartella dell'app; il credito si vede sotto la foto. */
 window.GUIDA = {
  "delhi": {
   "avviso": "«Dal programma» viene dal PDF dell’agenzia, ed è la parte più affidabile. «Idea» l’ho aggiunta io: i luoghi esistono, ma non ho orari, prezzi o conferme, quindi controllali prima di andarci. Le curiosità vengono dalla guida Lonely Planet «India del Nord», edizione italiana: dove le date non coincidono con altre fonti ho tenuto quelle della Lonely Planet.",
@@ -67,7 +68,13 @@ window.GUIDA = {
      28.6507,
      77.2334
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "jama-masjid.jpg",
+     "alt": "Jama Masjid",
+     "fonte": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Jama_Masjid_inner_courtyard,_Delhi.jpg"
+    }
    },
    {
     "id": "l-cittavecchia",
@@ -133,7 +140,13 @@ window.GUIDA = {
      28.6562,
      77.241
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "forte-rosso.jpg",
+     "alt": "Forte Rosso",
+     "fonte": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Lahore_Gate_-_Red_Fort,_Delhi.jpg"
+    }
    },
    {
     "id": "l-rajghat",
@@ -301,7 +314,13 @@ window.GUIDA = {
      28.5245,
      77.1855
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "qutub-minar.jpg",
+     "alt": "Qutub Minar",
+     "fonte": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Qutub_Minar_at_sunset_in_August.jpg"
+    }
    },
    {
     "id": "l-humayun",
@@ -347,7 +366,13 @@ window.GUIDA = {
      28.5933,
      77.2507
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "tomba-di-humayun.jpg",
+     "alt": "Tomba di Humayun",
+     "fonte": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Humayun's_Tomb,_seen_from_the_Char_Bagh_Garden..JPG"
+    }
    },
    {
     "id": "l-mercatodelhi",
@@ -466,7 +491,13 @@ window.GUIDA = {
      28.5931,
      77.2197
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "lodhi-garden.jpg",
+     "alt": "Lodhi Garden",
+     "fonte": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Shisha_Gumbad_at_Lodhi_Garden,_New_Delhi.jpg"
+    }
    },
    {
     "id": "l-dilli",
@@ -560,7 +591,13 @@ window.GUIDA = {
      26.9124,
      70.9129
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "forte-di-jaisalmer.jpg",
+     "alt": "Forte di Jaisalmer",
+     "fonte": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Evening_view_of_Jaisalmer_Fort.jpg"
+    }
    },
    {
     "id": "l-haveli",
@@ -597,7 +634,14 @@ window.GUIDA = {
      26.916,
      70.9135
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "haveli-di-jaisalmer.jpg",
+     "alt": "Gli haveli",
+     "autore": "Gerd Eichmann",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Jaisalmer-Patwon_Ki_Haveli-06-2018-gje.jpg"
+    }
    },
    {
     "id": "l-gadi",
@@ -621,7 +665,14 @@ window.GUIDA = {
      26.9084,
      70.9155
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "gadi-sagar.jpg",
+     "alt": "Gadi Sagar",
+     "autore": "Clément Bardot",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Gadisar_Lake,_Jaisalmer.jpg"
+    }
    },
    {
     "id": "l-deserto",
@@ -658,7 +709,14 @@ window.GUIDA = {
      26.829,
      70.508
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "deserto-del-thar.jpg",
+     "alt": "Deserto del Thar, in jeep e dromedario",
+     "autore": "Vijay.dhankahr28",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Jaisalmer_Sam_Sand_Dunes.jpg"
+    }
    },
    {
     "id": "l-jsliberoo",
@@ -707,7 +765,14 @@ window.GUIDA = {
      26.953,
      70.886
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "bada-bagh.jpg",
+     "alt": "Bada Bagh",
+     "autore": "Suryansh Singh (DarkUnix)",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Bada_Bagh_Jaisalmer.jpg"
+    }
    },
    {
     "id": "l-kuldhara",
@@ -732,7 +797,14 @@ window.GUIDA = {
      26.8223,
      70.793
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "kuldhara.jpg",
+     "alt": "Kuldhara",
+     "autore": "Dinesh Valke from Thane, India",
+     "licenza": "CC BY-SA 2.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Kuldhara,_an_abandoned_village_(30738706687).jpg"
+    }
    }
   ]
  },
@@ -801,7 +873,14 @@ window.GUIDA = {
      26.2978,
      73.0183
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "forte-mehrangarh.jpg",
+     "alt": "Forte Mehrangarh",
+     "autore": "Alvin Antony 910",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:The_Mehrangarh_Fort,_Jodhpur,_Rajasthan.jpg"
+    }
    },
    {
     "id": "l-jaswant",
@@ -864,7 +943,14 @@ window.GUIDA = {
      26.296,
      73.0225
     ],
-    "precisione": "zona"
+    "precisione": "zona",
+    "foto": {
+     "src": "citta-blu-a-piedi.jpg",
+     "alt": "La città blu a piedi",
+     "autore": "Room for thought",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Blue_city_of_Jodhpur.jpg"
+    }
    },
    {
     "id": "l-ranakpur",
@@ -933,7 +1019,14 @@ window.GUIDA = {
      24.5764,
      73.6835
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "city-palace-di-udaipur.jpg",
+     "alt": "City Palace di Udaipur",
+     "autore": "Vishal0soni at English Wikipedia",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:UdaipurCityPalacePicholaSide.jpg"
+    }
    },
    {
     "id": "l-jagdish",
@@ -987,7 +1080,14 @@ window.GUIDA = {
      24.6,
      73.685
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "sahelion-ki-bari.jpg",
+     "alt": "Sahelion-ki-Bari",
+     "autore": "Prof Ranga Sai",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Saheliyon_ki_Bari_Udaipur.jpg"
+    }
    },
    {
     "id": "l-miniature",
@@ -1041,7 +1141,14 @@ window.GUIDA = {
      24.575,
      73.676
     ],
-    "precisione": "zona"
+    "precisione": "zona",
+    "foto": {
+     "src": "lago-pichola-e-giro-in-barca.jpg",
+     "alt": "Barca sul lago Pichola",
+     "autore": "UnpetitproleX",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Lake_Pichola_at_sunset,_Udaipur,_Rajasthan,_India.jpg"
+    }
    },
    {
     "id": "l-bagore",
@@ -1072,7 +1179,14 @@ window.GUIDA = {
      24.5795,
      73.6805
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "bagore-ki-haveli.jpg",
+     "alt": "Bagore Ki Haveli",
+     "autore": "Kshitiz Sikka",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Backside_view_of_Bagore_ki_Haveli_(Udaipur).jpg"
+    }
    },
    {
     "id": "l-sardar",
@@ -1103,7 +1217,14 @@ window.GUIDA = {
      26.2939,
      73.0244
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "sardar-market-e-torre-dell-orologio.jpg",
+     "alt": "Sardar Market e la torre dell’orologio",
+     "autore": "Theanshulvyas",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Clock_tower_Sardar_market_jodhpur.jpg"
+    }
    },
    {
     "id": "l-toorji",
@@ -1134,7 +1255,14 @@ window.GUIDA = {
      26.2931,
      73.0236
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "toorji-ka-jhalra.jpg",
+     "alt": "Tunwarji ka Jhalra (Toorji)",
+     "autore": "Dr. Raju Kasambe",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Toorji_Ka_Jhalra_Toorji's_Step_Well_Jodhpur_DSCN0671_(1)_06.jpg"
+    }
    },
    {
     "id": "l-ambrai",
@@ -1159,7 +1287,14 @@ window.GUIDA = {
      24.579,
      73.679
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "ambrai-ghat.jpg",
+     "alt": "Ambrai Ghat",
+     "autore": "Professor108",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Ambrai_ghat_at_evening.jpg"
+    }
    },
    {
     "id": "l-fateh",
@@ -1249,7 +1384,14 @@ window.GUIDA = {
      26.9855,
      75.8513
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "forte-di-amber.jpg",
+     "alt": "Forte di Amber",
+     "autore": "Hiroki Ogawa",
+     "licenza": "CC BY 3.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Amber_Fort_Maotha_Lake_Jaipur_India_-_panoramio.jpg"
+    }
    },
    {
     "id": "l-hawa",
@@ -1281,7 +1423,14 @@ window.GUIDA = {
      26.9239,
      75.8267
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "hawa-mahal.jpg",
+     "alt": "Hawa Mahal",
+     "autore": "Piyush shah",
+     "licenza": "CC BY-SA 3.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Hawa_Mahal_Jaipur,_Rajasthan.jpg"
+    }
    },
    {
     "id": "l-citypalace",
@@ -1306,7 +1455,14 @@ window.GUIDA = {
      26.9258,
      75.8237
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "city-palace-di-jaipur.jpg",
+     "alt": "City Palace",
+     "autore": "McKay Savage from London, UK",
+     "licenza": "CC BY 2.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Chandra_Mahal,_Jaipur,_Rajasthan_(India).jpg"
+    }
    },
    {
     "id": "l-jantar",
@@ -1337,7 +1493,14 @@ window.GUIDA = {
      26.9247,
      75.8246
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "jantar-mantar.jpg",
+     "alt": "Jantar Mantar",
+     "autore": "Arian Zwegers from Brussels, Belgium",
+     "licenza": "CC BY 2.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Jaipur,_Jantar_Mantar,_Brihat_Samrat_Yantra_(9713595658).jpg"
+    }
    },
    {
     "id": "l-fatehpur",
@@ -1399,7 +1562,14 @@ window.GUIDA = {
      27.094,
      77.6679
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "fatehpur-sikri.jpg",
+     "alt": "Fatehpur Sikri",
+     "autore": "Rupeshsarkar",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Buland_Darwaza_-_Fatehpur_Sikri_-_Uttar_Pradesh_-_001.jpg"
+    }
    },
    {
     "id": "l-taj",
@@ -1452,7 +1622,14 @@ window.GUIDA = {
      27.1751,
      78.0421
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "taj-mahal.jpg",
+     "alt": "Taj Mahal",
+     "autore": "Nelson C Simon",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Reflection_of_the_Taj_Mahal.jpg"
+    }
    },
    {
     "id": "l-agrafort",
@@ -1493,7 +1670,14 @@ window.GUIDA = {
      27.1795,
      78.0211
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "forte-di-agra.jpg",
+     "alt": "Forte di Agra",
+     "autore": "Diego Delso",
+     "licenza": "CC BY-SA 3.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Agra_Fort_walls.jpg"
+    }
    },
    {
     "id": "l-mercatojp",
@@ -1562,7 +1746,14 @@ window.GUIDA = {
      26.919,
      75.86
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "galtaji.jpg",
+     "alt": "Galtaji",
+     "autore": "Chainwit.",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Galta_Ji_Mandir_(14-07-2022)_img_01.jpg"
+    }
    },
    {
     "id": "l-itimad",
@@ -1629,7 +1820,14 @@ window.GUIDA = {
      27.18,
      78.046
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "mehtab-bagh.jpg",
+     "alt": "Mehtab Bagh",
+     "autore": "Adithya0376",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:MEHTAB_BAGH_-_TAJ_MAHAL.jpg"
+    }
    },
    {
     "id": "l-sadar",
@@ -1679,7 +1877,14 @@ window.GUIDA = {
      26.9117,
      75.819
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "albert-hall-museum.jpg",
+     "alt": "Albert Hall Museum",
+     "autore": "Abhishek Choudhary",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Albert_Hall_Museum_,Jaipur.jpg"
+    }
    },
    {
     "id": "l-panna",
@@ -1704,7 +1909,14 @@ window.GUIDA = {
      26.9865,
      75.8525
     ],
-    "precisione": "media"
+    "precisione": "media",
+    "foto": {
+     "src": "panna-meena-ka-kund.jpg",
+     "alt": "Panna Meena ka Kund",
+     "autore": "sha",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:PANNA_MEENA_KA_KUND-JAIPUR-RAJASTHAN-DSC002.jpg"
+    }
    }
   ]
  },
@@ -1773,7 +1985,14 @@ window.GUIDA = {
      25.307,
      83.0104
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "i-ghat-sul-gange.jpg",
+     "alt": "I ghat sul Gange",
+     "autore": "Rickard Törnblad",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Boats_on_the_Ganges_river_at_Munshi_Ghat,_Varanasi,_India_-_October_2014.jpg"
+    }
    },
    {
     "id": "l-aarti",
@@ -1805,7 +2024,14 @@ window.GUIDA = {
      25.307,
      83.0104
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "ganga-aarti.jpg",
+     "alt": "Ganga Aarti",
+     "autore": "Sujay25",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Ganga_Aarti_in_evening_at_Dashashwamedh_ghat,_Varanasi_02.jpg"
+    }
    },
    {
     "id": "l-barcavara",
@@ -1831,7 +2057,14 @@ window.GUIDA = {
      25.307,
      83.0104
     ],
-    "precisione": "zona"
+    "precisione": "zona",
+    "foto": {
+     "src": "giro-in-barca-all-alba.jpg",
+     "alt": "Giro in barca all’alba",
+     "autore": "Penyulap",
+     "licenza": "CC BY-SA 3.0",
+     "url": "https://commons.wikimedia.org/wiki/File:Boat_ride_at_sunrise,_on_the_Ganges,_Varanasi.jpg"
+    }
    },
    {
     "id": "l-yoga",
@@ -1963,7 +2196,14 @@ window.GUIDA = {
      25.3809,
      83.0243
     ],
-    "precisione": "alta"
+    "precisione": "alta",
+    "foto": {
+     "src": "sarnath.jpg",
+     "alt": "Sarnath",
+     "autore": "Preeti Prajapati",
+     "licenza": "CC BY-SA 4.0",
+     "url": "https://commons.wikimedia.org/wiki/File:14._Dhamek_Stupa,_Sarnath.jpg"
+    }
    }
   ]
  }

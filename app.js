@@ -190,18 +190,25 @@ function luogoHtml(l) {
     ${mappaLuogo(l)}
     ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details></div>`;
 }
+const LG_ETI = { delhi: "Delhi", jaisalmer: "Jaisalmer", jodhpur: "Jodhpur · Udaipur", jaipur: "Jaipur · Agra", varanasi: "Varanasi" };
+const tappaLuoghi = () => { const s = store.get("piano.luogo", ""); return P.tappe.some(t => t.id === s) ? s : P.tappe[0].id; };
+/* Luoghi: una tappa alla volta, scelta da un menu a pillole (come la dashboard dei costi) */
 function luoghi() {
-  const G = window.GUIDA || {};
-  const cap = P.tappe.map(t => {
-    const g = G[t.id], testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}</div>`;
-    if (!g) return `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
+  const G = window.GUIDA || {}, sel = tappaLuoghi(), ix = P.tappe.findIndex(t => t.id === sel), t = P.tappe[ix], g = G[t.id];
+  const nav = `<div class="dsub lg-nav" role="tablist" aria-label="Tappe del viaggio">${P.tappe.map(x => `<button type="button" role="tab" class="dsub-b${x.id === sel ? " on" : ""}" aria-selected="${x.id === sel}" data-lgt="${esc(x.id)}">${esc(LG_ETI[x.id] || x.nome)}</button>`).join("")}</div>`;
+  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}</div>`;
+  let corpo;
+  if (!g) corpo = `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
+  else {
     const sez = LIVELLI.map(([k, nome]) => { const l = g.luoghi.filter(x => x.livello === k); return l.length ? `<h3 class="cap-s">${nome} <span>${l.length}</span></h3>${l.map(luogoHtml).join("")}` : ""; }).join("");
-    return `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
+    corpo = `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
       <p class="avv-p">${ic("avviso", "g")}<span>${esc(g.avviso)}</span></p>
       <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${sez}</section>`;
-  }).join("");
-  return `<div class="luoghi">${cap}</div>`;
+  }
+  const nx = P.tappe[ix + 1], prossima = nx ? `<button type="button" class="btn s lg-next" data-lgt="${esc(nx.id)}">Prossima tappa: ${esc(LG_ETI[nx.id] || nx.nome)}</button>` : "";
+  return `<div class="luoghi">${nav}${corpo}${prossima}</div>`;
 }
+function centraPillola() { const n = $(".lg-nav"), b = n && n.querySelector(".on"); if (b) n.scrollLeft = Math.max(0, b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2); }
 /* aggiorna le spunte e i conteggi senza ridisegnare (le schede aperte restano aperte) */
 function aggiornaVisti() {
   aggiornaRicordiLuoghi();
@@ -228,7 +235,7 @@ const ricordiDi = id => (window.Dati && Dati.pronto ? Dati.ricordi() : []).filte
 const sigRicordi = id => ricordiDi(id).map(r => r.id + ":" + r.version).join("|") + (ospiteOra() ? "o" : "");
 const chipRicordo = id => ricordiDi(id).length ? `<span class="lg-o lg-o-ric">${ic("camera", "g")}Ricordo</span>` : "";
 const kbf = n => Math.max(1, Math.round(n / 1024));
-const creditoFoto = f => { const t = [f.autore && ("Foto: " + f.autore), f.licenza].filter(Boolean).join(" · "); return f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(t || "Fonte")}</a>` : esc(t); };
+const creditoFoto = f => { const t = f.autore ? [("Foto: " + f.autore), f.licenza].filter(Boolean).join(" · ") : ("Foto: " + (f.fonte || "Wikimedia Commons")); return f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t); };
 /* la foto della guida (l.foto, con autore e licenza) si vede solo finche' nessuno ha caricato la propria */
 function ricordoLuogoHtml(l) {
   const lista = ricordiDi(l.id), r = lista.find(x => x.photo) || lista[0];
@@ -367,6 +374,8 @@ function agganciaContenuto() {
   }));
   pc.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   pc.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
+  pc.querySelectorAll("[data-lgt]").forEach(b => b.addEventListener("click", () => { store.set("piano.luogo", b.dataset.lgt); aggiornaContenuto(); scrollTo(0, Math.max(0, $("#pc").getBoundingClientRect().top + scrollY - 8)); }));
+  centraPillola();
   pc.querySelectorAll(".lg-det").forEach(d => d.addEventListener("toggle", () => { if (d.open && window.UIKit) UIKit.caricaMiniature(d); }));   // la foto intera si carica solo quando la scheda si apre
   aggiornaVisti();
   pc.querySelectorAll("[data-chiuso]").forEach(c => c.addEventListener("change", () => {

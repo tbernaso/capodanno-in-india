@@ -599,10 +599,12 @@ body.bloccata .nav{display:none}
 .ospite .lg-ck{pointer-events:none}
 
 /* ===== v24: card di Diario e Spese ordinate. Tutte uguali: quadrato 96 px a sinistra (foto oppure icona), testi sempre sulla stessa colonna ===== */
-#v-diario .riga,#v-spese .riga{display:grid;grid-template-columns:96px minmax(0,1fr) 18px;grid-template-areas:"lead m chev" "lead dx chev";column-gap:14px;row-gap:6px;align-items:start;align-content:center;padding:12px 12px 12px 12px;min-height:120px;overflow:hidden}
-#v-diario .riga>.ic,#v-diario .riga>.mini,#v-spese .riga>.ic,#v-spese .riga>.mini{grid-area:lead;grid-row:1/3;align-self:center;position:relative;width:96px;height:96px;margin:0;border-radius:16px;flex:none}
-#v-diario .riga>.ic,#v-spese .riga>.ic{display:grid;place-items:center;background:#fff;color:var(--cc,var(--aink));animation:none}
-#v-diario .riga>.ic .i,#v-spese .riga>.ic .i{width:44px;height:44px}
+#v-diario .riga,#v-spese .riga{display:grid;grid-template-columns:96px minmax(0,1fr) 18px;grid-template-areas:"lead m chev" "lead dx chev";column-gap:14px;row-gap:6px;align-items:start;align-content:center;padding:12px 12px 12px 12px;min-height:92px;overflow:hidden}
+#v-diario .riga:has(>.mini),#v-spese .riga:has(>.mini){min-height:120px}
+#v-diario .riga>.mini,#v-spese .riga>.mini{grid-area:lead;grid-row:1/3;align-self:center;position:relative;width:96px;height:96px;margin:0;border-radius:16px;flex:none}
+#v-diario .riga>.ic,#v-spese .riga>.ic{grid-area:lead;grid-row:1/3;align-self:center;justify-self:center;width:52px;height:52px;margin:0;border-radius:50%;flex:none}   /* icona piccola e tonda, al centro della colonna da 96 px: i testi restano allineati a quelli delle card con la foto */
+#v-diario .riga>.ic,#v-spese .riga>.ic{display:grid;place-items:center;background:#fff;color:var(--cc,var(--aink))}
+#v-diario .riga>.ic .i,#v-spese .riga>.ic .i{width:26px;height:26px}
 #v-diario .riga>.m,#v-spese .riga>.m{grid-area:m;min-width:0}
 #v-diario .riga>.m b,#v-spese .riga>.m b{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:var(--ink);-webkit-line-clamp:2;margin-bottom:4px}
 #v-diario .riga>.m .sec,#v-spese .riga>.m .sec{-webkit-line-clamp:3;line-height:1.3}
@@ -645,3 +647,9 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 .ric-bar button{flex:none;min-height:44px;max-width:55%;padding:0 14px;border:0;border-radius:12px;background:#fff;color:var(--ink);font:700 16px Arial,Helvetica,sans-serif;line-height:1.1;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.ric-bar{transition:none}}
 .ospite .lg-add,.ospite .ric-bar{display:none!important}
+
+/* ===== v28: Luoghi a pillole, una tappa alla volta ===== */
+.lg-nav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:sticky;top:6px;z-index:8;margin-top:12px;box-shadow:0 6px 16px rgba(18,18,18,.10)}
+.lg-nav::-webkit-scrollbar{display:none}
+.lg-nav .dsub-b{flex:0 0 auto;padding:0 16px;white-space:nowrap}
+.lg-next{display:block;width:calc(100% - 2 * var(--m));margin:6px var(--m) 24px}
