@@ -10,7 +10,7 @@
 "use strict";
 const D = root.Dati;
 if (!D) return;
-const CH_SESS = "sync.sessione", CH_STATO = "sync.stato";
+const CH_SESS = "sync.sessione", CH_STATO = "sync.stato", CH_SBL = "sync.sbloccato", CH_RUOLO = "sync.ruolo", CH_RIS = "sync.riservato";
 const T_RETE = 20000, T_FILE = 90000, PAGINA = 500, SOVRAPP = 60000, MAX_SCARICHI = 6, LOTTO = 40, PERIODO = 60000, ATTESA_MOD = 2500;
 const cfg = { url: "", anonKey: "", auto: true };
 const ls = {
@@ -20,6 +20,16 @@ const ls = {
 };
 const vuoto = () => ({ voci: {}, log: {}, imp: {}, media: {}, curVoci: null, curLog: null, ultimaOk: 0 });
 let sess = ls.get(CH_SESS), sy = Object.assign(vuoto(), ls.get(CH_STATO) || {});
+/* Ruolo: lo decide chi amministra il progetto (app_metadata.ruolo dell'account) e viaggia nel token di accesso. "ospite" = sola lettura, solo Piano e Diario.
+   Nessun ruolo = uno dei tre viaggiatori. Il ruolo si ricorda anche quando la sessione scade, cosi' un telefono ospite non diventa mai "viaggiatore". */
+function ruoloDa(tok) {
+  try { const p = String(tok).split("."); if (p.length !== 3) return ""; const s = root.atob(p[1].replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - p[1].length % 4) % 4)), m = /"app_metadata"\s*:\s*\{[^}]*"ruolo"\s*:\s*"([^"]*)"/.exec(s); return m ? m[1].trim().toLowerCase() : ""; } catch { return ""; }
+}
+const ruoloCorrente = () => sess ? ruoloDa(sess.access_token) : (ls.get(CH_RUOLO) || "");
+const ospite = () => ruoloCorrente() === "ospite";
+if (sess) { ls.set(CH_RUOLO, ruoloDa(sess.access_token)); if (ls.get(CH_SBL) !== true) ls.set(CH_SBL, true); }   // una sessione di una versione precedente sblocca da sola
+/* L'app si apre solo dopo il primo accesso su questo telefono; da allora non si richiude piu' da sola (nemmeno con la sessione scaduta o senza rete). Si richiude solo con "Esci". */
+const sbloccato = () => !configurato() || !!sess || ls.get(CH_SBL) === true;
 const salvaSy = () => ls.set(CH_STATO, sy);
 const st = { stato: "attesa", errore: "", inCorso: false };
 const osservatori = [], rifiutate = new Set(), senzaFile = new Set(), scartati = new Set();
@@ -46,7 +56,7 @@ async function chiama(percorso, o = {}) {
 }
 function salvaSess(d, email) {
   sess = { access_token: d.access_token, refresh_token: d.refresh_token, scade: Date.now() + (d.expires_in || 3600) * 1000, email: email || (sess && sess.email) || "" };
-  ls.set(CH_SESS, sess);
+  ls.set(CH_SESS, sess); ls.set(CH_RUOLO, ruoloDa(d.access_token));
 }
 let rinnovando = null;
 async function rinnova() {
@@ -91,7 +101,7 @@ function mediaElenco() {
   return out;
 }
 const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id));
-const calcolaAttesa = () => voceAttesa().length + logAttesa().length + impAttesa().length + mediaAttesa().length;
+const calcolaAttesa = () => ospite() ? 0 : voceAttesa().length + logAttesa().length + impAttesa().length + mediaAttesa().length;
 const configurato = () => !!(cfg.url && cfg.anonKey);
 
 /* ---------- scaricare ---------- */
@@ -131,6 +141,17 @@ async function scaricaImp() {
   salvaSy();
 }
 
+/* ---------- contenuti riservati (Kit): solo i viaggiatori, mai l'ospite ---------- */
+function notificaRis() { try { if (root.document && root.CustomEvent) root.document.dispatchEvent(new root.CustomEvent("riservato")); } catch {} }
+async function scaricaRiservato() {
+  let righe;
+  try { righe = await leggiRest("riservato", "select=*&order=updated_at.asc"); }
+  catch (e) { if (e instanceof ErroreServer && (e.status === 404 || e.status === 400)) return; throw e; }       // tabella non ancora creata: non blocca il resto
+  const cur = ls.get(CH_RIS) || {}; let cambiato = false;
+  for (const r of righe) if (r && typeof r.id === "string" && r.data && typeof r.data === "object" && JSON.stringify(cur[r.id]) !== JSON.stringify(r.data)) { cur[r.id] = r.data; cambiato = true; }
+  if (cambiato) { ls.set(CH_RIS, cur); notificaRis(); }
+}
+
 /* ---------- foto e audio ---------- */
 async function inviaMedia(m, rec) {
   const foto = m.tipo === "foto", percorso = `${m.tipo}/${encodeURIComponent(m.id)}`;
@@ -164,7 +185,7 @@ async function giroMedia() {
   for (const m of mediaElenco()) {
     if (sy.media[m.id] || scartati.has(m.id)) continue;
     const rec = m.tipo === "foto" ? await D.foto(m.id) : await D.audio(m.id);
-    if (rec) { await inviaMedia(m, rec); continue; }
+    if (rec) { if (ospite()) sy.media[m.id] = 1; else await inviaMedia(m, rec); continue; }       // l'ospite non carica niente
     if (m.v.deleted) { senzaFile.add(m.id); continue; }
     if (scaricati >= MAX_SCARICHI) { daRifare = true; continue; }                               // il resto al prossimo giro
     scaricati++;
@@ -210,8 +231,10 @@ function controllaPerdita() {          // se sul telefono ci sono meno voci di q
 }
 async function giro() {
   rifiutate.clear(); controllaPerdita();
-  await scaricaVoci(); await scaricaLog(); await scaricaImp();
+  await scaricaVoci(); if (!ospite()) await scaricaLog(); await scaricaImp();
+  if (!ospite()) await scaricaRiservato();
   await giroMedia();
+  if (ospite()) return;                                   // sola lettura: da qui in poi si manderebbe qualcosa
   await inviaVoci(); await inviaLog(); await inviaImp();
 }
 
@@ -220,7 +243,7 @@ function statoCorrente() {
   const n = configurato() ? calcolaAttesa() : 0;
   let s = st.stato;
   if (!configurato()) s = "off"; else if (!sess) s = "accesso"; else if (s === "ok" && n > 0) s = "attesa";
-  return { configurato: configurato(), connesso: !!sess, email: sess ? sess.email : "", stato: s, inAttesa: n, ultimaOk: sy.ultimaOk, errore: st.errore, inCorso: st.inCorso, rifiutate: rifiutate.size };
+  return { configurato: configurato(), connesso: !!sess, sbloccato: sbloccato(), ospite: ospite(), email: sess ? sess.email : "", stato: s, inAttesa: n, ultimaOk: sy.ultimaOk, errore: st.errore, inCorso: st.inCorso, rifiutate: rifiutate.size };
 }
 const pubblica = () => { const s = statoCorrente(); osservatori.forEach(f => { try { f(s); } catch (e) { console.log(e); } }); };
 function fine(stato, errore) { st.inCorso = false; st.stato = stato; st.errore = errore || ""; corsa = null; pubblica(); }
@@ -250,12 +273,12 @@ async function accedi(email, password) {
   if (!mail || !password) return { ok: false, errore: "Scrivi email e password." };
   try {
     const r = await chiama("/auth/v1/token?grant_type=password", { metodo: "POST", headers: { "Content-Type": "application/json" }, corpo: JSON.stringify({ email: mail, password }) });
-    if (r.ok && r.dati && r.dati.access_token) { salvaSess(r.dati, mail); st.stato = "attesa"; st.errore = ""; pubblica(); ora(); return { ok: true }; }
+    if (r.ok && r.dati && r.dati.access_token) { salvaSess(r.dati, mail); ls.set(CH_SBL, true); st.stato = "attesa"; st.errore = ""; pubblica(); ora(); return { ok: true }; }
     if (r.status === 400 || r.status === 401 || r.status === 422) return { ok: false, errore: "Email o password non corretti." };
     return { ok: false, errore: `Il servizio non risponde (${r.status}). Riprova più tardi.` };
   } catch (e) { return { ok: false, errore: "Nessuna rete: riprova quando sei collegato." }; }
 }
-function esci() { sess = null; ls.del(CH_SESS); st.stato = "attesa"; st.errore = ""; pubblica(); }       // i dati sul telefono restano
+function esci() { sess = null; ls.del(CH_SESS); ls.del(CH_SBL); ls.del(CH_RUOLO); ls.del(CH_RIS); st.stato = "attesa"; st.errore = ""; pubblica(); }       // l'app si richiude e il Kit riservato esce dal telefono; ricordi e spese restano
 
 /* ---------- avvio automatico ---------- */
 const online = () => !(root.navigator && root.navigator.onLine === false);
@@ -285,6 +308,6 @@ function configura(c) {
   if (configurato()) { st.stato = "attesa"; avviaAuto(); } else st.stato = "off";
   pubblica();
 }
-root.Sync = { configura, accedi, esci, ora, stato: statoCorrente, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile } };
+root.Sync = { configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile } };
 if (root.SYNC_CONFIG) configura(root.SYNC_CONFIG);
 })(typeof window !== "undefined" ? window : globalThis);

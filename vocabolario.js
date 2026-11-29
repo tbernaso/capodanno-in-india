@@ -4,7 +4,8 @@
 const V = window.VOC, K = window.UIKit;
 if (!V || !K) return;
 const { conta, colDi, stileCol, $, $$, esc, ic, apri, topBar } = K;
-const colCat = c => colDi(Math.max(0, V.CATEGORIE.findIndex(x => x[0] === c)));   // un colore per categoria
+const VCOL = { sal: 0, fra: 3, num: 1, cibo: 2, muo: 3, acq: 4, aiu: 5, alt: 6 };   // colori fissi per categoria (indici della palette)
+const colCat = c => colDi(VCOL[c] ?? 0);
 const S = { cat: "tutte", q: "" };
 let root = null;
 

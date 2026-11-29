@@ -62,13 +62,13 @@ function mk(id, day, cur, amount, cat, payer, extra = {}) {
 test("statistiche", () => {
   const voci = [mk("1", 26, "EUR", 10000, "cibo", T), mk("2", 26, "INR", 500000, "trasporti", G), mk("3", 27, "EUR", 3000, "cibo", D)];
   const st = statistiche(voci, { oggi: "2026-12-27" });
-  assert.equal(st.totalEUR, 18000); assert.equal(st.trascorsi, 3); assert.equal(st.mediaGiorno, 6000); assert.equal(st.stima, 6000 * 17);
+  assert.equal(st.totalEUR, 18000); assert.equal(st.trascorsi, 3); assert.equal(st.base, "budget"); assert.equal(st.mediaGiorno, 4500); assert.equal(st.stima, 18000 + 4500 * 14 + 1500);   // 2 giorni finiti: ancora il budget
   assert.deepEqual(st.perCategoria.map(c => [c.key, c.total]), [["cibo", 13000], ["trasporti", 5000]]);
   assert.equal(st.inr.orig, 500000); assert.equal(st.inr.eur, 5000); assert.equal(st.inr.tassoMedio, 100); assert.equal(st.perLuogo[0].key, "Delhi"); assert.equal(st.top[0].id, "1");
   assert.equal(sum(IDS.map(p => st.perPersona[p].saldo)), 0); assert.equal(sum(IDS.map(p => st.perPersona[p].pagato)), st.totalEUR); assert.equal(sum(IDS.map(p => st.perPersona[p].dovuto)), st.totalEUR);
   assert.equal(statistiche([...voci, mk("4", 28, "EUR", 99900, "altro", T, { deleted: true })], { oggi: "2026-12-27" }).totalEUR, 18000);
 });
-test("statistiche senza dati o prima della partenza", () => { const st = statistiche([mk("1", 20, "EUR", 5000, "cibo", T)], { oggi: "2026-12-20" }); assert.ok(Number.isFinite(st.mediaGiorno)); assert.equal(st.stima, null); const v = statistiche([], { oggi: "2026-12-28" }); assert.equal(v.totalEUR, 0); assert.equal(v.stima, null); });
+test("statistiche senza dati o prima della partenza", () => { const st = statistiche([mk("1", 20, "EUR", 5000, "cibo", T)], { oggi: "2026-12-20" }); assert.ok(Number.isFinite(st.mediaGiorno)); assert.equal(st.stima, 5000 + 4500 * 17); const v = statistiche([], { oggi: "2026-12-28" }); assert.equal(v.totalEUR, 0); assert.equal(v.base, "budget"); assert.equal(v.stima, 4500 * 13 + 4500); });
 test("CSV", () => {
   const e = mk("1", 26, "INR", 150000, "cibo", T, { description: 'Cena "da Mario"; con dolce' }); const out = M.csvSpese([e]).split("\r\n");
   assert.equal(out.length, 2); assert.ok(out[0].startsWith("id;data_ora_locale;fuso;descrizione;categoria;valuta")); assert.ok(out[1].includes('"Cena ""da Mario""; con dolce"')); assert.ok(out[1].includes("1500,00")); assert.ok(out[1].includes("UTC+5:30"));
@@ -212,4 +212,31 @@ test("zona di un ricordo = tappa del Piano; grigio (null) se lontano da ogni cit
   assert.equal(z(26.4899, 74.5511), null); assert.equal(z(45.63, 8.72), null); assert.equal(z(19.076, 72.877), null);   // Pushkar, Malpensa, Mumbai: fuori zona
   assert.equal(M.zonaDi(null), null); assert.equal(M.zonaDi({ lat: null, lon: null }), null);
   assert.deepEqual(M.ZONE.map(x => x[0]), ["delhi", "jaisalmer", "jodhpur", "jaipur", "varanasi"]);
+});
+
+test("stima del totale: budget nei primi giorni, poi la media reale; il tour conta nel totale ma non nella media", () => {
+  const sp = (id, euro, g, cat = "cibo") => Object.assign(buildExpense({ id, currency: "EUR", amount: euro, category: cat, payers: [{ person: G }], split: { mode: "equal", entries: eq(IDS) } }), { when: Date.UTC(2026, 11, g, 12, 0), tzMin: 0 });
+  const S = (v, oggi, budget) => statistiche(v, { oggi, budget });
+  let s = S([], "2026-12-20"); assert.equal(s.base, "budget"); assert.equal(s.stima, 4500 * 17); assert.equal(s.rimanenti, 17);                    // prima della partenza: tutto budget
+  s = S([sp("a", 3000, 25)], "2026-12-25"); assert.equal(s.stima, 3000 + 4500 * 16 + 1500); assert.equal(s.rimanenti, 16);                           // primo giorno: oggi vale il budget, non una media di un giorno
+  s = S([sp("a", 3000, 25), sp("b", 3000, 26), sp("c", 1000, 27)], "2026-12-27"); assert.equal(s.base, "budget"); assert.equal(s.completi, 2);      // al terzo giorno i giorni finiti sono 2: ancora budget
+  const v4 = [sp("a", 3000, 25), sp("b", 3000, 26), sp("c", 1000, 27), sp("d", 2000, 28)];
+  s = S(v4, "2026-12-28"); assert.equal(s.base, "media"); assert.equal(s.completi, 3); assert.equal(s.mediaGiorno, 2333); assert.equal(s.rimanenti, 13); assert.equal(s.stima, 9000 + 2333 * 13 + 333);   // dopo 3 giorni finiti: media dei 3
+  const t = S([...v4, sp("t", 100000, 20, "tour")], "2026-12-28"); assert.equal(t.totalEUR, 109000); assert.equal(t.mediaGiorno, 2333); assert.equal(t.stima, s.stima + 100000);       // il tour sale nel totale, non nella media
+  assert.equal(S(v4, "2026-12-28", 6000).mediaGiorno, 2333); assert.equal(S([], "2026-12-20", 6000).stima, 6000 * 17); assert.equal(S([], "2026-12-20", 0).stima, 4500 * 17);            // il budget si cambia; valori non validi tornano al predefinito
+  s = S([sp("a", 5000, 26)], "2027-01-12"); assert.equal(s.stima, 5000); assert.equal(s.rimanenti, 0);                                                                       // viaggio finito: il totale
+  s = S([sp("a", 5000, 26)], "2027-01-10"); assert.equal(s.rimanenti, 0); assert.equal(s.completi, 16);                                                                      // ultimo giorno
+  s = S([sp("t", 100000, 20, "tour")], "2026-12-30"); assert.equal(s.base, "budget");                                                                                          // solo tour pagato: la media non esiste, si usa il budget
+  assert.ok(Object.values(S(v4, "2026-12-28")).every(x => x !== undefined)); assert.equal(M.BUDGET_GIORNO, 4500);
+  assert.equal(M.serieGiorni([...v4, sp("t", 100000, 20, "tour")]).reduce((a, x) => a + x.total, 0), 9000);                                                                     // il tour non sporca il grafico dei giorni
+});
+
+test("stima: voli e tour sono costi fissi (nel totale, fuori dalla media e dal grafico dei giorni)", () => {
+  const sp = (id, euro, g, cat) => Object.assign(buildExpense({ id, currency: "EUR", amount: euro, category: cat, payers: [{ person: G }], split: { mode: "equal", entries: eq(IDS) } }), { when: Date.UTC(2026, 11, g, 12, 0), tzMin: 0 });
+  const base = [sp("a", 3000, 25, "cibo"), sp("b", 3000, 26, "cibo"), sp("c", 1000, 27, "cibo"), sp("d", 2000, 28, "cibo")];
+  const ref = statistiche(base, { oggi: "2026-12-28" }), con = statistiche([...base, sp("v", 60000, 20, "voli"), sp("t", 100000, 20, "tour"), sp("v2", 9000, 28, "voli")], { oggi: "2026-12-28" });
+  assert.deepEqual([...M.CATEGORIE_FISSE].sort(), ["tour", "voli"]); assert.equal(con.mediaGiorno, ref.mediaGiorno); assert.equal(con.base, "media");
+  assert.equal(con.totalEUR, ref.totalEUR + 169000); assert.equal(con.stima, ref.stima + 169000);
+  assert.equal(M.serieGiorni([...base, sp("v", 60000, 20, "voli")]).reduce((a, x) => a + x.total, 0), 9000);
+  assert.equal(statistiche([sp("v", 60000, 28, "voli")], { oggi: "2026-12-29" }).base, "budget");
 });

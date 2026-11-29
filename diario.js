@@ -125,7 +125,7 @@ function mount(el) {
     if (e.target.closest(".dmap-in") && S.sel) { S.sel = null; applicaSel(false); return; }
     const row = e.target.closest("[data-id]"); if (row && root.contains(row)) { apriDettaglio(row.dataset.id); return; }
     const b = e.target.closest("[data-az]"); if (!b || !root.contains(b)) return;
-    if (b.dataset.az === "nuovo-ricordo") paginaRicordo(null);
+    if (b.dataset.az === "nuovo-ricordo") { if (window.Sync && Sync.ospite && Sync.ospite()) return; paginaRicordo(null); }
     else if (b.dataset.az === "eliminati") { S.eliminati = !S.eliminati; render(); }
   });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });

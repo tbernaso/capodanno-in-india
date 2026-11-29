@@ -3,7 +3,7 @@
    La pronuncia e' una trascrizione semplificata per chi legge in italiano (vedi LEGENDA): non e' scientifica, serve a farsi capire. */
 (function (root) {
 "use strict";
-const CATEGORIE = [["sal", "Saluti"], ["num", "Numeri"], ["cibo", "Cibo"], ["muo", "Muoversi"], ["acq", "Acquisti"], ["aiu", "Aiuto"], ["alt", "Altro"]];
+const CATEGORIE = [["sal", "Saluti"], ["fra", "Frasi utili"], ["num", "Numeri"], ["cibo", "Cibo"], ["muo", "Muoversi"], ["acq", "Acquisti"], ["aiu", "Aiuto"], ["alt", "Altro"]];
 const LEGENDA = [
   "Le vocali con l’accento (à ì ù) sono lunghe: tienile un po’ più a lungo.",
   "ch si legge come la «c» di cena · sh come «sc» di scena · j come la «g» di gelato · g è sempre dura, come in gatto · k sempre come in casa.",
@@ -37,6 +37,33 @@ const RAW = [
 ["sal", "Buonanotte", "शुभ रात्रि", "shubh ràtri"],
 ["sal", "Buon anno!", "नया साल मुबारक हो", "nayà sàl mubàrak ho"],
 ["sal", "Buon Natale!", "क्रिसमस की शुभकामनाएँ", "krismas kì shubhkàmnàen"],
+// ---- frasi utili (da far rivedere a un madrelingua)
+["fra", "Non parlo hindi", "मैं हिंदी नहीं बोलता", "main hindì nahìn boltà", "Se sei una donna: boltì (बोलती)."],
+["fra", "Può ripetere, per favore?", "कृपया दोबारा बोलिए", "kripayà dobàrà boliye"],
+["fra", "Come si chiama questo?", "इसे क्या कहते हैं?", "ise kyà kahte hain?", "Indica l’oggetto o il piatto."],
+["fra", "Siamo italiani", "हम इटली से हैं", "ham itlì se hain"],
+["fra", "Siamo in tre", "हम तीन लोग हैं", "ham tìn log hain"],
+["fra", "Un tavolo per tre", "तीन लोगों के लिए मेज़ चाहिए", "tìn logon ke liye mez chàhiye"],
+["fra", "Senza spezie", "बिना मसाले के", "binà masàle ke"],
+["fra", "Quanto è lontano?", "कितनी दूर है?", "kitnì dùr hai?"],
+["fra", "È aperto?", "क्या यह खुला है?", "kyà yah khulà hai?"],
+["fra", "A che ora apre?", "कितने बजे खुलता है?", "kitne baje khultà hai?"],
+["fra", "A che ora chiude?", "कितने बजे बंद होता है?", "kitne baje band hotà hai?"],
+["fra", "Che ora è?", "कितने बजे हैं?", "kitne baje hain?"],
+["fra", "Quanto costa il biglietto?", "टिकट कितने का है?", "tikat kitne kà hai?"],
+["fra", "Dov’è la biglietteria?", "टिकट खिड़की कहाँ है?", "tikat khirkì kahàn hai?"],
+["fra", "Posso entrare?", "क्या मैं अंदर आ सकता हूँ?", "kyà main andar à saktà hùn?", "Se sei una donna: saktì (सकती)."],
+["fra", "Mi piace molto", "मुझे यह बहुत पसंद है", "mujhe yah bahut pasand hai"],
+["fra", "Non mi interessa", "मुझे दिलचस्पी नहीं है", "mujhe dilchaspì nahìn hai", "Utile con chi insiste per vendere."],
+["fra", "Mi lasci passare", "रास्ता दीजिए", "ràstà dìjiye"],
+["fra", "Posso lasciare qui i bagagli?", "क्या मैं अपना सामान यहाँ रख सकता हूँ?", "kyà main apnà sàmàn yahàn rakh saktà hùn?", "Se sei una donna: saktì (सकती)."],
+["fra", "C’è il Wi-Fi?", "क्या यहाँ वाई-फ़ाई है?", "kyà yahàn vàì-fàì hai?"],
+["fra", "C’è acqua calda?", "क्या गर्म पानी है?", "kyà garam pànì hai?"],
+["fra", "Mi chiami un taxi", "टैक्सी बुलाइए", "taiksì bulàiye"],
+["fra", "Mi scrive il prezzo?", "दाम लिख दीजिए", "dàm likh dìjiye", "Quando non ci si capisce sulle cifre."],
+["fra", "Può farci una foto?", "क्या आप हमारी फ़ोटो ले सकते हैं?", "kyà àp hamàrì foto le sakte hain?"],
+["fra", "Può aiutarmi?", "क्या आप मेरी मदद कर सकते हैं?", "kyà àp merì madad kar sakte hain?"],
+["fra", "Dove si paga?", "पैसे कहाँ देने हैं?", "paise kahàn dene hain?"],
 // ---- numeri
 ["num", "Zero", "० · शून्य", "shùnya"],
 ["num", "Uno", "१ · एक", "ek"],

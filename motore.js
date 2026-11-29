@@ -190,6 +190,8 @@
     return "Fuori itinerario";
   }
   const somma = a => a.reduce((x, y) => x + y, 0);
+  const CATEGORIE_FISSE = ["tour", "voli"];   // costi fissi: contano nel totale e nella previsione, ma non nella media al giorno
+  const BUDGET_GIORNO = 4500;   // previsione iniziale: 45 € al giorno per tutti e tre (modificabile nelle Impostazioni)
   function statistiche(voci, o = {}) {
     const spese = voci.filter(v => v.kind === "expense" && !v.deleted);
     const totalEUR = somma(spese.map(s => s.amountEUR));
@@ -197,10 +199,20 @@
     const perGiornoM = new Map();
     for (const s of spese) { const k = giornoChiave(s.when, s.tzMin); perGiornoM.set(k, (perGiornoM.get(k) || 0) + s.amountEUR); }
     const perGiorno = [...perGiornoM].map(([key, total]) => ({ key, total })).sort((a, b) => b.key.localeCompare(a.key));
-    let trascorsi;
-    if (oggi < start) trascorsi = Math.max(1, perGiornoM.size); else trascorsi = Math.min(durata, giorniTra(start, oggi) + 1);
-    const mediaGiorno = spese.length ? Math.round(totalEUR / trascorsi) : 0;
-    const stima = !spese.length ? null : trascorsi >= durata ? totalEUR : trascorsi >= 3 ? mediaGiorno * durata : null;
+    /* Stima del totale a fine viaggio. Il "tour" (anticipi all'agenzia) conta nel totale ma non nella media.
+       Primi 3 giorni: speso + budget al giorno per i giorni che mancano. Dopo 3 giorni compiuti: speso + media reale dei giorni finiti per i giorni che mancano
+       (piu' quello che resta della giornata di oggi). Finito il viaggio: il totale. */
+    const budget = Number.isInteger(o.budget) && o.budget > 0 ? o.budget : BUDGET_GIORNO;
+    const fine = addGiorni(start, durata - 1), speseMedia = spese.filter(s => !CATEGORIE_FISSE.includes(s.category));
+    const trascorsi = oggi < start ? 0 : Math.min(durata, giorniTra(start, oggi) + 1);
+    const completi = oggi > fine ? durata : Math.max(0, trascorsi - 1);
+    const sommaGiorni = ok => somma(speseMedia.filter(s => ok(giornoChiave(s.when, s.tzMin))).map(s => s.amountEUR));
+    const spesoCompleti = sommaGiorni(k => k >= start && k < oggi && k <= fine), spesoOggi = sommaGiorni(k => k === oggi && oggi >= start && oggi <= fine);
+    const base = completi >= 3 && speseMedia.length ? "media" : "budget";
+    const mediaGiorno = base === "media" ? Math.round(spesoCompleti / completi) : budget;
+    const rimanenti = oggi > fine ? 0 : oggi < start ? durata : durata - trascorsi;
+    const restoOggi = oggi >= start && oggi <= fine ? Math.max(0, mediaGiorno - spesoOggi) : 0;
+    const stima = totalEUR + (oggi > fine ? 0 : mediaGiorno * rimanenti + restoOggi);
     const raggruppa = fn => { const m = new Map(); for (const s of spese) { const k = fn(s); m.set(k, (m.get(k) || 0) + s.amountEUR); } return [...m].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total || a.key.localeCompare(b.key)); };
     const inr = spese.filter(s => s.currency === "INR");
     const inrOrig = somma(inr.map(s => s.amountOrig)), inrEUR = somma(inr.map(s => s.amountEUR));
@@ -208,7 +220,7 @@
     const perPersona = Object.fromEntries(IDS.map(p => [p, {
       pagato: somma(spese.map(s => somma(s.payers.filter(x => x.person === p).map(x => x.eur)))),
       dovuto: somma(spese.map(s => somma(s.shares.filter(x => x.person === p).map(x => x.eur)))), saldo: bal[p] }]));
-    return { numSpese: spese.length, totalEUR, trascorsi, durata, mediaGiorno, stima, perGiorno,
+    return { numSpese: spese.length, totalEUR, trascorsi, durata, mediaGiorno, stima, base, budget, completi, rimanenti, perGiorno,
       perCategoria: raggruppa(s => s.category), perLuogo: raggruppa(s => luogoDi(s.pos)),
       top: [...spese].sort((a, b) => b.amountEUR - a.amountEUR || a.id.localeCompare(b.id)).slice(0, 5),
       inr: { count: inr.length, orig: inrOrig, eur: inrEUR, tassoMedio: inrEUR ? Math.round((inrOrig / inrEUR) * 100) / 100 : null, quota: totalEUR ? inrEUR / totalEUR : 0 }, perPersona };
@@ -291,7 +303,7 @@
   function serieGiorni(voci, o = {}) {
     const start = o.start || "2026-12-25", durata = o.days || 17;
     const m = new Map();
-    for (const s of voci) if (s.kind === "expense" && !s.deleted) { const k = giornoChiave(s.when, s.tzMin); m.set(k, (m.get(k) || 0) + s.amountEUR); }
+    for (const s of voci) if (s.kind === "expense" && !s.deleted && !CATEGORIE_FISSE.includes(s.category)) { const k = giornoChiave(s.when, s.tzMin); m.set(k, (m.get(k) || 0) + s.amountEUR); }
     let first = start, last = addGiorni(start, durata - 1);
     for (const k of m.keys()) { if (k < first) first = k; if (k > last) last = k; }
     let keys = [];
@@ -425,6 +437,6 @@
 
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

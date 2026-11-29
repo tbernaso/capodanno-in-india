@@ -5,7 +5,7 @@
 const S = window.Sync, K = window.UIKit, M = window.Motore;
 if (!S || !K || !M) return;
 const { $, $$, ic, apri, topBar, toast, datoRiga, tz } = K;
-const CH_MAIL = "sync.ultimaEmail";
+const CH_MAIL = "sync.ultimaEmail";   // ricorda solo l'email, mai la password
 const lsGet = k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const testo = (el, v) => { if (el && el.textContent !== v) el.textContent = v; };   // si scrive solo se cambia: cosi' l'osservatore non gira a vuoto
@@ -23,7 +23,7 @@ function descr(s) {
   switch (s.stato) {
     case "accesso": return { c: "accesso", brev: "Serve l’accesso", t: "Serve l’accesso", d: s.errore ? s.errore + "." : "Scrivi email e password per sincronizzare con gli altri telefoni. Intanto l’app funziona normalmente." };
     case "in-corso": return { c: "corso", brev: "Sincronizzo…", t: "Sincronizzo…", d: "Sto inviando e ricevendo i dati." };
-    case "ok": return { c: "ok", brev: "Tutto sincronizzato", t: "Tutto sincronizzato", d: "Hai le stesse cose degli altri telefoni." };
+    case "ok": return { c: "ok", brev: "Tutto sincronizzato", t: "Tutto sincronizzato", d: s.ospite ? "Vedi i ricordi e le spunte degli altri. Questo account è in sola lettura: non può modificare niente." : "Hai le stesse cose degli altri telefoni." };
     case "attesa": return n ? { c: "attesa", brev: nMod(n) + " da inviare", t: nMod(n) + " da inviare", d: "Partono da sole tra pochi secondi, oppure tocca «Sincronizza ora»." }
       : { c: "attesa", brev: "In attesa", t: "In attesa del primo controllo", d: "Parte da solo tra pochi secondi, oppure tocca «Sincronizza ora»." };
     case "offline": return { c: "offline", brev: "Senza rete", t: "Senza rete", d: n ? `${nMod(n)} aspett${n === 1 ? "a" : "ano"} la rete. Si inviano da sole appena torna.` : "Appena torna la rete si sincronizza da solo." };
@@ -46,7 +46,7 @@ function pallini(d) {
 /* ---------- aggiorna tutto (pallini, riga nelle Impostazioni, schermata aperta) ---------- */
 function aggiorna() {
   const s = S.stato(), d = descr(s);
-  pallini(d);
+  bloccoAcc(s); pallini(d);
   $$("[data-sx=stato-breve]").forEach(e => testo(e, d.brev));
   const sh = document.querySelector("[data-sx=sheet]"); if (!sh) return;
   const g = $("[data-sx=grande]", sh), cl = "sync-grande sd-" + d.c; if (g.className !== cl) g.className = cl;
@@ -55,6 +55,40 @@ function aggiorna() {
   $("[data-sx=form-accesso]", sh).hidden = !(s.configurato && !s.connesso);
   $("[data-sx=azioni]", sh).hidden = !(s.configurato && s.connesso);
   const bo = $("[data-sx-az=ora]", sh); bo.disabled = !!s.inCorso; testo(bo, s.inCorso ? "Sincronizzo…" : "Sincronizza ora");
+}
+
+/* ---------- schermata di accesso: copre tutta l'app finche' su questo telefono non ci si e' collegati almeno una volta ---------- */
+let ultimoBlocco = null;
+function creaBlocco() {
+  let el = document.querySelector(".blocco-acc:not(.esce)"); if (el) return el;
+  el = document.createElement("div"); el.className = "blocco-acc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Accesso");
+  el.innerHTML = `<div class="ba-in"><img class="ba-ic" src="icon-192.png" alt=""><h1>Capodanno in India</h1><p class="ba-s">Accedi per aprire l’app.</p>
+    <label class="campo"><span class="req">Email</span><input data-ba="email" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" placeholder=" "></label>
+    <label class="campo"><span class="req">Password</span><input data-ba="pw" type="password" autocomplete="current-password" placeholder=" "></label>
+    <p class="esito ko" data-ba="err" role="alert" hidden>${ic("avviso", "g")}<span data-ba="err-t"></span></p>
+    <button type="button" class="btn" data-ba="accedi">Accedi</button>
+    <p class="nota ba-n">Serve la rete solo questa prima volta. Poi l’app si apre anche senza rete.</p></div>`;
+  document.body.appendChild(el);
+  const m = el.querySelector("[data-ba=email]"), p = el.querySelector("[data-ba=pw]"), b = el.querySelector("[data-ba=accedi]"), er = el.querySelector("[data-ba=err]");
+  m.value = lsGet(CH_MAIL);
+  const vai = async () => {
+    er.hidden = true; b.disabled = true; b.textContent = "Accedo…";
+    const r = await S.accedi(m.value, p.value);
+    b.disabled = false; b.textContent = "Accedi";
+    if (!r.ok) { er.querySelector("[data-ba=err-t]").textContent = r.errore; er.hidden = false; return; }
+    lsSet(CH_MAIL, m.value.trim()); p.value = "";
+  };
+  b.addEventListener("click", vai);
+  el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-ba=email],[data-ba=pw]")) { e.preventDefault(); vai(); } });
+  return el;
+}
+function bloccoAcc(s) {
+  const blocca = !!(s.configurato && !s.sbloccato);
+  document.body.classList.toggle("bloccata", blocca);
+  if (blocca) { if (K.chiudiTutte) K.chiudiTutte(true); creaBlocco(); }
+  else { const el = document.querySelector(".blocco-acc:not(.esce)"); if (el) { el.classList.add("esce"); setTimeout(() => el.remove(), 450); } }
+  if (ultimoBlocco === true && !blocca) document.dispatchEvent(new CustomEvent("sbloccato"));
+  ultimoBlocco = blocca;
 }
 
 /* ---------- schermata ---------- */
@@ -88,7 +122,7 @@ function apriSheet() {
       const b = e.target.closest("[data-sx-az]"); if (!b) return; const az = b.dataset.sxAz;
       if (az === "accedi") accedi(el);
       else if (az === "ora") { b.disabled = true; const x = await S.ora(); toast(descr(x).t, x.stato === "errore" || x.stato === "offline" || x.stato === "accesso"); aggiorna(); }
-      else if (az === "esci") { if (!window.confirm("Uscire dall’account? I dati restano su questo telefono, ma non si sincronizzano finché non rientri.")) return; S.esci(); toast("Sei uscito. I dati restano su questo telefono."); }
+      else if (az === "esci") { if (!window.confirm("Uscire dall’account? L’app si richiude e serve la password per riaprirla. I dati restano su questo telefono.")) return; S.esci(); toast("Sei uscito. I dati restano su questo telefono."); }
     });
     el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-sx=email],[data-sx=pw]")) { e.preventDefault(); accedi(el); } });
     aggiorna();

@@ -32,3 +32,9 @@ test("vocabolario: filtro per categoria", () => {
   assert.ok(V.cerca("acqua", "cibo").length >= 2); assert.equal(V.cerca("acqua", "num").length, 0);
   assert.equal(V.CATEGORIE.reduce((s, [c]) => s + V.cerca("", c).length, 0), V.VOCI.length);
 });
+
+test("vocabolario: categoria frasi utili, subito dopo i saluti, con almeno 25 frasi", () => {
+  assert.deepEqual(V.CATEGORIE.map(c => c[0]).slice(0, 2), ["sal", "fra"]); const f = V.VOCI.filter(v => v.cat === "fra"); assert.ok(f.length >= 25, "frasi: " + f.length);
+  assert.deepEqual([...new Set(V.VOCI.map(v => v.cat))].slice(0, 2), ["sal", "fra"]); assert.equal(V.cerca("non capisco", "fra").length, 0);   // «Non capisco» e' gia' nei Saluti: nessun doppione
+  assert.ok(V.cerca("tavolo", "fra").length === 1);
+});

@@ -188,7 +188,7 @@ test("automatica: dopo un salvataggio parte da sola in pochi secondi", { timeout
 
 test("sicurezza: la chiave e il token non finiscono nello stato ne' nei messaggi", () => conServer(async srv => {
   const t = await telefono(srv).avvia(); await t.entra(); srv.S.e500 = 1; await t.D.salva(spesa(t, "e1"), "crea", G, "x", []); const s = await t.sync();
-  const testo = JSON.stringify(s); assert.ok(!testo.includes(CHIAVE)); assert.ok(!testo.includes("acc-")); assert.ok(!testo.includes("ref-"));
+  const testo = JSON.stringify(s); assert.ok(!testo.includes(CHIAVE)); assert.ok(!testo.includes("acc-")); assert.ok(!testo.includes("ref-")); assert.ok(!testo.includes("eyJ"));
   const righe = src("sync.js").split("\n").filter(l => l.includes("service_role") && !l.trim().startsWith("/*"));   // l'unica menzione e' il controllo che RIFIUTA quella chiave
   assert.equal(righe.length, 1); assert.ok(righe[0].includes("j.role === \"service_role\"")); assert.ok(!src("sync-config.js").includes("service_role") || src("sync-config.js").includes("MAI"));
 }));
@@ -219,4 +219,84 @@ test("un ricordo d'esempio non va online (ne' la sua cronologia)", () => conServ
   await t.D.salva(ricordo(t, "demo-r1"), "crea", T, "demo", [], { demo: true }); await t.D.salva(ricordo(t, "r-vero"), "crea", T, "vero", []);
   const s = await t.sync(); assert.equal(s.stato, "ok"); assert.deepEqual([...srv.S.t.voci.keys()], ["r-vero"]); assert.equal(srv.S.t.registro.size, 1);
   assert.equal(await t.D.rimuoviDemo(), 1); assert.equal(t.D.voci().length, 1);
+}));
+
+test("luoghi visti: due telefoni spuntano luoghi diversi e si sommano; sullo stesso vince l'ultimo; si toglie la spunta senza cancellare nulla", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(), B = await telefono(srv).avvia(); await A1.entra(); await B.entra();
+  await A1.D.impostaK("visto:l-taj", true, T, "Taj Mahal: visto"); await B.D.impostaK("visto:l-amber", true, G, "Amber: visto");        // offline l'uno dall'altro
+  await A1.sync(); await B.sync(); await A1.sync();
+  for (const t of [A1, B]) { assert.equal(t.D.imp("visto:l-taj"), true); assert.equal(t.D.imp("visto:l-amber"), true); }
+  await sleep(10); await B.D.impostaK("visto:l-taj", false, G, "Taj Mahal: da vedere"); await B.sync(); await A1.sync();
+  assert.equal(A1.D.imp("visto:l-taj"), false); assert.equal(srv.S.t.impostazioni.get("visto:l-taj").data.valore, false); assert.equal(srv.S.t.impostazioni.size, 2);   // la riga resta online, con valore false
+  assert.equal(A1.stato().inAttesa, 0); assert.equal(B.stato().inAttesa, 0);
+}));
+
+/* ============ ruoli, Kit riservato, accesso richiesto ============ */
+const MAIL_O = "ospite@example.com", PW_O = "password-ospite-456";
+async function entraOspite(t) { const r = plain(await t.S.accedi(MAIL_O, PW_O)); assert.equal(r.ok, true); await t.S.ora(); return t; }
+const KIT = (n = 1) => ({ id: "k-voli", data: { id: "k-voli", titolo: "Voli", valore: "", voci: Array.from({ length: n }, (_, i) => ["Volo " + i, "dettaglio"]) }, updated_at: "2026-12-01T00:00:0" + n + "Z" });
+const metti = (srv, r) => srv.S.t.riservato.set(r.id, r);
+
+test("ruolo: si legge dal token, resta dopo il riavvio e quando la sessione scade; senza metadati si e' viaggiatore", () => conServer(async srv => {
+  const V = await telefono(srv).avvia(); await V.entra(); assert.equal(V.stato().ospite, false);
+  const O = await telefono(srv).avvia(); await entraOspite(O); assert.equal(O.stato().ospite, true); assert.equal(O.stato().stato, "ok");
+  const O2 = await O.riavvia().avvia(); assert.equal(O2.stato().ospite, true);
+  srv.scadiAccessi(); srv.S.rifiutaRefresh = true; const s = await O2.sync(); assert.equal(s.connesso, false); assert.equal(s.ospite, true);   // sessione persa: il telefono resta ospite
+  const finta = (tok) => new Map([["sync.sessione", JSON.stringify({ access_token: tok, refresh_token: "r", scade: Date.now() + 3600000, email: "x@x.it" })]]);
+  const b = o => ["e30", Buffer.from(JSON.stringify(o)).toString("base64url"), "f"].join(".");
+  for (const [tok, atteso] of [["non-un-jwt", false], [b({}), false], [b({ app_metadata: {} }), false], [b({ app_metadata: { ruolo: "Ospite" } }), true], [b({ app_metadata: { ruolo: " ospite " } }), true], [b({ user_metadata: { ruolo: "ospite" } }), false], [b({ app_metadata: { ruolo: "viaggiatore" } }), false], ["a.b", false], ["", false]])
+    assert.equal((await telefono(srv, { store: finta(tok) }).avvia()).stato().ospite, atteso, tok);
+}));
+test("ospite: scarica solo i ricordi (con foto e audio) e le spunte; mai spese, cronologia, cambio o Kit; non manda niente", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(); await A1.entra();
+  await A1.D.salva(spesa(A1, "e1", 12000), "crea", G, "Cena", []);
+  await A1.D.salva(ricordo(A1, "r1", { text: "Barche" }), "crea", T, "Alba", [], undefined, ft("f1"), au("a1", 6000, 9));
+  await A1.D.impostaK("cambio", 101.7, T, "Cambio"); await A1.D.impostaK("visto:l-taj", true, T, "Taj: visto"); await A1.sync(); metti(srv, KIT());
+  const O = await telefono(srv).avvia(); srv.S.richieste.length = 0; await entraOspite(O);
+  const s = O.stato(); assert.equal(s.ospite, true); assert.equal(s.stato, "ok"); assert.equal(s.inAttesa, 0);
+  assert.deepEqual(plain(O.D.voci().map(v => v.id)), ["r1"]); assert.equal(O.D.log().length, 0); assert.equal(O.D.imp("visto:l-taj"), true); assert.equal(O.D.imp("cambio"), undefined);
+  assert.equal((await O.D.foto("f1")).data, jpg(3000)); assert.equal(Buffer.compare(Buffer.from((await O.D.audio("a1")).buf), Buffer.alloc(6000, 9)), 0);
+  assert.deepEqual(plain(O.S.riservato()), {}); assert.equal(posts(srv).length, 0);
+  const lette = srv.S.richieste.map(r => r.p.split("/")[3]); assert.ok(!lette.includes("registro") && !lette.includes("riservato"), "l'ospite non deve nemmeno chiederli: " + lette);
+}));
+test("ospite: anche con qualcosa di nuovo sul telefono non viene mandato niente; le spunte degli altri arrivano", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(), O = await telefono(srv).avvia(); await A1.entra(); await entraOspite(O);
+  await assert.rejects(O.D.salva(ricordo(O, "x"), "crea", T, "locale", []), /sola lettura/); await assert.rejects(O.D.impostaK("visto:l-taj", true, T, "x"), /sola lettura/); srv.S.richieste.length = 0;
+  assert.equal(O.D.voci().length, 0); const s = await O.sync(); assert.equal(s.stato, "ok"); assert.equal(s.inAttesa, 0); assert.equal(posts(srv).length, 0); assert.equal(srv.S.t.voci.size, 0);
+  await A1.D.impostaK("visto:l-amber", true, G, "Amber"); await A1.sync(); await O.sync(); assert.equal(O.D.imp("visto:l-amber"), true);
+  await A1.D.salva(ricordo(A1, "r2"), "crea", T, "Nuovo", []); await A1.D.salva(spesa(A1, "e9"), "crea", G, "spesa", []); await A1.sync(); await O.sync();
+  assert.deepEqual(plain(O.D.voci().map(v => v.id).sort()), ["r2"]);
+}));
+test("Kit riservato: il viaggiatore lo scarica, lo tiene anche senza rete o dopo il riavvio, lo vede aggiornarsi; Esci lo toglie dal telefono", () => conServer(async srv => {
+  metti(srv, KIT(1)); const t = await telefono(srv).avvia(); await t.entra();
+  assert.equal(plain(t.S.riservato())["k-voli"].titolo, "Voli"); assert.equal(plain(t.S.riservato())["k-voli"].voci.length, 1);
+  srv.S.giu = true; const t2 = await t.riavvia().avvia(); assert.equal(plain(t2.S.riservato())["k-voli"].voci.length, 1);                                  // senza rete
+  assert.equal((await t2.sync()).stato, "offline"); assert.equal(plain(t2.S.riservato())["k-voli"].voci.length, 1);
+  srv.S.giu = false; metti(srv, KIT(2)); await t2.sync(); assert.equal(plain(t2.S.riservato())["k-voli"].voci.length, 2);
+  t2.S.esci(); assert.deepEqual(plain(t2.S.riservato()), {}); assert.equal(t2.D.voci().length, 0);
+}));
+test("Kit riservato: una tabella ancora inesistente (404) non blocca la sincronizzazione del resto", () => conServer(async srv => {
+  srv.S.senzaRiservato = true; const t = await telefono(srv).avvia(); await t.entra(); await t.D.salva(spesa(t, "e1"), "crea", G, "x", []);
+  const s = await t.sync(); assert.equal(s.stato, "ok"); assert.equal(srv.S.t.voci.size, 1); assert.deepEqual(plain(t.S.riservato()), {});
+}));
+test("accesso richiesto: sbloccato dopo il login, resta sbloccato con la sessione scaduta o senza rete, si richiude solo con Esci", () => conServer(async srv => {
+  const t = await telefono(srv).avvia(); assert.equal(t.stato().sbloccato, false); assert.equal(t.stato().stato, "accesso");
+  await t.entra(); assert.equal(t.stato().sbloccato, true);
+  srv.scadiAccessi(); srv.S.rifiutaRefresh = true; await t.sync(); assert.equal(t.stato().connesso, false); assert.equal(t.stato().sbloccato, true);
+  srv.S.giu = true; const t2 = await t.riavvia().avvia(); assert.equal(t2.stato().sbloccato, true);                                       // riaperta senza rete e senza sessione: non si blocca
+  t2.S.esci(); assert.equal(t2.stato().sbloccato, false); assert.equal((await t2.riavvia().avvia()).stato().sbloccato, false);
+  srv.S.giu = false; srv.S.rifiutaRefresh = false;
+  const store = new Map([["sync.sessione", JSON.stringify({ access_token: "acc-1", refresh_token: "ref-1", scade: Date.now() + 3600000, email: MAIL })]]);       // sessione di una versione precedente
+  const t3 = await telefono(srv, { store }).avvia(); assert.equal(t3.stato().sbloccato, true); assert.equal(store.get("sync.sbloccato"), "true");
+  const t4 = await telefono(srv).avvia(); t4.S.configura({ url: "", anonKey: "" }); assert.equal(t4.stato().sbloccato, true); assert.equal(t4.stato().stato, "off");   // sincronizzazione spenta: mai bloccata
+}));
+test("accesso: password sbagliata o nessuna rete non sbloccano", () => conServer(async srv => {
+  const t = await telefono(srv).avvia(); let r = plain(await t.S.accedi(MAIL, "sbagliata")); assert.equal(r.ok, false); assert.equal(t.stato().sbloccato, false);
+  srv.S.giu = true; r = plain(await t.S.accedi(MAIL, PW)); assert.equal(r.ok, false); assert.equal(t.stato().sbloccato, false);
+  srv.S.giu = false; r = plain(await t.S.accedi(MAIL, PW)); assert.equal(r.ok, true); assert.equal(t.stato().sbloccato, true);
+}));
+
+test("dopo Esci un telefono ospite non ridiventa viaggiatore; un viaggiatore che esce puo' scrivere solo dopo aver rifatto l'accesso", () => conServer(async srv => {
+  const O = await telefono(srv).avvia(); await entraOspite(O); O.S.esci(); assert.equal(O.stato().ospite, false); assert.equal(O.stato().sbloccato, false);
+  const V = await telefono(srv).avvia(); await V.entra(); await V.D.salva(spesa(V, "e1"), "crea", G, "x", []); assert.equal(V.D.voci().length, 1);   // il viaggiatore scrive
 }));

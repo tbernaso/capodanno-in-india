@@ -70,13 +70,14 @@ function tick(now) {
 
 /* ================= Navigazione ================= */
 const state = { sez: "piano", tab: store.get("piano.tab", "rotta") };
+const ospiteOra = () => !!(window.Sync && Sync.ospite && Sync.ospite());   // account in sola lettura: vede solo Piano e Diario
 function vai(sez) {
   state.sez = sez;
   document.querySelectorAll(".vista").forEach(v => v.hidden = v.id !== "v-" + sez);
   document.querySelectorAll(".nav button").forEach(b => {
     if (b.dataset.sez === sez) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
-  if (window.UIKit && UIKit.gps) { if (sez === "diario") UIKit.gps.start(); else UIKit.gps.stop(); }   // GPS continuo solo nel Diario
+  if (window.UIKit && UIKit.gps) { if (sez === "diario" && !ospiteOra()) UIKit.gps.start(); else UIKit.gps.stop(); }   // GPS continuo solo nel Diario
   const vs = document.getElementById("v-" + sez);   // entrata animata della sezione (righe una dopo l'altra, numeri che salgono)
   if (vs) { vs.classList.remove("ent"); void vs.offsetWidth; vs.classList.add("ent"); clearTimeout(vs._ent); vs._ent = setTimeout(() => vs.classList.remove("ent"), 1500); }
   document.dispatchEvent(new CustomEvent("sezione", { detail: sez }));
@@ -108,7 +109,7 @@ function testata() {
     <div class="carta">${SC.hero}</div></header><dl class="stats">${stats}</dl>`;
 }
 function tabs() {
-  const t = [["rotta", "Rotta"], ["tappe", "Tappe"], ["luoghi", "Luoghi"], ["kit", "Il kit"]];
+  const t = [["rotta", "Rotta"], ["tappe", "Tappe"], ["luoghi", "Luoghi"]].concat(ospiteOra() ? [] : [["kit", "Il kit"]]);
   return `<div class="tabs tabs-p" role="tablist">` + t.map(([id, l]) =>
     `<input class="sr" type="radio" name="pt" id="pt-${id}" value="${id}"${state.tab === id ? " checked" : ""}><label for="pt-${id}"><span>${l}</span></label>`).join("") + `</div>`;
 }
@@ -159,39 +160,73 @@ function tappa(t) {
 function tappe() { return P.tappe.map(tappa).join(""); }
 
 /* ================= Luoghi: guida ai posti da vedere, per tappa ================= */
+/* La spunta "visto" e' condivisa dai tre telefoni: ogni luogo e' un'impostazione ("visto:<id>") che viaggia con la sincronizzazione. Se due telefoni spuntano luoghi diversi si sommano; sullo stesso luogo vince l'ultimo. */
+const LIVELLI = [["top", "Da non perdere"], ["tempo", "Se avanza tempo"], ["locale", "Locale e meno turistico"]];
+const ORIGINE = { programma: "Dal programma", idea: "Idea" };
+const vistoKey = id => "visto:" + id;
+const inAttesa = {};   // valore appena scelto ma non ancora scritto: i tocchi veloci si sommano nel modo giusto
+let codaVisti = Promise.resolve();
+const eVisto = id => id in inAttesa ? inAttesa[id] : !!(window.Dati && Dati.pronto && Dati.imp(vistoKey(id)) === true);
+const chiSono = () => { try { const v = localStorage.getItem("chi"); return window.Motore && Motore.IDS.includes(v) ? v : (window.Motore ? Motore.IDS[0] : "tommaso"); } catch { return "tommaso"; } };
+function curiositaHtml(l) {
+  const c = (l.curiosita || []).filter(x => x && x.t); if (!c.length) return "";
+  return `<p class="lbl">Curiosità</p><ul class="lg-cu">${c.map(x => `<li>${esc(x.t)}${x.fonte ? `<span class="lg-f"> · ${esc(x.fonte)}</span>` : ""}${x.verificata ? "" : `<span class="lg-f"> · da verificare</span>`}</li>`).join("")}</ul>`;
+}
 function luogoHtml(l) {
-  const top = l.livello === "top", gg = (l.giorni || []).map(([id, et]) => `<button type="button" class="lg-gg" data-giorno="${esc(id)}">${esc(et)}</button>`).join("");
-  const sap = (l.sapere || []).map(s => `<li>${esc(s)}</li>`).join("");
-  return `<details class="luogo" id="${esc(l.id)}"><summary><span class="lg-s"><span class="lg-b${top ? "" : " lg-b2"}">${top ? "Da non perdere" : "Se avanza tempo"}</span><span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
-    <div class="lg-c"><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
+  const gg = (l.giorni || []).map(([id, et]) => `<button type="button" class="lg-gg" data-giorno="${esc(id)}">${esc(et)}</button>`).join("");
+  const sap = (l.sapere || []).map(s => `<li>${esc(s)}</li>`).join(""), org = ORIGINE[l.origine] || "Idea", v = eVisto(l.id);
+  return `<div class="luogo${v ? " visto" : ""}" id="${esc(l.id)}" data-luogo="${esc(l.id)}" data-liv="${esc(l.livello)}">
+    <button type="button" class="lg-ck" data-visto="${esc(l.id)}" role="checkbox" aria-checked="${v}" aria-label="Visto: ${esc(l.nome)}"><i>${ic("spunta", "g")}</i></button>
+    <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}</span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
+    <div class="lg-c"><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
     <a class="btn s lg-m" href="https://maps.apple.com/?q=${encodeURIComponent(l.q)}" target="_blank" rel="noopener">${ic("posizione")}Apri in Mappe (serve la rete)</a>
-    ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details>`;
+    ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details></div>`;
 }
 function luoghi() {
   const G = window.GUIDA || {};
   const cap = P.tappe.map(t => {
-    const g = G[t.id], testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div></div>`;
+    const g = G[t.id], testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}</div>`;
     if (!g) return `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
-    const top = g.luoghi.filter(l => l.livello === "top"), altri = g.luoghi.filter(l => l.livello !== "top");
+    const sez = LIVELLI.map(([k, nome]) => { const l = g.luoghi.filter(x => x.livello === k); return l.length ? `<h3 class="cap-s">${nome} <span>${l.length}</span></h3>${l.map(luogoHtml).join("")}` : ""; }).join("");
     return `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
       <p class="avv-p">${ic("avviso", "g")}<span>${esc(g.avviso)}</span></p>
-      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-      <h3 class="cap-s">Da non perdere <span>${top.length}</span></h3>${top.map(luogoHtml).join("")}
-      <h3 class="cap-s">Se avanza tempo <span>${altri.length}</span></h3>${altri.map(luogoHtml).join("")}</section>`;
+      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${sez}</section>`;
   }).join("");
   return `<div class="luoghi">${cap}</div>`;
 }
+/* aggiorna le spunte e i conteggi senza ridisegnare (le schede aperte restano aperte) */
+function aggiornaVisti() {
+  document.querySelectorAll(".luogo[data-luogo]").forEach(el => {
+    const v = eVisto(el.dataset.luogo); el.classList.toggle("visto", v);
+    const b = el.querySelector("[data-visto]"); if (b && b.getAttribute("aria-checked") !== String(v)) b.setAttribute("aria-checked", String(v));
+  });
+  document.querySelectorAll("[data-capv]").forEach(el => {
+    const cap = el.closest(".cap"), tot = cap.querySelectorAll(".luogo").length, n = cap.querySelectorAll(".luogo.visto").length;
+    const txt = n === tot && tot ? `Visti tutti (${tot})` : `${n} di ${tot} visti`; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle("tutti", n === tot && tot > 0);
+  });
+}
+function cambiaVisto(id) {
+  if (!window.Dati || ospiteOra()) return;
+  const nuovo = !eVisto(id), l = Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === id);
+  inAttesa[id] = nuovo; aggiornaVisti();                                               // la spunta cambia subito, anche con la scrittura ancora in corso
+  codaVisti = codaVisti.then(() => Dati.init()).then(() => Dati.impostaK(vistoKey(id), nuovo, chiSono(), `${l ? l.nome : id}: ${nuovo ? "visto" : "da vedere"}`))
+    .catch(e => console.log("visto", e)).then(() => { if (inAttesa[id] === nuovo) delete inAttesa[id]; aggiornaVisti(); });   // le scritture partono una dopo l'altra, nell'ordine dei tocchi
+}
+if (window.Dati) { Dati.onChange(aggiornaVisti); Dati.init().then(aggiornaVisti); }
 
 function kit() {
   const chiusi = store.get("piano.chiusi", {});
+  const ris = (window.Sync && Sync.riservato) ? Sync.riservato() : {};
   const voce = k => {
     let corpo;
     if (k.id === "k-aperti") {
       corpo = `<div class="chiudere">${k.voci.map(([t, d], i) => `<label><input type="checkbox" data-chiuso="${i}"${chiusi[i] ? " checked" : ""}><div><b>${esc(t)}</b><span>${esc(d)}</span></div></label>`).join("")}</div>`;
-    } else {
-      corpo = `<ul>${k.voci.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ul>` + (k.nota ? `<p class="nt">${esc(k.nota)}</p>` : "");
+      return `<details class="kit-i" id="${esc(k.id)}"><summary><span><span class="ktit">${esc(k.titolo)}</span>${k.valore ? `<span class="kval">${esc(k.valore)}</span>` : ""}</span><span class="ico" aria-hidden="true"></span></summary><div class="kit-c">${corpo}</div></details>`;
     }
-    return `<details class="kit-i" id="${esc(k.id)}"><summary><span><span class="ktit">${esc(k.titolo)}</span>${k.valore ? `<span class="kval">${esc(k.valore)}</span>` : ""}</span><span class="ico" aria-hidden="true"></span></summary><div class="kit-c">${corpo}</div></details>`;
+    const r = ris[k.id], ok = !!(r && Array.isArray(r.voci)), titolo = (ok && r.titolo) || k.titolo, valore = ok ? (r.valore || "") : "", nota = ok ? r.nota : null;
+    const voci = ok ? r.voci : [["Non ancora scaricato", "Si scarica da solo quando c’è la rete e resta poi sul telefono, anche senza rete."]];
+    corpo = `<ul>${voci.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ul>` + (nota ? `<p class="nt">${esc(nota)}</p>` : "");
+    return `<details class="kit-i" id="${esc(k.id)}"><summary><span><span class="ktit">${esc(titolo)}</span>${valore ? `<span class="kval">${esc(valore)}</span>` : ""}</span><span class="ico" aria-hidden="true"></span></summary><div class="kit-c">${corpo}</div></details>`;
   };
   const ordine = [...P.kit].sort((a, b) => (b.id === "k-aperti") - (a.id === "k-aperti"));
   const f = P.guard && P.guard.foto;
@@ -221,6 +256,8 @@ function agganciaContenuto() {
     l.forEach(d => d.open = apri); b.textContent = apri ? "Chiudi tutto" : "Apri tutto";
   }));
   pc.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
+  pc.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
+  aggiornaVisti();
   pc.querySelectorAll("[data-chiuso]").forEach(c => c.addEventListener("change", () => {
     const x = store.get("piano.chiusi", {}); x[c.dataset.chiuso] = c.checked; store.set("piano.chiusi", x);
   }));
@@ -241,6 +278,16 @@ if (window.DiarioUI) DiarioUI.mount($("#v-diario")); else vuoto("#v-diario", "Di
 if (window.VocabolarioUI) VocabolarioUI.mount($("#v-vocabolario")); else vuoto("#v-vocabolario", "Vocabolario", "Il vocabolario non si è caricato: riapri l’app.");
 
 renderPiano(); vai("piano");
+/* ruolo: l'account ospite vede solo Piano e Diario e non modifica niente */
+let _osp = null;
+function applicaRuolo() {
+  const o = ospiteOra(); if (o === _osp) return; _osp = o;
+  document.body.classList.toggle("ospite", o);
+  if (o) { if (state.tab === "kit") { state.tab = "rotta"; store.set("piano.tab", "rotta"); } if (state.sez === "spese" || state.sez === "vocabolario") vai("piano"); }
+  renderPiano();
+}
+if (window.Sync) { Sync.onStato(applicaRuolo); applicaRuolo(); }
+document.addEventListener("riservato", () => { if (state.sez === "piano" && state.tab === "kit") aggiornaContenuto(); });
 requestAnimationFrame(tick);
 
 try { const o = screen.orientation; if (o && o.lock) o.lock("portrait").catch(() => {}); } catch (e) {}   // dove il sistema lo permette (Android); su iPhone il sito non puo' bloccare la rotazione

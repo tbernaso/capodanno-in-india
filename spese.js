@@ -32,9 +32,11 @@ const CATEGORIE = [
   ["alloggio", "Alloggio", "casa"], ["ristoranti", "Ristoranti", "tazza"], ["street", "Street food e bar", "sacchetto"], ["spesa", "Spesa e acqua", "carrello"],
   ["voli", "Voli", "valigia"], ["treni", "Treni e bus", "camion"], ["taxi", "Taxi e tuk-tuk", "posizione"], ["ingressi", "Ingressi e attività", "camera"],
   ["shopping", "Shopping e regali", "scatola"], ["salute", "Pratiche e salute", "croce"], ["sim", "SIM e dati", "telefono"], ["mance", "Mance", "cuore"],
-  ["commissioni", "Commissioni", "carta"], ["altro", "Altro", "altro"],
+  ["commissioni", "Commissioni", "carta"], ["tour", "Tour e anticipi", "documento"], ["altro", "Altro", "altro"],
 ];
 const catLabel = id => (CATEGORIE.find(c => c[0] === id) || [0, id])[1];
+const budget = () => { const v = D.imp("budget"); return Number.isInteger(v) && v > 0 ? v : M.BUDGET_GIORNO; };   // budget giornaliero per tutti e tre, in centesimi
+const stat = voci => M.statistiche(voci, { oggi: oggi(), budget: budget() });
 const catIcon = id => (CATEGORIE.find(c => c[0] === id) || [0, 0, "altro"])[2];
 const MODI = [["equal", "In parti uguali"], ["exact", "Importi precisi"], ["percent", "Percentuali"], ["shares", "Quote"]];
 const urlFoto = new Map();   // id foto -> data URL, per non rileggere l'archivio a ogni disegno
@@ -122,13 +124,13 @@ function posizione(o) {
 }
 
 /* ================= SCHERMATA PRINCIPALE ================= */
-const S = { tab: "spese", filtro: { persona: "", cat: "" }, limite: 30, eliminate: false };
+const S = { tab: "spese", dsub: "sintesi", filtro: { persona: "", cat: "" }, limite: 30, eliminate: false };
 let root = null;
 const oggi = () => M.giornoChiave(Date.now(), tz());
 
 /* palette dei colori (testo, tinta chiara): la stessa in Spese, Diario e Vocabolario */
 const PAL = [["#C44A00", "#FFE2C7"], ["#2B30C4", "#DDDDF3"], ["#B51F5B", "#FDDBE8"], ["#1B7F4B", "#D9F0E1"], ["#8A5A00", "#F9E3A3"], ["#B3261E", "#F9D9D6"], ["#121212", "#E3E0D8"]];
-const CAT_COL = { alloggio: 1, ristoranti: 0, street: 0, spesa: 3, voli: 1, treni: 4, taxi: 4, ingressi: 2, shopping: 2, salute: 5, sim: 1, mance: 3, commissioni: 6, altro: 6 };
+const CAT_COL = { alloggio: 1, ristoranti: 0, street: 0, spesa: 3, voli: 1, treni: 4, taxi: 4, ingressi: 2, shopping: 2, salute: 5, sim: 1, mance: 3, commissioni: 6, tour: 6, altro: 6 };
 const colDi = i => PAL[((i % PAL.length) + PAL.length) % PAL.length];
 const stileCol = c => `--cc:${c[0]};--ct:${c[1]}`;
 const catCol = id => colDi(CAT_COL[id] ?? 6);
@@ -165,7 +167,8 @@ function riga(v) {
   const sub = `${esc(M.fmtOra(v.when, v.tzMin))} · ${esc(chiPaga)} · ${luogoSpan(v.pos)}`;
   const orig = `<span class="v-inr">${v.currency === "INR" ? M.fmtINR(v.amountOrig) : "≈ " + M.fmtINR(rup(v.amountEUR))}</span>`;
   const el = v.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminata</span>` : "";
-  const lead = `<span class="ic">${ic(s ? "freccia" : catIcon(v.category))}</span>`;
+  const icona = ic(s ? "freccia" : catIcon(v.category));
+  const lead = v.photo && v.photo.id ? `<span class="mini"><img data-foto="${esc(v.photo.id)}" data-mini alt=""><span class="ic-ov">${icona}</span></span>` : `<span class="ic">${icona}</span>`;   // con la foto: l'icona va in un cerchio nell'angolo
   const canc = v.deleted ? "" : `<button type="button" class="cw-del" data-az="sw-elimina" data-sw-id="${esc(v.id)}" tabindex="-1" aria-hidden="true">${ic("cestino")}<span>Elimina</span></button>`;
   return `<div class="cw">${canc}<div class="riga${v.deleted ? " elim" : ""}" style="${stileCol(s ? PAL[3] : catCol(v.category))}" role="button" tabindex="0" data-id="${esc(v.id)}">${lead}<div class="m"><b>${esc(titoloVoce(v))}</b><span class="sec">${sub}</span></div><div class="dx"><span class="imp v-eur">${M.fmtEUR(v.amountEUR)}</span>${orig}${el}</div>${ic("avanti", "chev")}</div></div>`;
 }
@@ -205,7 +208,7 @@ function tabSpese(voci) {
   return h;
 }
 function tabSaldi(voci) {
-  const bal = M.computeBalances(voci), st = M.statistiche(voci, { oggi: oggi() }), tr = M.minimalTransfers(bal);
+  const bal = M.computeBalances(voci), st = stat(voci), tr = M.minimalTransfers(bal);
   let h = `<h2>Saldi</h2>`;
   for (const id of M.IDS) {
     const b = bal[id], pp = st.perPersona[id], et = b > 0 ? "deve ricevere" : b < 0 ? "deve dare" : "è in pari";
@@ -269,26 +272,32 @@ function barraDivisa(inrEur, totale) {
   <div class="dato"><span><span class="sw sw-r"></span> Pagato in rupie</span><b>${M.fmtPerc(pi * 100)}</b></div><div class="dato"><span><span class="sw sw-e"></span> Pagato in euro</span><b>${M.fmtPerc((100 - pi) * 100)}</b></div>`;
 }
 function tabDashboard(voci) {
-  const st = M.statistiche(voci, { oggi: oggi() });
+  const st = stat(voci);
   if (!st.numSpese) return `<div class="vuoto"><p>Quando ci sono spese, qui trovi i dati chiave.</p></div>`;
-  let h = `<h2>In sintesi</h2>` + datoRiga("Totale speso", dop(st.totalEUR, rup(st.totalEUR), true)) + datoRiga("Media al giorno", dop(st.mediaGiorno, rup(st.mediaGiorno), true)) +
-    (st.stima != null ? datoRiga("Stima a fine viaggio", dop(st.stima, rup(st.stima), true)) : "") + datoRiga("Spese registrate", String(st.numSpese));
-  h += `<h2>Per categoria</h2>` + ciambella(st.perCategoria, st.totalEUR);
-  h += `<h2>Giorno per giorno</h2>` + colonne(M.serieGiorni(voci), st.mediaGiorno);
-  h += `<h2>Chi ha pagato e chi doveva</h2>` + pagatoDovuto(st);
-  if (st.inr.count) {
-    h += `<h2>Rupie ed euro</h2>` + barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie", `${dopIn(st.inr.eur, st.inr.orig, false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) +
-      datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`);
+  const SUB = [["sintesi", "Sintesi"], ["cat", "Categorie"], ["pers", "Persone"], ["gg", "Giorni"]], sel = SUB.some(x => x[0] === S.dsub) ? S.dsub : "sintesi";
+  const nav = `<div class="dsub" role="tablist" aria-label="Parti della dashboard">${SUB.map(([k, l]) => `<button type="button" role="tab" class="dsub-b${k === sel ? " on" : ""}" aria-selected="${k === sel}" data-az="dsub" data-v="${k}">${l}</button>`).join("")}</div>`;
+  const sez = (t, c, cl = "") => `<section class="dsez${cl}"><h2>${t}</h2>${c}</section>`;
+  const etMedia = st.base === "media" ? "Media al giorno (reale)" : "Budget al giorno (stima)";
+  let h = nav;
+  if (sel === "sintesi") {
+    h += sez("In sintesi", datoRiga("Totale speso", dop(st.totalEUR, rup(st.totalEUR), true)) + datoRiga(etMedia, dop(st.mediaGiorno, rup(st.mediaGiorno), true)) +
+      datoRiga("Previsto a fine viaggio", dop(st.stima, rup(st.stima), true)) + datoRiga("Spese registrate", String(st.numSpese)));
+    if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie", `${dopIn(st.inr.eur, st.inr.orig, false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
+    h += sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
+  } else if (sel === "cat") {
+    h += sez("Per categoria", ciambella(st.perCategoria, st.totalEUR)) + sez("Per luogo", barre(st.perLuogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR));
+  } else if (sel === "pers") {
+    h += sez("Chi ha pagato e chi doveva", pagatoDovuto(st));
+  } else {
+    h += sez("Giorno per giorno", colonne(M.serieGiorni(voci), st.mediaGiorno) + `<p class="nota nota-m">La linea tratteggiata è il ${st.base === "media" ? "tuo valore medio" : "budget al giorno"}. Voli e tour non sono nel grafico.</p>`);
   }
-  h += `<h2>Per luogo</h2>` + barre(st.perLuogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR);
-  h += `<h2>Le spese più alte</h2><div class="lista">${st.top.map(riga).join("")}</div>`;
   return h;
 }
 function render() {
   if (!root || !D.pronto) return;
   try {
-    const voci = D.conti(), st = M.statistiche(voci, { oggi: oggi() }), tot = M.fmtEUR(st.totalEUR);
-    const sotto = st.numSpese ? `${M.fmtEUR(st.mediaGiorno)} al giorno` + (st.stima != null ? ` · stima a fine viaggio ${M.fmtEUR(st.stima)}` : "") : "Nessuna spesa registrata";
+    const voci = D.conti(), st = stat(voci), tot = M.fmtEUR(st.totalEUR);
+    const baseTxt = st.base === "media" ? `in base alla tua media: ${M.fmtEUR(st.mediaGiorno)} al giorno` : `in base a ${M.fmtEUR(st.budget)} al giorno (stima iniziale)`;
     const tabs = [["spese", "Spese"], ["saldi", "Saldi"], ["dash", "Dashboard"]], me = chi();
     const avv = D.persistente ? "" : `<p class="avv-p">${ic("avviso", "g")}Questo telefono non permette di salvare i dati qui. Apri l’app dall’icona sulla Home.</p>`;
     const corpo = S.tab === "spese" ? tabSpese(voci) : S.tab === "saldi" ? tabSaldi(voci) : tabDashboard(voci);
@@ -297,10 +306,11 @@ function render() {
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
       <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>speso in totale</small></div>
-      <p class="sec hero-s">${esc(sotto)}</p>${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(st.totalEUR))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
+      <p class="prev"><span>Previsto a fine viaggio</span><b>≈ ${esc(M.fmtEUR(st.stima))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(st.totalEUR))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
+    caricaMiniature(root);
     const nEl = $(".hero .num>:first-child", root), prec = ULT.spese; ULT.spese = st.totalEUR;
     if (!root.hidden) conta(nEl, prec === undefined ? st.totalEUR : prec, st.totalEUR, M.fmtEUR, 900, "spese");
   } catch (e) { console.log("errore render", e); }
@@ -308,6 +318,7 @@ function render() {
 function azione(az, b) {
   switch (az) {
     case "nuova-spesa": paginaSpesa(null); break;
+    case "dsub": S.dsub = b.dataset.v; render(); break;
     case "sw-elimina": eliminaSwipe(b.dataset.swId); break;
     case "impostazioni": paginaImpostazioni(); break;
     case "filtri": paginaFiltri(); break;
@@ -390,7 +401,12 @@ function mount(el) {
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });
   root.addEventListener("change", e => { if (e.target.name === "st") { S.tab = e.target.value; S.limite = 30; render(); } });
   D.onChange(render);
-  D.init().then(() => { render(); if (!chi()) paginaIdentita(); });
+  function identitaSeServe() {
+    const s = window.Sync ? Sync.stato() : null;
+    if (s && s.configurato && !s.sbloccato) { document.addEventListener("sbloccato", identitaSeServe, { once: true }); return; }   // prima l'accesso
+    if (!chi() && !(s && s.ospite)) paginaIdentita();
+  }
+  D.init().then(() => { render(); identitaSeServe(); });
 }
 
 /* ================= CAMPI COMUNI ================= */
@@ -830,9 +846,11 @@ function paginaImpostazioni() {
   const html = `${topBar("Impostazioni")}<div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}
       <p class="nota nota-m">Ogni modifica porta il nome di chi l’ha fatta.</p></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio rupie ed euro</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio e budget</h2><div class="campi">
       <label class="campo"><span class="req">Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
-      <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p></div></section>
+      <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p>
+      <label class="campo"><span class="req">Budget al giorno per tutti e tre (€)</span><input data-f="budget" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(budget() / 100).replace(".", ","))}"></label>
+      <p class="nota nota-m">Serve per la stima del totale a fine viaggio nei primi giorni. Dopo i primi 3 giorni l’app usa la media di quanto spendete davvero. Voli e tour non contano.</p></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">03</span>Sincronizzazione</h2><div class="campi">
       <div class="dato"><span>Stato</span><b data-sx="stato-breve">—</b></div>
       <button type="button" class="btn s piu-b" data-az="sync-apri">Apri la sincronizzazione</button></div></section>
@@ -855,6 +873,10 @@ function paginaImpostazioni() {
     el.addEventListener("change", async e => {
       if (e.target.name === "chi") { impostaChi(e.target.value); toast(`Ora sei ${nome(e.target.value)}.`); render(); }
       if (e.target.matches("[data-f=luoghi]")) { Luoghi.abilita(e.target.checked); toast(e.target.checked ? "I nomi dei posti sono attivi." : "I nomi dei posti sono spenti."); }
+      if (e.target.matches("[data-f=budget]")) {
+        const v = M.parseImporto(e.target.value); if (v == null || v <= 0) { toast("Budget non valido.", true); return; }
+        if (v !== budget()) { const prima = budget(); await D.impostaK("budget", v, chi() || M.IDS[0], `Budget giornaliero ${M.fmtEUR(prima)} → ${M.fmtEUR(v)}`); toast("Budget aggiornato."); }
+      }
       if (e.target.matches("[data-f=cambio]")) {
         const v = M.parseTasso(e.target.value); if (v == null) { toast("Cambio non valido.", true); return; }
         if (v !== cambio()) { const prima = cambio(); await D.impostaK("cambio", v, chi() || M.IDS[0], `Cambio predefinito ${M.fmtTasso(prima)} → ${M.fmtTasso(v)}`); toast("Cambio aggiornato."); }

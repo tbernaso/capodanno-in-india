@@ -69,6 +69,7 @@
   /* foto: undefined = invariata · null = tolta · { id, data, w, h, thumb? } = nuova
      audio: undefined = invariato · { id, data (ArrayBuffer), mime, dur } = nuovo. Un audio gia' salvato in un ricordo NON si cambia: si puo' solo aggiungere a un ricordo che non ne ha. */
   async function salva(voce, azione, autore, riassunto, dettagli, extra, foto, audio) {
+    if (root.Sync && root.Sync.ospite && root.Sync.ospite()) throw new Error("Questo account è in sola lettura.");   // l'ospite non scrive: i dati che gli arrivano passano da importa()
     const prima = voci.find(v => v.id === voce.id) || null, adesso = Date.now(), v = clona(voce);
     v.version = prima ? (prima.version || 1) + 1 : 1; v.updatedAt = adesso; v.updatedBy = autore;
     if (!prima) { v.createdAt = adesso; v.createdBy = autore; } else { v.createdAt = prima.createdAt; v.createdBy = prima.createdBy; }
@@ -106,6 +107,7 @@
     inCorso.set(id, p); return p;
   }
   async function impostaK(k, valore, autore, riassunto) {
+    if (root.Sync && root.Sync.ospite && root.Sync.ospite()) throw new Error("Questo account è in sola lettura.");
     const v = { valore, updatedAt: Date.now(), by: autore };
     const riga = { id: uuid(), at: Date.now(), tzMin: fusoOra(), author: autore, action: "impostazione", kind: "impostazione", ref: k, summary: riassunto || k, dettagli: [], prima: imp[k] ? clona(imp[k]) : null, dopo: clona(v) };
     await scrivi(["meta", "log"], o => { o.meta.put({ k, v }); o.log.put(riga); }); imp[k] = v; log = log.concat([riga]); avvisa();
