@@ -98,7 +98,7 @@ test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/l
   const quanti = p => luoghi.filter(l => l.precisione === p).length; assert.ok(quanti("alta") >= 25 && quanti("media") >= 10 && quanti("zona") >= 5);
   const doppie = new Set(); for (const l of luoghi) { const k = l.coord.join(","); if (doppie.has(k) && !["l-ghat", "l-aarti", "l-barcavara", "l-yoga", "l-assi"].includes(l.id)) assert.fail(l.id + ": stesse coordinate di un altro luogo"); doppie.add(k); }
 });
-test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 4); assert.match(k.voci[3][1], /Guru Maps/); assert.equal(k.valore, "4 punti"); });
+test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 5); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.equal(k.valore, "5 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
 
 test("foto dei luoghi: il file c'e', e' leggero, e' in cache offline, e c'e' il credito (autore e licenza, o almeno il link alla pagina d'origine)", () => {
   const sw = fs.readFileSync("/mnt/data/app/sw.js", "utf8"), luoghi = Object.values(G).flatMap(g => g.luoghi), conFoto = luoghi.filter(l => l.foto);
@@ -136,4 +136,12 @@ test("Kit: ogni sezione e ogni regola ha un'icona che esiste davvero; le icone n
 test("Kit: nel codice, le spunte «Da chiudere» passano dal database (condivise) e l'hotel ha il link a Google Maps", () => {
   const a = fs.readFileSync("/mnt/data/app/app.js", "utf8"), i = a.indexOf("function agganciaContenuto"), f = a.slice(i, a.indexOf("\nfunction vaiAGiorno", i));
   assert.ok(f.includes("cambiaChiuso(") && !f.includes('store.set("piano.chiusi"')); assert.ok(a.includes("Dati.impostaK(k, nuovo") && a.includes("Apri su Google Maps") && a.includes("Motore.linkHotel"));
+});
+
+test("Kit: icona della sezione senza cerchio (solo contorno), voci con linea a sinistra o icona sottile, niente colori per sezione", () => {
+  const css = fs.readFileSync("/mnt/data/app/app.css", "utf8"), app = fs.readFileSync("/mnt/data/app/app.js", "utf8");
+  const rule = sel => { const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\{([^}]*)\\}", "g")); return m ? m.join(" ") : ""; };
+  const ic = rule(".kit-ic"); assert.ok(ic.length > 10 && !/background|border-radius|box-shadow/.test(ic), "l'icona della sezione non deve avere un cerchio: " + ic);
+  assert.match(rule(".kit-bar"), /width:3px/); assert.match(rule(".kit-v"), /color:var\(--sec-dk\)/); assert.ok(!/background/.test(rule(".kit-v")));
+  assert.ok(app.includes("kit-bar") && app.includes("Motore.kitSegno")); assert.ok(!/\.kit-i\[data-k=/.test(css));
 });

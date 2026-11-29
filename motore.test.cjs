@@ -284,3 +284,7 @@ test("Kit: icone, link degli hotel (Google Maps) e chiavi delle spunte «Da chiu
   assert.equal(I("k-regole", "Foto", { i: "camera" }), "camera"); assert.equal(I("k-regole", "Foto", { i: "inesistente" }, "persone"), "persone");
   for (const n of M.ICONE_KIT) assert.match(n, /^[a-z]+$/);
 });
+
+test("Kit: l'icona di una voce si mostra solo se diversa da quella della sezione (altrimenti c'e' la linea)", () => {
+  assert.equal(M.kitSegno("aereo", "aereo"), null); assert.equal(M.kitSegno("letto", "treno"), "treno"); assert.equal(M.kitSegno("letto", ""), null); assert.equal(M.kitSegno("letto", null), null); assert.equal(M.kitSegno(undefined, "treno"), "treno");
+});

@@ -391,9 +391,10 @@ async function migraChiusi() {
 if (window.Dati) { Dati.onChange(aggiornaVisti); Dati.init().then(() => { aggiornaVisti(); migraChiusi().catch(e => console.log("migra", e)); }); }
 
 const iconaSez = id => (P.kitIcone && P.kitIcone[id]) || "info";
+const segnoVoce = (sez, t, ex) => { const s = Motore.kitSegno(iconaSez(sez), Motore.kitIcona(sez, t, ex, iconaSez(sez))); return s ? `<i class="kit-v">${ic(s)}</i>` : `<i class="kit-bar" aria-hidden="true"></i>`; };
 const kitVoce = (sez, v) => {
   const t = v[0], d = v[1], ex = v[2] && typeof v[2] === "object" ? v[2] : {}, url = sez === "k-hotel" ? Motore.linkHotel(t, ex) : null;
-  return `<li><i class="kit-v">${ic(Motore.kitIcona(sez, t, ex, iconaSez(sez)))}</i><div><b>${esc(t)}</b><span>${esc(d)}</span>${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
+  return `<li>${segnoVoce(sez, t, ex)}<div><b>${esc(t)}</b><span>${esc(d)}</span>${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
 };
 function kit() {
   const ris = (window.Sync && Sync.riservato) ? Sync.riservato() : {};

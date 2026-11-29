@@ -190,6 +190,8 @@
     for (const [re, ic] of KIT_REGOLE) if (re.test(t)) return ic;
     return ok(fallback) ? fallback : "info";
   }
+  /* a sinistra di ogni voce del Kit: se la sua icona e' uguale a quella della sezione non si mostra (c'e' una linea); se e' diversa si mostra, in piccolo e sottile */
+  const kitSegno = (padre, icona) => icona && icona !== padre ? icona : null;
   /* hotel: «Citta · Nome» -> ricerca su Google Maps (apre la scheda dell'attivita'); con un indirizzo preciso nella voce ({u}, solo https) si usa quello */
   const urlSicuro = u => typeof u === "string" && /^https:\/\/[^\s]+$/.test(u) ? u : null;
   function linkHotel(titolo, extra) {
@@ -473,7 +475,7 @@
     return out;
   }
 
-  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, linkHotel, chiaveChiuso,
+  const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, kitSegno, linkHotel, chiaveChiuso,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
     msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;

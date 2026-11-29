@@ -124,7 +124,7 @@ details[open]>summary .ico::after{transform:rotate(0)}
 .kit h2{margin:10px var(--m) 24px;font-size:30px;line-height:1.05;letter-spacing:-.045em}
 .kit-i{margin:0 var(--m);border-bottom:1px solid var(--line-dk)}
 .kit-i:first-of-type{border-top:2px solid var(--paper)}
-.kit-i>summary{list-style:none;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;column-gap:14px;align-items:center;padding:16px 0;min-height:72px;cursor:pointer}
+.kit-i>summary{list-style:none;display:grid;grid-template-columns:32px minmax(0,1fr) 44px;column-gap:14px;align-items:center;padding:16px 0;min-height:72px;cursor:pointer}
 .kit-i>summary::-webkit-details-marker{display:none}
 .kit-i .ktit{display:block;font-size:22px;font-weight:700;letter-spacing:-.035em;line-height:1.1}
 .kit-i .kval{display:block;color:var(--sec-dk);font-size:var(--t-sec);margin-top:4px}
@@ -688,25 +688,16 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 .lg-cred li b{color:var(--ink)}
 .lg-cred li a{color:var(--aink);overflow-wrap:anywhere}
 
-/* ===== v31: Kit con le icone, hotel su Google Maps, «Da chiudere» condiviso ===== */
-.kit-ic,.kit-v{display:grid;place-items:center;border-radius:50%;background:var(--kt,#fff);color:var(--kc,var(--ink));font-style:normal;flex:none}
-.kit-ic{width:44px;height:44px}
-.kit-ic .i{width:24px;height:24px}
-.kit-v{width:36px;height:36px;margin-top:1px}
-.kit-v .i{width:20px;height:20px}
-.kit-c li{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:14px;padding:14px 0}
+/* ===== v32: Kit. Icona della sezione: solo contorno chiaro, senza cerchio. Voci: una linea a sinistra, oppure (se l'icona e' diversa da quella della sezione) un'icona piccola e sottile ===== */
+.kit-ic{display:grid;place-items:center;width:32px;height:32px;color:var(--paper);font-style:normal;flex:none}
+.kit-ic .i{width:28px;height:28px;stroke-width:1.5}
+.kit-c li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:14px;padding:14px 0}
+.kit-bar{display:block;justify-self:center;align-self:stretch;width:3px;border-radius:2px;background:var(--saffron)}
+.kit-v{display:grid;place-items:start center;width:24px;color:var(--sec-dk);font-style:normal}
+.kit-v .i{width:20px;height:20px;stroke-width:1.1}
 .kit-c li b{font-size:17px;color:var(--paper);margin-bottom:3px}
 .kit-c li span{display:block;font-size:var(--t-body);line-height:1.35;color:var(--sec-dk)}
 .kit-lk{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-tap);margin-top:8px;padding:0 16px;border-radius:999px;background:var(--paper);color:var(--ink);font-size:15px;font-weight:700;text-decoration:none}
 .kit-lk .i{width:18px;height:18px}
-.kit-i[data-k=k-voli]{--kc:#2B30C4;--kt:#DDDDF3}
-.kit-i[data-k=k-hotel]{--kc:#C44A00;--kt:#FFE2C7}
-.kit-i[data-k=k-incluso]{--kc:#1B7F4B;--kt:#D9F0E1}
-.kit-i[data-k=k-escluso]{--kc:#B3261E;--kt:#F9D9D6}
-.kit-i[data-k=k-pagamenti]{--kc:#8A5A00;--kt:#F9E3A3}
-.kit-i[data-k=k-condizioni]{--kc:#B51F5B;--kt:#FDDBE8}
-.kit-i[data-k=k-pratico]{--kc:#121212;--kt:#E3E0D8}
-.kit-i[data-k=k-regole]{--kc:#2B30C4;--kt:#DDDDF3}
-.kit-i[data-k=k-aperti]{--kc:#C44A00;--kt:#FFE2C7}
 .chiudere small{display:block;margin-top:2px;font-size:13px;color:var(--saffron)}
 .chiudere small:empty{display:none}
