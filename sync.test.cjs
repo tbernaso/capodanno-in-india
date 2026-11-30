@@ -325,3 +325,34 @@ test("prezzo del tour: l'impostazione arriva agli altri telefoni, non all'ospite
   await a.D.impostaK("tour", 327000, T, "Prezzo del tour"); await a.sync(); await b.sync(); assert.equal(b.D.imp("tour"), 327000);
   const O = await telefono(srv).avvia(); await entraOspite(O); assert.equal(O.D.imp("tour"), undefined);
 }));
+
+test("elimina per sempre: voce, foto, audio e cronologia spariscono su tutti i telefoni (anche su uno nuovo); solo Tommaso, solo se gia' eliminata; resta una riga senza contenuto", () => conServer(async srv => {
+  const a = await telefono(srv).avvia(), b = await telefono(srv).avvia(); await a.entra(); await b.entra();
+  await a.D.salva(ricordo(a, "rp1", { title: "Segreto", text: "Testo privato" }), "crea", T, "Nuovo ricordo «Segreto»", ["Testo privato"], undefined, ft("fp1"), au("ap1", 5000, 3));
+  await a.D.salva(spesa(a, "sp1", 7000), "crea", G, "Cena", []);
+  await a.sync(); await b.sync(); assert.ok(await b.D.foto("fp1")); assert.ok(await b.D.audio("ap1")); assert.ok(b.D.log().some(e => e.ref === "rp1"));
+  await assert.rejects(a.D.eliminaPerSempre("rp1", T), /Prima elimina/);
+  await a.D.salva(Object.assign({}, plain(a.D.voci().find(v => v.id === "rp1")), { deleted: true }), "elimina", T, "Eliminato", []);
+  await assert.rejects(a.D.eliminaPerSempre("rp1", G), /Solo Tommaso/);
+  await a.sync(); await b.sync(); assert.equal(b.D.voci().find(v => v.id === "rp1").deleted, true);
+  const t = await a.D.eliminaPerSempre("rp1", T); assert.equal(t.purged, true); assert.ok(t.version >= 1000); assert.equal(t.title, ""); assert.equal(t.text, "");
+  assert.equal(a.D.ricordi().length, 0); assert.equal(await a.D.foto("fp1"), null); assert.equal(await a.D.audio("ap1"), null); assert.ok(!a.D.log().some(e => e.ref === "rp1")); assert.ok(a.D.log().some(e => e.action === "elimina-per-sempre" && e.dopo === null && e.ref === ""));
+  await assert.rejects(a.D.salva(Object.assign({}, plain(t), { deleted: false }), "ripristina", T, "x", []), /per sempre/);
+  await a.sync(); await b.sync();
+  const rb = b.D.voci().find(v => v.id === "rp1"); assert.equal(rb.purged, true); assert.equal(b.D.ricordi().length, 0); assert.equal(await b.D.foto("fp1"), null); assert.equal(await b.D.audio("ap1"), null);
+  assert.ok(!b.D.log().some(e => e.ref === "rp1")); assert.ok(b.D.log().some(e => e.action === "elimina-per-sempre"));
+  const riga = srv.S.t.voci.get("rp1"); assert.ok(riga, "manca l'impronta sul server"); const txt = JSON.stringify(riga); assert.ok(!txt.includes("Segreto") && !txt.includes("Testo privato"), "contenuto ancora sul server");
+  assert.equal(b.D.conti().filter(v => v.id === "sp1").length, 1); assert.equal(b.D.conti().length, 1);
+  const c = await telefono(srv).avvia(); await c.entra(); assert.equal(c.D.ricordi().length, 0); assert.ok(!c.D.log().some(e => e.ref === "rp1")); assert.equal(await c.D.foto("fp1"), null);
+  const O = await telefono(srv).avvia(); await entraOspite(O); assert.equal(O.D.ricordi().length, 0);
+}));
+test("elimina per sempre: una modifica fatta offline da un altro telefono non riporta la voce in vita; il backup non la riporta", () => conServer(async srv => {
+  const a = await telefono(srv).avvia(), b = await telefono(srv).avvia(); await a.entra(); await b.entra();
+  await a.D.salva(spesa(a, "sp2", 5000), "crea", G, "Spesa", []); await a.sync(); await b.sync();
+  const vA = plain(a.D.voci().find(v => v.id === "sp2")); await a.D.salva(Object.assign({}, vA, { deleted: true }), "elimina", T, "x", []);
+  await b.D.salva(Object.assign({}, plain(b.D.voci().find(v => v.id === "sp2")), { description: "modificata da B, offline" }), "modifica", Dv, "x", []);
+  await a.D.eliminaPerSempre("sp2", T); const backup = plain(await a.D.esporta());
+  await a.sync(); await b.sync(); await a.sync();
+  assert.equal(a.D.voci().find(v => v.id === "sp2").purged, true); assert.equal(b.D.voci().find(v => v.id === "sp2").purged, true); assert.equal(b.D.conti().length, 0);
+  const c = await telefono(srv).avvia(); await c.D.importa(backup); assert.equal(c.D.conti().length, 0); assert.equal(c.D.voci().find(v => v.id === "sp2").purged, true);
+}));

@@ -153,7 +153,7 @@ function apriDettaglio(id) {
   corpo += `<h2>Chi l’ha scritto</h2>` + datoRiga("Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
   const html = `${topBar("Ricordo")}<div class="corpo-d">${corpo}
-    ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questo ricordo</button>` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questo ricordo</button>`}</div>
+    ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questo ricordo</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questo ricordo</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => {
     caricaMiniature(el); if (v.audio) caricaAudio(el, v);
@@ -171,7 +171,11 @@ function apriDettaglio(id) {
         if (az === "foto-grande") apriFotoGrande(v.photo.id, titoloRicordo(v));
         else if (az === "modifica") { chiudi(el); paginaRicordo(v); }
         else if (az === "elimina") { if (!confirm("Eliminare questo ricordo? Resta nel registro e si può ripristinare.")) return; await D.salva(Object.assign({}, v, { deleted: true }), "elimina", me, `Eliminato «${M.anteprimaRicordo(v)}»`, []); toast("Ricordo eliminato."); chiudiTutte(); }
-        else if (az === "ripristina") { await D.salva(Object.assign({}, v, { deleted: false }), "ripristina", me, `Ripristinato «${M.anteprimaRicordo(v)}»`, []); toast("Ricordo ripristinato."); apriDettaglio(id); }
+        else if (az === "elimina-sempre") {
+        if (chi() !== "tommaso") return; if (!confirm("Eliminare PER SEMPRE questo ricordo? Sparisce anche dagli altri telefoni, con foto, audio e cronologia. Non si può annullare.")) return;
+        try { await D.eliminaPerSempre(id, "tommaso"); toast("Eliminato per sempre."); chiudiTutte(); } catch (e) { toast(e.message || "Non riesco a eliminare.", true); }
+      }
+      else if (az === "ripristina") { await D.salva(Object.assign({}, v, { deleted: false }), "ripristina", me, `Ripristinato «${M.anteprimaRicordo(v)}»`, []); toast("Ricordo ripristinato."); apriDettaglio(id); }
         else if (az === "pos-ora") {
           b.disabled = true; b.textContent = "Cerco la posizione…"; const p = await posizione({ forza: true });
           if (!p) { toast("Posizione non disponibile.", true); b.disabled = false; b.textContent = "Aggiungi la posizione attuale"; return; }

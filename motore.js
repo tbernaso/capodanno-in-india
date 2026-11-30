@@ -323,6 +323,7 @@
     return out;
   }
   function aVince(a, b) {
+    if (!!a.purged !== !!b.purged) return !!a.purged;                                  // «eliminata per sempre» vince su qualsiasi modifica
     if ((a.version || 0) !== (b.version || 0)) return (a.version || 0) > (b.version || 0);
     if ((a.updatedAt || 0) !== (b.updatedAt || 0)) return (a.updatedAt || 0) > (b.updatedAt || 0);
     return true;

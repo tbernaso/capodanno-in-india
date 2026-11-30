@@ -18,6 +18,7 @@ const ls = {
   set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { root.localStorage.removeItem(k); } catch {} }
 };
+const estensioni = [];          // moduli aggiuntivi (documenti): ognuno puo' avere giro(api), attesa(), esci()
 const vuoto = () => ({ voci: {}, log: {}, imp: {}, media: {}, curVoci: null, curLog: null, ultimaOk: 0 });
 let sess = ls.get(CH_SESS), sy = Object.assign(vuoto(), ls.get(CH_STATO) || {});
 /* Ruolo: lo decide chi amministra il progetto (app_metadata.ruolo dell'account) e viaggia nel token di accesso. "ospite" = sola lettura, solo Piano e Diario.
@@ -101,7 +102,7 @@ function mediaElenco() {
   return out;
 }
 const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id));
-const calcolaAttesa = () => ospite() ? 0 : voceAttesa().length + logAttesa().length + impAttesa().length + mediaAttesa().length;
+const calcolaAttesa = () => ospite() ? 0 : voceAttesa().length + logAttesa().length + impAttesa().length + mediaAttesa().length + estensioni.reduce((n, x) => n + (x.attesa ? x.attesa() : 0), 0);
 const configurato = () => !!(cfg.url && cfg.anonKey);
 
 /* ---------- scaricare ---------- */
@@ -236,6 +237,8 @@ async function giro() {
   await giroMedia();
   if (ospite()) return;                                   // sola lettura: da qui in poi si manderebbe qualcosa
   await inviaVoci(); await inviaLog(); await inviaImp();
+  const api = { chiama: conToken, errServer, ErroreServer, giaEsiste, nonTrovato, T_FILE };
+  for (const x of estensioni) if (x.giro) await x.giro(api);
 }
 
 /* ---------- stato ---------- */
@@ -278,7 +281,7 @@ async function accedi(email, password) {
     return { ok: false, errore: `Il servizio non risponde (${r.status}). Riprova più tardi.` };
   } catch (e) { return { ok: false, errore: "Nessuna rete: riprova quando sei collegato." }; }
 }
-function esci() { sess = null; ls.del(CH_SESS); ls.del(CH_SBL); ls.del(CH_RUOLO); ls.del(CH_RIS); st.stato = "attesa"; st.errore = ""; pubblica(); }       // l'app si richiude e il Kit riservato esce dal telefono; ricordi e spese restano
+function esci() { for (const x of estensioni) { try { if (x.esci) Promise.resolve(x.esci()).catch(() => {}); } catch {} } sess = null; ls.del(CH_SESS); ls.del(CH_SBL); ls.del(CH_RUOLO); ls.del(CH_RIS); st.stato = "attesa"; st.errore = ""; pubblica(); }       // l'app si richiude e il Kit riservato esce dal telefono; ricordi e spese restano
 
 /* ---------- avvio automatico ---------- */
 const online = () => !(root.navigator && root.navigator.onLine === false);
@@ -308,6 +311,6 @@ function configura(c) {
   if (configurato()) { st.stato = "attesa"; avviaAuto(); } else st.stato = "off";
   pubblica();
 }
-root.Sync = { configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile } };
+root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile } };
 if (root.SYNC_CONFIG) configura(root.SYNC_CONFIG);
 })(typeof window !== "undefined" ? window : globalThis);

@@ -198,13 +198,13 @@ function creditiHtml(g) {
 }
 function luoghiCorpo(sel) {
   const G = window.GUIDA || {}, ix = P.tappe.findIndex(t => t.id === sel), t = P.tappe[ix], g = G[t.id];
-  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}</div>`;
+  const avv = g && window.UIKit && UIKit.infoBtn ? UIKit.infoBtn("Come leggere le schede", g.avviso.replace(/\.\s+(?=[«A-ZÀ-Ý])/g, ".\n").split("\n")) : "";   // niente lookbehind: su iPhone piu' vecchi non si carica
+  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}${avv}</div>`;
   let corpo;
   if (!g) corpo = `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
   else {
     const sez = LIVELLI.map(([k, nome]) => { const l = g.luoghi.filter(x => x.livello === k); return l.length ? `<h3 class="cap-s">${nome} <span>${l.length}</span></h3>${l.map(luogoHtml).join("")}` : ""; }).join("");
     corpo = `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
-      <p class="avv-p">${ic("avviso", "g")}<span>${esc(g.avviso)}</span></p>
       <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${sez}</section>`;
   }
   const nx = P.tappe[ix + 1], prossima = nx ? `<button type="button" class="btn s lg-next" data-lgt="${esc(nx.id)}">Prossima tappa: ${esc(LG_ETI[nx.id] || nx.nome)}</button>` : "";
@@ -394,7 +394,8 @@ const iconaSez = id => (P.kitIcone && P.kitIcone[id]) || "info";
 const segnoVoce = (sez, t, ex) => { const s = Motore.kitSegno(iconaSez(sez), Motore.kitIcona(sez, t, ex, iconaSez(sez))); return s ? `<i class="kit-v">${ic(s)}</i>` : `<i class="kit-bar" aria-hidden="true"></i>`; };
 const kitVoce = (sez, v) => {
   const t = v[0], d = v[1], ex = v[2] && typeof v[2] === "object" ? v[2] : {}, url = sez === "k-hotel" ? Motore.linkHotel(t, ex) : null;
-  return `<li>${segnoVoce(sez, t, ex)}<div><b>${esc(t)}</b><span>${esc(d)}</span>${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
+  const et = ex.t ? `<em class="kit-et${ex.k === "av" ? " av" : ""}">${esc(ex.t)}</em>` : "";
+  return `<li>${segnoVoce(sez, t, ex)}<div>${et}<b>${esc(t)}</b><span>${esc(d)}</span>${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
 };
 function kit() {
   const ris = (window.Sync && Sync.riservato) ? Sync.riservato() : {};
@@ -417,7 +418,7 @@ function kit() {
   const guard = `<section class="guard"><div class="k">Come guardiamo</div><h2>Fotografiamo da ospiti.</h2>
     ${f ? `<figure><div class="ph"><img loading="lazy" src="${esc(f.src)}" alt="${esc(f.alt)}"></div><figcaption>${esc(f.didascalia)}</figcaption></figure>` : ""}
     <ol class="regole">${P.regole.map(([t, d]) => `<li><div><b>${esc(t)}</b><span>${esc(d)}</span></div></li>`).join("")}</ol></section>`;
-  return `<section class="kit"><div class="k">Il kit</div><h2>Le cose da sapere, prima di partire.</h2>${ordine.map(voce).join("")}</section>` + guard;
+  return `<section class="kit"><div class="k">Il kit</div><h2>Le cose da sapere, prima di partire.</h2>${ordine.map(k => voce(k) + (k.id === "k-voli-regole" && window.DocumentiUI ? DocumentiUI.html() : "")).join("")}</section>` + guard;
 }
 
 function renderPiano() {
@@ -442,6 +443,7 @@ function agganciaContenuto() {
   pc.querySelectorAll(".lg-nav [data-lgt]").forEach(b => b.addEventListener("click", () => cambiaTappaLuoghi(b.dataset.lgt, false)));
   agganciaLuoghi(pc); centraPillola(false);
   aggiornaVisti();
+  if (window.DocumentiUI) DocumentiUI.aggancia(pc);
   pc.querySelectorAll("[data-chiuso]").forEach(c => c.addEventListener("change", () => { const b = c.closest("label").querySelector("b"); cambiaChiuso(c.dataset.chiuso, c.checked, b ? b.textContent : c.dataset.chiuso); }));
 }
 function vaiAGiorno(id) {

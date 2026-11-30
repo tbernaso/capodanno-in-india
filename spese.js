@@ -88,7 +88,7 @@ function chiudi(el, subito) {
   el.addEventListener("animationend", e => { if (e.target === el) via(); });
   setTimeout(via, 500);                                              // rete di sicurezza se l'evento non arriva
 }
-function chiudiTutte(subito) { [...pagine].forEach(p => chiudi(p, subito)); }
+function chiudiTutte(subito) { [...pagine].forEach(p => chiudi(p, subito)); chiudiInfo(true); }
 const topBar = (titolo, chiudibile = true) => `<div class="top">${chiudibile ? `<button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi">${ic("chiudi")}</button>` : `<span></span>`}<span class="marchio"><span>${esc(titolo)}</span></span><span class="vc"></span></div>`;
 const datoRiga = (k, v) => `<div class="dato"><span>${k}</span><b>${v}</b></div>`;
 
@@ -797,11 +797,10 @@ function posHtml(v) {
   if (!v.pos) return datoRiga("Posizione", "mancante") + `<button type="button" class="btn s piu-b" data-az="pos-ora">Aggiungi la posizione attuale</button>`;
   const p = v.pos;
   return datoRiga("Posizione", `${luogoSpan(p)}<small class="sec bl">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ${p.fonte === "luogo" ? "posizione del luogo, non del telefono" : `±${Math.round(p.acc)} m${p.age != null ? " · posizione di " + M.fmtEta(p.age) + (p.age > M.SOGLIA_FIX ? " (vecchia)" : "") : ""}`}</small>`) +
-    (M.linkMappa(p.lat, p.lon) ? `<a class="lnk" href="${esc(M.linkMappa(p.lat, p.lon, M.zoomPos(p.acc)))}">${ic("link", "g")}Apri in Guru Maps</a>` : "") +
-    `<a class="lnk" href="${esc(M.linkMappaWeb(p.lat, p.lon) || "")}" target="_blank" rel="noopener">${ic("link", "g")}Apple Mappe (serve la rete)</a>`;
+    (M.linkMappa(p.lat, p.lon) ? `<a class="btn s piu-b" href="${esc(M.linkMappa(p.lat, p.lon, M.zoomPos(p.acc)))}">${ic("posizione")}Apri in Guru Maps</a>` : "");
 }
 function apriDettaglio(id) {
-  const v = D.voci().find(x => x.id === id); if (!v) return;
+  const v = D.voci().find(x => x.id === id); if (!v || v.purged) return;
   chiudiTutte(true);
   const s = v.kind === "settlement", tot = M.fmtEUR(v.amountEUR);
   let corpo = `<section class="hero"><div class="kk"><span>${s ? "Rimborso" : esc(catLabel(v.category))}</span><span>${v.deleted ? "eliminata" : "versione " + v.version}</span></div>
@@ -817,7 +816,7 @@ function apriDettaglio(id) {
   corpo += `<h2>Chi l’ha inserita</h2>` + datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
   const html = `${topBar(s ? "Rimborso" : "Spesa")}<div class="corpo-d">${corpo}
-    ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questa voce</button>` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questa voce</button>`}</div>
+    ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questa voce</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questa voce</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => { caricaMiniature(el);
     el.addEventListener("change", async e => {
@@ -833,6 +832,10 @@ function apriDettaglio(id) {
       if (az === "foto-grande") apriFotoGrande(v.photo.id, titoloVoce(v));
       else if (az === "modifica") { chiudi(el); s ? paginaRimborso(null, v) : paginaSpesa(v); }
       else if (az === "elimina") { if (!confirm("Eliminare questa voce? Resta nel registro e si può ripristinare.")) return; await D.salva(Object.assign({}, v, { deleted: true }), "elimina", me, `Eliminata «${titoloVoce(v)}»`, []); toast("Voce eliminata."); chiudiTutte(); }
+      else if (az === "elimina-sempre") {
+        if (chi() !== "tommaso") return; if (!confirm("Eliminare PER SEMPRE questa voce? Sparisce anche dagli altri telefoni, con foto e cronologia. Non si può annullare.")) return;
+        try { await D.eliminaPerSempre(id, "tommaso"); toast("Eliminata per sempre."); chiudiTutte(); } catch (e) { toast(e.message || "Non riesco a eliminare.", true); }
+      }
       else if (az === "ripristina") { await D.salva(Object.assign({}, v, { deleted: false }), "ripristina", me, `Ripristinata «${titoloVoce(v)}»`, []); toast("Voce ripristinata."); apriDettaglio(id); }
       else if (az === "pos-ora") { b.disabled = true; b.textContent = "Cerco la posizione…"; const p = await posizione(); if (!p) { toast("Posizione non disponibile.", true); b.disabled = false; b.textContent = "Aggiungi la posizione attuale"; return; } await D.salva(Object.assign({}, v, { pos: p }), "posizione", me, "Posizione aggiunta", ["Posizione aggiunta (quella attuale del telefono)"]); toast("Posizione aggiunta."); apriDettaglio(id); }
     } catch (err) { console.log(err); toast("Operazione non riuscita: " + (err.message || err), true); }
@@ -878,32 +881,25 @@ async function condividi(files) {
 function paginaImpostazioni() {
   const me = chi(), voci = D.conti(), nDemo = D.voci().filter(v => v.demo).length;
   const html = `${topBar("Impostazioni")}<div class="forma">
-    <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}
-      <p class="nota nota-m">Ogni modifica porta il nome di chi l’ha fatta.</p></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio e budget</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei${infoBtn("Chi sei", ["Ogni modifica porta il nome di chi l’ha fatta."])}</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}</div></section>
+    <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cambio e budget${infoBtn("Cambio, budget e tour", [["Cambio", "È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio."], ["Budget al giorno", "Serve per la stima del totale a fine viaggio nei primi giorni. Dopo i primi 3 giorni l’app usa la media di quanto spendete davvero. Voli e tour non contano."], ["Prezzo del tour", "Serve alla previsione: dal prezzo toglie quello che hai già registrato come «Tour e anticipi» e somma il resto da pagare. Scrivi le cifre senza il punto delle migliaia. Lascia vuoto per non contarlo."]])}</h2><div class="campi">
       <label class="campo"><span class="req">Rupie per 1 euro</span><input data-f="cambio" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(cambio()).replace(".", ","))}"></label>
-      <p class="nota nota-m">È il cambio unico per tutte le nuove spese in rupie: nelle spese non si scrive più. Quelle già salvate tengono il loro cambio.</p>
       <label class="campo"><span class="req">Budget al giorno per tutti e tre (€)</span><input data-f="budget" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(String(budget() / 100).replace(".", ","))}"></label>
-      <p class="nota nota-m">Serve per la stima del totale a fine viaggio nei primi giorni. Dopo i primi 3 giorni l’app usa la media di quanto spendete davvero. Voli e tour non contano.</p>
-      <label class="campo"><span>Prezzo del tour per tutti e tre (€)</span><input data-f="tour" type="text" inputmode="decimal" autocomplete="off" placeholder="Non indicato" value="${tourTot() ? esc(inpVal(tourTot()).replace(".", ",")) : ""}"></label>
-      <p class="nota nota-m">Serve alla previsione: dal prezzo toglie quello che hai già registrato come «Tour e anticipi» e somma il resto da pagare. Scrivi le cifre senza il punto delle migliaia. Lascia vuoto per non contarlo.</p></div></section>
+      <label class="campo"><span>Prezzo del tour per tutti e tre (€)</span><input data-f="tour" type="text" inputmode="decimal" autocomplete="off" placeholder="Non indicato" value="${tourTot() ? esc(inpVal(tourTot()).replace(".", ",")) : ""}"></label></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix">03</span>Sincronizzazione</h2><div class="campi">
       <div class="dato"><span>Stato</span><b data-sx="stato-breve">—</b></div>
       <button type="button" class="btn s piu-b" data-az="sync-apri">Apri la sincronizzazione</button></div></section>
-    ${window.Luoghi ? `<section class="blocco"><h2 class="sez"><span class="ix">04</span>Nome dei luoghi</h2><div class="campi">
-      <div class="opz-w"><label class="opz"><input type="checkbox" data-f="luoghi"${Luoghi.attivo ? " checked" : ""}><span>Mostra il nome dei posti</span></label></div>
-      <p class="nota nota-m">Quando c’è la rete, l’app chiede a OpenStreetMap il nome del posto (monumento, quartiere, città) e se lo ricorda. Invia solo la posizione, arrotondata a circa 10 metri: mai il testo dei ricordi né i nomi. Senza rete, o con questa opzione spenta, vedi la città più vicina.</p></div></section>` : ""}
-    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati</h2><div class="campi">
+    ${window.Luoghi ? `<section class="blocco"><h2 class="sez"><span class="ix">04</span>Nome dei luoghi${infoBtn("Nome dei luoghi", ["Quando c’è la rete, l’app chiede a OpenStreetMap il nome del posto (monumento, quartiere, città) e se lo ricorda. Invia solo la posizione, arrotondata a circa 10 metri: mai il testo dei ricordi né i nomi. Senza rete, o con questa opzione spenta, vedi la città più vicina."])}</h2><div class="campi">
+      <div class="opz-w"><label class="opz"><input type="checkbox" data-f="luoghi"${Luoghi.attivo ? " checked" : ""}><span>Mostra il nome dei posti</span></label></div></div></section>` : ""}
+    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati${infoBtn("Dati e copie di sicurezza", ["I dati restano sempre su questo telefono e la sincronizzazione ne tiene una copia online. In più, per fare una copia di sicurezza o unire i telefoni a mano: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente."])}</h2><div class="campi">
       ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}
-      <p class="avv-p">${ic("avviso", "g")}I dati restano sempre su questo telefono e la sincronizzazione ne tiene una copia online. In più, per fare una copia di sicurezza o unire i telefoni a mano: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente.</p>
       <button type="button" class="btn s piu-b" data-az="csv">Esporta i dati in CSV</button>
       <button type="button" class="btn s piu-b" data-az="backup">Esporta il backup completo</button>
       <label class="btn s piu-b" for="imp-file">Importa un backup</label><input class="sr" type="file" id="imp-file" accept=".json,application/json,text/plain">
       <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">06</span>Dati d’esempio</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix">06</span>Dati d’esempio${infoBtn("Dati d’esempio", ["Servono per provare l’app: non vengono sincronizzati e si tolgono tutti insieme."])}</h2><div class="campi">
       <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
       <button type="button" class="btn s piu-b" data-az="demo-ric">Inserisci ricordi d’esempio</button>
-      <p class="nota nota-m">Servono per provare l’app: non vengono sincronizzati e si tolgono tutti insieme.</p>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section></div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {
@@ -931,7 +927,7 @@ function paginaImpostazioni() {
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, data = M.giornoChiave(Date.now(), tz());
       try {
         if (az === "registro") paginaRegistro();
-        else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci())], ["rimborsi", M.csvRimborsi(D.voci())], ["saldi", M.csvSaldi(D.voci())], ["registro", M.csvLog(D.log())], ["ricordi", M.csvRicordi(D.ricordi())]].map(([n, t]) => ({ nome: `capodanno-in-india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
+        else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci().filter(v => !v.purged))], ["rimborsi", M.csvRimborsi(D.voci().filter(v => !v.purged))], ["saldi", M.csvSaldi(D.voci().filter(v => !v.purged))], ["registro", M.csvLog(D.log())], ["ricordi", M.csvRicordi(D.ricordi())]].map(([n, t]) => ({ nome: `capodanno-in-india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
         else if (az === "backup") { const r = await condividi([{ nome: `capodanno-in-india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(await D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
         else if (az === "demo") { const n = await inserisciDemo(); toast(n ? `Inserite ${n} voci d’esempio.` : "Le voci d’esempio ci sono già."); chiudi(el); }
         else if (az === "demo-ric") { const n = await inserisciRicordiDemo(); toast(n ? `Inseriti ${n} ricordi d’esempio.` : "I ricordi d’esempio ci sono già."); chiudi(el); }
@@ -1029,7 +1025,31 @@ function transizione(box, fn) {
   }, 140);
 }
 function anima(el) { if (!el || riduciMov()) return; el.classList.remove("tr-in"); void el.offsetWidth; el.classList.add("tr-in"); setTimeout(() => el.classList.remove("tr-in"), 450); }
-window.UIKit = { transizione, anima, luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
+/* ===== Note informative: un'icona piccola e tonda; al tocco il testo si apre in una finestra (si chiude con la X, toccando fuori o con Esc) ===== */
+const infoBtn = (titolo, par) => `<button type="button" class="info-b" data-info="${esc(JSON.stringify({ t: titolo, p: par }))}" aria-label="${esc("Informazioni: " + titolo)}" aria-haspopup="dialog"><span aria-hidden="true">i</span></button>`;
+let modaleEl = null, modaleFuoco = null;
+function tastiInfo(e) {
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); chiudiInfo(); }
+  else if (e.key === "Tab" && modaleEl) { e.preventDefault(); const b = modaleEl.querySelector("button"); if (b) b.focus(); }
+}
+function chiudiInfo(subito) {
+  const el = modaleEl; if (!el) return; modaleEl = null;
+  document.removeEventListener("keydown", tastiInfo, true); document.body.classList.remove("blocca-m");
+  const f = modaleFuoco; modaleFuoco = null; if (f && f.isConnected) { try { f.focus({ preventScroll: true }); } catch {} }
+  if (subito || riduciMov()) { el.remove(); return; }
+  el.classList.add("esce"); setTimeout(() => el.remove(), 200);
+}
+function apriInfo(d, da) {
+  if (modaleEl) chiudiInfo(true);
+  const par = (Array.isArray(d.p) ? d.p : [d.p]).filter(Boolean).map(x => Array.isArray(x) ? `<p><b>${esc(x[0])}</b>${esc(x[1])}</p>` : `<p>${esc(x)}</p>`).join("");
+  const el = document.createElement("div"); el.className = "modale"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "modale-t");
+  el.innerHTML = `<div class="modale-c"><div class="modale-h"><h2 id="modale-t">${esc(d.t)}</h2><button type="button" class="cerchio" data-az-info="chiudi" aria-label="Chiudi">${ic("chiudi")}</button></div><div class="modale-b">${par}</div></div>`;
+  el.addEventListener("click", e => { if (e.target === el || e.target.closest("[data-az-info=chiudi]")) chiudiInfo(); });
+  modaleFuoco = da || document.activeElement; document.body.appendChild(el); document.body.classList.add("blocca-m"); modaleEl = el;
+  document.addEventListener("keydown", tastiInfo, true); const b = el.querySelector("button"); if (b) b.focus({ preventScroll: true });
+}
+document.addEventListener("click", e => { const b = e.target.closest(".info-b"); if (!b) return; e.preventDefault(); let d = null; try { d = JSON.parse(b.dataset.info); } catch {} if (d && d.t) apriInfo(d, b); });
+window.UIKit = { infoBtn, info: apriInfo, transizione, anima, luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
 document.addEventListener("sezione", e => { if (e.detail === "spese" && ULT.spese !== undefined) conta($(".hero .num>:first-child", root), 0, ULT.spese, M.fmtEUR, 900, "spese-ent"); });
 window.SpeseUI = { mount, _s: { S, render, paginaSpesa, apriDettaglio, inserisciDemo, chi, CATEGORIE } };
 })();

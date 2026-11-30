@@ -594,7 +594,7 @@ body.bloccata{overflow:hidden}
 body.bloccata .nav{display:none}
 /* l'ospite vede solo Piano e Diario e non puo' modificare niente */
 .ospite .nav [data-sez=spese],.ospite .nav [data-sez=vocabolario]{display:none}
-.ospite [data-az=nuovo-ricordo],.ospite .pagina [data-az=modifica],.ospite .pagina [data-az=elimina],.ospite .pagina [data-az=ripristina],.ospite .pagina [data-az=pos-ora],.ospite .pagina label[for=ft-dett],.ospite [data-az=eliminati]{display:none!important}
+.ospite [data-az=nuovo-ricordo],.ospite .pagina [data-az=elimina-sempre],.ospite .pagina [data-az=modifica],.ospite .pagina [data-az=elimina],.ospite .pagina [data-az=ripristina],.ospite .pagina [data-az=pos-ora],.ospite .pagina label[for=ft-dett],.ospite [data-az=eliminati]{display:none!important}
 .ospite .vista .barra-btn,.ospite .pagina .barra-btn{display:none}
 .ospite .lg-ck{pointer-events:none}
 
@@ -701,3 +701,64 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 .kit-lk .i{width:18px;height:18px}
 .chiudere small{display:block;margin-top:2px;font-size:13px;color:var(--saffron)}
 .chiudere small:empty{display:none}
+
+/* ===== v35: elimina per sempre ===== */
+.btn.pericolo{color:var(--err)}
+
+/* ===== v35: le cifre non vanno a capo; il testo a sinistra si restringe al loro posto ===== */
+.v-eur,.v-inr,.dop{white-space:nowrap}
+.dato>b:has(.dop,.v-eur,.v-inr){flex:none;max-width:none;white-space:nowrap}
+.dato>span{min-width:0}
+
+/* ===== v35: note informative (icona tonda + finestra) ===== */
+.info-b{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.info-b span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--fill);color:var(--text);font:700 15px/1 Arial,Helvetica,sans-serif;transition:scale .15s var(--ease)}
+.info-b:active span{scale:.92}
+.cap-h{position:relative}
+.cap-h .k{padding-right:40px}
+.cap-h .info-b{position:absolute;top:6px;right:6px}
+.cap-h .info-b span{background:var(--on);color:var(--accent)}
+.sez .info-b{margin:-8px -8px -8px auto;align-self:center}
+.modale{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);background:rgba(18,18,18,.55);animation:fade-m .2s ease both}
+.modale-c{width:100%;max-width:480px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--paper);color:var(--ink);border-radius:var(--r-card);box-shadow:0 24px 60px rgba(0,0,0,.35);animation:entra-su .3s var(--ease) both}
+.modale-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 12px 8px 20px}
+.modale-h h2{margin:0;font-size:22px;line-height:1.15;letter-spacing:-.03em}
+.modale-b{padding:4px 20px 22px;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:17px;line-height:1.4}
+.modale-b p{margin:0 0 12px}
+.modale-b p:last-child{margin-bottom:0}
+.modale-b b{display:block;margin-bottom:2px}
+.modale.esce{opacity:0;transition:opacity .18s}
+.modale.esce .modale-c{transform:translateY(12px);transition:transform .18s}
+body.blocca-m{overflow:hidden}
+@keyframes fade-m{from{opacity:0}}
+
+/* ===== v36: voli nel Kit: righe a capo dove le scrivo, etichette «Da confermare» e «Attenzione» ===== */
+.kit-c li span{white-space:pre-line;overflow-wrap:anywhere}
+.kit-et{display:inline-block;margin:0 0 6px;padding:3px 12px;border-radius:999px;border:1.5px solid var(--paper);color:var(--paper);font:700 13px/1.3 Arial,sans-serif;font-style:normal;letter-spacing:.02em}
+.kit-et.av{background:var(--saffron);border-color:var(--saffron);color:var(--ink)}
+
+/* ===== v40: scheda «Documenti» nel Kit ===== */
+.doc-add{margin:4px 0 12px}
+.doc-f{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.doc-fb{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-tap);padding:0 16px;border-radius:999px;border:1.5px solid var(--paper);background:transparent;color:var(--paper);font:700 16px/1 Arial,sans-serif;cursor:pointer}
+.doc-fb em{font-style:normal;font-size:13px;opacity:.8}
+.doc-fb.on{background:var(--paper);color:var(--ink)}
+.doc-fb.on em{opacity:1}
+.doc-i{padding:16px 0;border-top:1px solid var(--line-dk)}
+.doc-n{display:block;font-size:19px;line-height:1.2;color:var(--paper);overflow-wrap:anywhere}
+.doc-d{display:block;margin-top:4px;font-size:var(--t-body);line-height:1.35;color:var(--sec-dk);white-space:pre-line;overflow-wrap:anywhere}
+.doc-p{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.doc-p .kit-et{margin:0}
+.doc-s{display:block;margin-top:10px;font-size:var(--t-note);line-height:1.3;color:var(--sec-dk)}
+.doc-s.att{color:var(--saffron)}
+.doc-s.err{color:#ff8a7a}
+.doc-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.doc-az .kit-lk{margin-top:8px;border:0;font-family:inherit;cursor:pointer}
+.doc-az .kit-lk.t{background:transparent;color:var(--paper);box-shadow:inset 0 0 0 1.5px var(--paper)}
+.doc-az .kit-lk:disabled{opacity:.45;cursor:default}
+.doc-v{margin:14px 0}
+.doc-form{padding-bottom:120px}
+.doc-sc{margin:0 var(--m) 8px;overflow-wrap:anywhere}
+.doc-az2 .kit-lk.pericolo{color:#ff8a7a;box-shadow:inset 0 0 0 1.5px #ff8a7a}
+.doc-az2{margin-top:0}
+.doc-avv{color:#ff8a7a}

@@ -81,7 +81,7 @@ test("guida: dove le fonti non coincidono vale la Lonely Planet (Qutub 1193, Taj
 test("kit: «Regole utili» e' pubblica (nel file, non nel database), senza prezzi ne' numeri di telefono", () => {
   const k = P.kit.find(x => x.id === "k-regole"); assert.ok(k, "manca"); assert.equal(k.pubblico, true); assert.ok(k.voci.length >= 10 && k.voci.every(([a, b]) => a.length > 2 && b.length > 30));
   const txt = JSON.stringify(k); assert.ok(!/[€₹$]|rupie|\bINR\b|\bUS\b/i.test(txt)); assert.ok(!/\+\s?\d{2}\s?\d|\btel\b/i.test(txt));
-  assert.ok(P.kit.some(x => x.id === "k-aperti") && P.kit.length === 9);
+  assert.ok(P.kit.some(x => x.id === "k-aperti") && P.kit.length === 10);
 });
 
 test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/longitudine scambiata) e una precisione dichiarata", () => {
@@ -98,7 +98,7 @@ test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/l
   const quanti = p => luoghi.filter(l => l.precisione === p).length; assert.ok(quanti("alta") >= 25 && quanti("media") >= 10 && quanti("zona") >= 5);
   const doppie = new Set(); for (const l of luoghi) { const k = l.coord.join(","); if (doppie.has(k) && !["l-ghat", "l-aarti", "l-barcavara", "l-yoga", "l-assi"].includes(l.id)) assert.fail(l.id + ": stesse coordinate di un altro luogo"); doppie.add(k); }
 });
-test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 5); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.equal(k.valore, "5 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
+test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 6); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.match(k.voci[5][0], /Delhi → Jaisalmer/); assert.equal(k.valore, "6 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
 
 test("foto dei luoghi: il file c'e', e' leggero, e' in cache offline, e c'e' il credito (autore e licenza, o almeno il link alla pagina d'origine)", () => {
   const sw = fs.readFileSync("/mnt/data/app/sw.js", "utf8"), luoghi = Object.values(G).flatMap(g => g.luoghi), conFoto = luoghi.filter(l => l.foto);
@@ -149,4 +149,82 @@ test("Kit: icona della sezione senza cerchio (solo contorno), voci con linea a s
 test("prezzo del tour: il numero sta solo nel database (mai nei file pubblici)", () => {
   for (const f of ["app.js", "spese.js", "motore.js", "piano-dati.js", "guida-dati.js", "index.html", "sw.js"]) { const x = fs.readFileSync("/mnt/data/app/" + f, "utf8"); assert.ok(!/\b(3270|3\.270|327000|1090|1\.090|109000)\b/.test(x), f + ": c'e' il prezzo del tour"); }
   const sp = fs.readFileSync("/mnt/data/app/spese.js", "utf8"); assert.ok(sp.includes('data-f=tour') && sp.includes('D.impostaK("tour"') && sp.includes("tourTotale: tourTot()"));
+});
+
+test("elimina per sempre: il pulsante c'e' solo per Tommaso, solo nel dettaglio di una voce eliminata, con conferma; l'ospite non lo vede", () => {
+  for (const f of ["spese.js", "diario.js"]) { const x = fs.readFileSync("/mnt/data/app/" + f, "utf8"); assert.ok(x.includes('data-az="elimina-sempre"') && x.includes('chi() === "tommaso"') && x.includes("PER SEMPRE") && x.includes('D.eliminaPerSempre(id, "tommaso")'), f);
+    const i = x.indexOf("Ripristina quest"), j = x.indexOf("Elimina quest", i); assert.ok(i > 0 && x.slice(i, i + 400).includes("elimina-sempre") && x.slice(i, i + 400).indexOf("elimina-sempre") < (j > 0 ? j - i : 9999), f + ": il pulsante deve stare nel ramo «eliminata»"); }
+  assert.ok(fs.readFileSync("/mnt/data/app/app.css", "utf8").includes(".ospite .pagina [data-az=elimina-sempre]"));
+});
+
+test("posizione di ricordi e spese: solo il pulsante «Apri in Guru Maps» (nessun link ad Apple Mappe); cifre senza andare a capo", () => {
+  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"), i = s.indexOf("function posHtml"), f = s.slice(i, s.indexOf("\nfunction apriDettaglio", i));
+  assert.ok(f.includes("Apri in Guru Maps") && f.includes('class="btn s piu-b"')); for (const no of ["maps.apple", "Apple", "linkMappaWeb", 'class="lnk"']) assert.ok(!f.includes(no), no);
+  const css = fs.readFileSync("/mnt/data/app/app.css", "utf8"); assert.match(css, /\.dato>b:has\(\.dop,\.v-eur,\.v-inr\)\{[^}]*flex:none[^}]*white-space:nowrap/); assert.match(css, /\.v-eur,\.v-inr,\.dop\{white-space:nowrap\}/);
+});
+
+test("note informative: l'avviso delle tappe e le note delle Impostazioni stanno in un'icona con finestra (nessun testo perso); gli avvisi che chiedono un'azione restano visibili", () => {
+  const app = fs.readFileSync("/mnt/data/app/app.js", "utf8"), s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8");
+  const i = app.indexOf("function luoghiCorpo"), f = app.slice(i, app.indexOf("\nfunction luoghi()", i)); assert.ok(f.includes("UIKit.infoBtn") && f.includes("g.avviso") && !f.includes('class="avv-p"'));
+  assert.ok(!/\(\?<[=!]/.test(app + s), "lookbehind nelle espressioni regolari: non funziona sugli iPhone piu' vecchi");
+  const j = s.indexOf("function paginaImpostazioni"), imp = s.slice(j, s.indexOf("apri(html, el => {", j));
+  assert.ok(!imp.includes('class="nota nota-m"') && !imp.includes('class="avv-p"')); assert.ok((imp.match(/infoBtn\(/g) || []).length >= 5);
+  for (const k of ["Ogni modifica porta il nome", "È il cambio unico", "Serve per la stima del totale", "Serve alla previsione", "Quando c’è la rete", "I dati restano sempre su questo telefono", "Servono per provare l’app"]) assert.ok(imp.includes(k), k + ": testo perso");
+  assert.ok(s.includes("Questo telefono non permette di salvare i dati") && /const avv = D\.persistente \? "" : `<p class="avv-p">/.test(s), "l'avviso di salvataggio non attivo deve restare visibile");
+  for (const k of [".info-b{", ".modale{", ".modale-c{", ".modale-b{", "body.blocca-m{"]) assert.ok(css.includes(k), k);
+  assert.match(css, /\.info-b\{[^}]*width:44px;height:44px/); assert.ok(s.includes("chiudiInfo(true); }") && s.includes('key === "Escape"') && s.includes('aria-modal') && s.includes("apriInfo(d, b)") && s.includes("modaleFuoco = da || document.activeElement"));
+});
+
+test("voli (Kit riservato): dati giusti nello script SQL, niente di tutto questo nei file pubblici dell'app", () => {
+  const q = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), js = [...q.matchAll(/\$j\$(.*?)\$j\$/gs)].map(m => JSON.parse(m[1]));
+  assert.equal(js.length, 2); const [v, r] = js, tutto = JSON.stringify(js);
+  assert.equal(v.id, "k-voli"); assert.equal(r.id, "k-voli-regole"); assert.match(q, /'DA-INSERIRE'::text as azal.*ai_int.*ai_rie/);
+  const ic = new Set(["aereo","letto","treno","auto","valigia","casa","spunta","chiudi","euro","documento","info","campana","persona","persone","edificio","avviso","messaggio","camera","lucchetto","tazza","croce","sacchetto","ricevuta","calendario","carta","modifica","etichetta","stella","aiuto","telefono","link","posizione","scarica"]);
+  for (const x of [...v.voci, ...r.voci]) { assert.ok(x[0] && x[1] && ic.has(x[2].i), x[0]); if (x[2].t) assert.ok(["cf", "av"].includes(x[2].k), x[0]); }
+  const d = k => v.voci.find(x => x[0].includes(k))[1];
+  assert.match(d("Milano → Baku"), /J236[\s\S]*Malpensa T1 10:45 → Baku T1 18:25/); assert.match(d("Baku → Nuova Delhi"), /J257[\s\S]*Baku T1 21:30 → Delhi T3 03:15/);
+  assert.match(d("Varanasi → Delhi"), /AI2422[\s\S]*Varanasi \(terminal unico\) 18:00 → Delhi T3 19:35/); assert.match(d("Delhi → Milano"), /AI137[\s\S]*Delhi T3 13:45 → Malpensa T1 19:15/);
+  assert.equal(v.voci.filter(x => x[2].t === "Da confermare").length, 1); assert.ok(!/booked by self/i.test(tutto));
+  assert.match(d("Codici"), /§AZAL§/); assert.ok(q.includes("§AZAL§") && q.includes("§AI_INT§") && q.includes("§AI_RIE§"));
+  for (const f of fs.readdirSync("/mnt/data/app").filter(f => /\.(js|html|json|webmanifest|css)$/.test(f))) { const s = fs.readFileSync("/mnt/data/app/" + f, "utf8"); for (const no of ["J236", "J257", "AI2422", "AI137", "Azerbaijan", "Heydar", "IndiGo", "7182"]) assert.ok(!s.includes(no), f + " contiene " + no); }
+  assert.ok(!/k-voli'/.test(fs.readFileSync("/mnt/data/supabase-kit.sql", "utf8")));
+  assert.ok(P.kit.some(k => k.id === "k-voli-regole") && P.kitIcone["k-voli-regole"] === "documento");
+  const ap = fs.readFileSync("/mnt/data/app/app.js", "utf8"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8"); assert.ok(ap.includes('class="kit-et') && /\.kit-c li span\{white-space:pre-line/.test(css));
+});
+
+test("voli: nessun posto a sedere scritto (ne' nell'app ne' nello script); bagaglio: andata senza stiva, ritorno con 1 collo; azione «Ricevere dettaglio voli interni» in «Da chiudere»", () => {
+  const q = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), js = [...q.matchAll(/\$j\$(.*?)\$j\$/gs)].map(m => JSON.parse(m[1])), tutto = JSON.stringify(js);
+  assert.ok(!/\b\d{1,2}[A-K]\b/.test(tutto.replace(/\b(?:(?:AI|J)\d+|6E)\b/g, "")) && !/\bposto\b|\bseat\b/i.test(tutto), "c'e' un posto scritto");
+  assert.ok(js[0].voci.some(x => /lun 28\/12/.test(x[0])) && !/sab 28\/12/.test(tutto));
+  const b = js[1].voci.filter(x => x[0].startsWith("Bagaglio")); assert.equal(b.length, 2);
+  assert.match(b[0][1], /NON incluso/); assert.equal(b[0][2].k, "av"); assert.match(b[1][0], /ritorno/); assert.match(b[1][1], /1 collo incluso \(1PC\)/); assert.match(b[1][1], /AI137/);
+  const k = P.kit.find(x => x.id === "k-aperti"), v = k.voci.find(x => /Compagnia del volo Delhi → Jaisalmer/.test(x[0])); assert.ok(v && /Jaisalmer/.test(v[1]));
+  assert.ok(!/J236|J257|AI2422|AI137|Azerbaijan|Air India|IndiGo|7182/.test(JSON.stringify(k)));
+});
+
+test("voli interni: Udaipur → Jaipur completo (IndiGo 6E 7182, T2, 7 kg a mano e 15 in stiva); Delhi → Jaisalmer con orari e T1 ma compagnia ancora da confermare", () => {
+  const q = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), v = JSON.parse([...q.matchAll(/\$j\$(.*?)\$j\$/gs)][0][1]);
+  const jai = v.voci.find(x => /Udaipur → Jaipur/.test(x[0])), jsa = v.voci.find(x => /Delhi → Jaisalmer/.test(x[0]));
+  assert.match(jai[1], /IndiGo 6E 7182[\s\S]*Udaipur 15:30 → Jaipur T2 16:35[\s\S]*7 kg a mano, 15 kg in stiva/); assert.ok(!jai[2].t);
+  assert.match(jsa[1], /Delhi T1 13:15 → Jaisalmer 14:55[\s\S]*7 kg a mano, 15 kg in stiva/); assert.equal(jsa[2].t, "Da confermare");
+  assert.ok(!/IndiGo/.test(jsa[1]), "compagnia non indicata nei dati: non va inventata");
+});
+
+test("documenti (schermate): script nell'ordine giusto e in cache offline, scheda nel Kit dopo «Regole dei voli», nascosta all'ospite, icone esistenti, nessun file di documenti nell'app", () => {
+  const ix = fs.readFileSync("/mnt/data/app/index.html", "utf8"), sw = fs.readFileSync("/mnt/data/app/sw.js", "utf8"), ap = fs.readFileSync("/mnt/data/app/app.js", "utf8"), ui = fs.readFileSync("/mnt/data/app/documenti-ui.js", "utf8"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8");
+  assert.ok(/<script src="documenti\.js"><\/script>[\s\S]*<script src="sync-ui\.js"><\/script>\s*<script src="documenti-ui\.js"><\/script>\s*<script src="guida-dati\.js">/.test(ix)); assert.ok(/"documenti\.js","documenti-ui\.js"/.test(sw));
+  assert.ok(/k\.id === "k-voli-regole" && window\.DocumentiUI \? DocumentiUI\.html\(\)/.test(ap) && /DocumentiUI\.aggancia\(pc\)/.test(ap));
+  assert.match(ui, /function html\(\) \{\s*if \(ospite\(\)\) return ""/); assert.match(ui, /Doc\.aggiungi\(Object\.assign\(dati, \{ mime: scelto\.mime, buf/); assert.ok(!/fetch\(|XMLHttp|\/rest\/v1|\/storage\/v1/.test(ui), "le schermate non parlano con la rete: lo fa il motore");
+  const simboli = new Set([...ix.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1])); for (const n of [...ui.matchAll(/ic\("([a-z]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
+  for (const s of [".doc-fb", ".doc-i", ".doc-az .kit-lk", ".doc-form"]) assert.ok(css.includes(s), s);
+  assert.ok(!fs.readdirSync("/mnt/data/app").some(f => /\.(pdf|heic)$/i.test(f)));
+});
+
+test("documenti (modifica ed elimina): «Modifica» per tutti, «Elimina» solo se si e' scelto Tommaso, con conferma; icone esistenti", () => {
+  const ui = fs.readFileSync("/mnt/data/app/documenti-ui.js", "utf8"), ix = fs.readFileSync("/mnt/data/app/index.html", "utf8"), simboli = new Set([...ix.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1]));
+  assert.match(ui, /data-doc-az="modifica"/); assert.match(ui, /K\.chi\(\) === "tommaso" \? `<button[^`]*data-doc-az="elimina"/);
+  const f = ui.slice(ui.indexOf("async function azElimina"), ui.indexOf("function aggancia"));
+  assert.match(f, /if \(K\.chi\(\) !== "tommaso"\)[\s\S]*if \(!confirm\([\s\S]*Doc\.elimina\(id, "tommaso"\)/); assert.ok(f.indexOf("confirm(") < f.indexOf("Doc.elimina("), "prima la conferma");
+  for (const n of [...ui.matchAll(/ic\("([a-z]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
+  assert.ok(/mod \? "Salva le modifiche"/.test(ui) && /Doc\.modifica\(vec\.id, dati\)/.test(ui));
 });
