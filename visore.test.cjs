@@ -97,3 +97,10 @@ test("v53 modello nel ricordo: ZIP + file sciolti scelti insieme finiscono in UN
   assert.ok(f.includes("for (const f of sciolti) parti.set("), "i file sciolti entrano nel pacchetto (e valgono piu' di quelli nello ZIP)");
   assert.ok(!f.includes("const zip = lista.find"), "il vecchio ramo che scartava i file sciolti non c'e' piu'");
 });
+
+test("v54: le texture fino a 8192 px si aprono (ridotte a 4096); oltre 8192 si saltano; il motore resta locale", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8");
+  assert.ok(js.includes("=4096,") && /=4096,[\w$]+=8192;/.test(js), "limite a 8192 e riduzione a 4096");
+  assert.ok(!/=4096,[\w$]+=5120;/.test(js), "il vecchio limite a 5120 non c'e' piu'");
+  assert.ok(!/XMLHttpRequest|WebSocket/.test(js));
+});
