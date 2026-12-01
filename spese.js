@@ -926,12 +926,12 @@ function paginaImpostazioni() {
       <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
       <button type="button" class="btn s piu-b" data-az="demo-ric">Inserisci ricordi d’esempio</button>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section>
-    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">07</span>Modelli 3D${infoBtn("Modelli 3D", ["Qui puoi provare il visualizzatore dei modelli 3D. Apri il modello d’esempio oppure un file GLB salvato sul telefono, per esempio una scansione fatta con un’altra app. Il file resta sul telefono: non viene caricato da nessuna parte."])}</h2><div class="campi">
+    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">07</span>Modelli 3D${infoBtn("Modelli 3D", [["Che file", "GLB (il più comodo), oppure OBJ, oppure PLY, oppure uno ZIP con dentro il modello."], ["OBJ", "Scegli insieme tutti i file della scansione: il .obj, il .mtl e le immagini (.jpg o .png). Senza le immagini il modello si vede senza colori."], ["Privacy", "Il file resta sul telefono: non viene caricato da nessuna parte."]])}</h2><div class="campi">
       <button type="button" class="btn s piu-b" data-az="v3-prova">${ic("cubo")}Apri il modello d’esempio</button>
-      <label class="btn s piu-b" for="v3-file">${ic("cartella")}Apri un file dal telefono</label><input class="sr" type="file" id="v3-file" data-v3-file></div></section>` : ""}</div>`;
+      <label class="btn s piu-b" for="v3-file">${ic("cartella")}Apri un modello dal telefono</label><input class="sr" type="file" id="v3-file" data-v3-file multiple></div></section>` : ""}</div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {
-      if (e.target.matches("[data-v3-file]")) { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f && window.Visore3DUI) Visore3DUI.apriFile(f); return; }
+      if (e.target.matches("[data-v3-file]")) { const lista = e.target.files ? Array.from(e.target.files) : []; e.target.value = ""; if (lista.length && window.Visore3DUI) Visore3DUI.apriFile(lista); return; }
       if (e.target.name === "chi") { impostaChi(e.target.value); toast(`Ora sei ${nome(e.target.value)}.`); render(); }
       if (e.target.matches("[data-f=luoghi]")) { Luoghi.abilita(e.target.checked); toast(e.target.checked ? "I nomi dei posti sono attivi." : "I nomi dei posti sono spenti."); }
       if (e.target.matches("[data-f=budget]")) {

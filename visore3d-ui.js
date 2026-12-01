@@ -1,5 +1,6 @@
-/* visore3d-ui.js · pagina «Modello 3D»: mostra un file GLB e lo fa girare con le dita.
-   Il motore (visore3d.js, circa 660 KB, con three.js) si carica solo alla prima apertura; il modello arriva come file, mai da internet.
+/* visore3d-ui.js · pagina «Modello 3D»: mostra un modello e lo fa girare con le dita.
+   Formati: GLB; OBJ (da scegliere insieme al suo .mtl e alle immagini); PLY (con colori); ZIP con dentro uno di questi.
+   Il motore (visore3d.js, circa 700 KB, con three.js) si carica solo alla prima apertura; il modello arriva come file, mai da internet.
    Alla chiusura della pagina libera tutta la memoria grafica (su iPhone e' poca). */
 (function () {
 "use strict";
@@ -22,44 +23,90 @@ const mb = b => (b / 1048576).toFixed(b >= 10485760 ? 0 : 1).replace(".", ",") +
 const num = n => Number(n).toLocaleString("it-IT");
 const TESTI = {
   WEBGL: "Questo telefono non riesce a disegnare il 3D in questo momento. Chiudi e riapri l’app, poi riprova.",
-  FORMATO: "Questo file non è un modello 3D in formato GLB. Esporta la scansione come GLB e riprova.",
+  FORMATO: "Questo file non è un modello che so aprire. Servono GLB, oppure OBJ (scelto insieme al suo file .mtl e alle immagini), oppure PLY, oppure uno ZIP con dentro il modello.",
+  USDZ: "I file USDZ non si aprono qui. Esporta la scansione come GLB oppure come OBJ.",
+  MANCA: "Manca il file del modello. Scegli insieme il file .obj, il .mtl e le immagini, oppure uno ZIP.",
+  ZIP: "Non riesco ad aprire lo ZIP. Il file potrebbe essere rovinato: prova a esportarlo di nuovo.",
   VUOTO: "Il modello è vuoto: non c’è niente da mostrare.",
-  GRANDE: `Il file è troppo pesante (oltre ${MAX_BYTES / 1048576} MB) per aprirlo qui. Esporta una versione più leggera.`,
+  GRANDE: `I file sono troppo pesanti (oltre ${MAX_BYTES / 1048576} MB in tutto) per aprirli qui. Esporta una versione più leggera.`,
   MOTORE: "Non riesco a caricare il visualizzatore. Controlla la connessione e riprova.",
   LEGGI: "Non riesco a leggere il file. Riprova a sceglierlo.",
   ALTRO: "Non riesco ad aprire questo modello. Il file potrebbe essere rovinato: prova a esportarlo di nuovo."
 };
 const codice = e => { const m = e && e.message; return TESTI[m] ? m : (e && e.name === "NotFoundError" ? "LEGGI" : "ALTRO"); };
+const ext = n => (String(n || "").split(".").pop() || "").toLowerCase();
+const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/* dalla scelta dell'utente (uno o piu' file, anche ZIP) al modello da aprire: { tipo, buf | obj/mtl/tex, bytes } */
+async function leggiSelezione(lista) {
+  let voci = lista.map(f => ({ nome: String(f.name || ""), size: f.size || 0, buf: () => f.arrayBuffer() }));
+  const zips = voci.filter(v => ext(v.nome) === "zip");
+  if (zips.length) {
+    await caricaMotore(); voci = voci.filter(v => ext(v.nome) !== "zip");
+    for (const z of zips) {
+      let dentro; try { dentro = window.Visore3D.apriZip(await z.buf()); } catch (e) { throw new Error(e && e.message === "GRANDE" ? "GRANDE" : "ZIP"); }
+      for (const it of dentro) voci.push({ nome: it.nome, size: it.dati.length, buf: () => Promise.resolve(it.dati.buffer.slice(it.dati.byteOffset, it.dati.byteOffset + it.dati.byteLength)) });
+    }
+  }
+  const per = (...es) => voci.filter(v => es.includes(ext(v.nome))).sort((a, b) => b.size - a.size);
+  const glb = per("glb"), obj = per("obj"), ply = per("ply"), mtl = per("mtl"), img = per("jpg", "jpeg", "png", "webp");
+  if (glb.length) { const b = await glb[0].buf(); return { tipo: "glb", buf: b, bytes: b.byteLength }; }
+  if (obj.length) {
+    const testo = new TextDecoder("utf-8").decode(await obj[0].buf());
+    if (!/^\s*v\s+-?[\d.]/m.test(testo) || !/^\s*f\s+/m.test(testo)) throw new Error("FORMATO");
+    const rif = (/^\s*mtllib\s+(.+?)\s*$/m.exec(testo) || [])[1], base = rif ? rif.split(/[\\/]/).pop().toLowerCase() : "";
+    const m = mtl.find(x => x.nome.toLowerCase() === base) || mtl[0];
+    const mtlT = m ? new TextDecoder("utf-8").decode(await m.buf()) : null, tex = new Map(); let bytes = obj[0].size + (m ? m.size : 0);
+    for (const it of img) { const b = await it.buf(); tex.set(it.nome.toLowerCase(), new Blob([b], { type: MIME[ext(it.nome)] })); bytes += it.size; }
+    return { tipo: "obj", obj: testo, mtl: mtlT, tex, bytes };
+  }
+  if (ply.length) { const b = await ply[0].buf(); return { tipo: "ply", buf: b, bytes: b.byteLength }; }
+  if (voci.some(v => ext(v.nome) === "usdz")) throw new Error("USDZ");
+  if (mtl.length || img.length) throw new Error("MANCA");
+  throw new Error("FORMATO");
+}
+function valida(d) {
+  if (!d || d.bytes > MAX_BYTES) throw new Error("GRANDE");
+  if (d.tipo === "glb" && (!(d.buf instanceof ArrayBuffer) || d.buf.byteLength < 32 || new Uint8Array(d.buf, 0, 4).join() !== "103,108,84,70")) throw new Error("FORMATO");     // «glTF»: l'inizio di ogni file GLB
+  if (d.tipo === "ply" && (d.buf.byteLength < 20 || new TextDecoder().decode(new Uint8Array(d.buf, 0, 3)) !== "ply")) throw new Error("FORMATO");
+}
 function infoModello(s, titolo) {
-  const pesante = s.bytes > MB_PESANTE * 1048576 || s.memoriaMB > 300 || s.triangoli > 800000;
-  return { t: titolo, p: [["Peso del file", mb(s.bytes)], ["Triangoli", num(s.triangoli)], ["Texture", s.texture ? `${s.texture} · fino a ${num(s.texMax)} px` : "nessuna"], ["Memoria delle texture", `circa ${num(s.memoriaMB)} MB`],
-    pesante ? "Modello pesante: su iPhone potrebbe essere lento o far chiudere la pagina. Meglio una scansione più leggera (sotto circa 15 MB)." : "Modello leggero: va bene per l’app. La valutazione è indicativa."] };
+  const pesante = s.bytes > MB_PESANTE * 1048576 || s.memoriaMB > 300 || s.triangoli > 800000 || s.vertici > 2500000;
+  const righe = [["Formato", String(s.tipo || "glb").toUpperCase()], ["Peso dei file", mb(s.bytes)], s.punti ? ["Punti", num(s.vertici)] : ["Triangoli", num(s.triangoli)],
+    ["Texture", s.texture ? `${s.texture} · fino a ${num(s.texMax)} px` : "nessuna"], ["Memoria delle texture", `circa ${num(s.memoriaMB)} MB`]];
+  if (s.mancano && s.mancano.length) righe.push(["Immagini mancanti", s.mancano.slice(0, 4).join(", ") + (s.mancano.length > 4 ? ` e altre ${s.mancano.length - 4}` : "")]);
+  righe.push(pesante ? "Modello pesante: su iPhone potrebbe essere lento o far chiudere la pagina. Meglio una scansione più leggera (sotto circa 15 MB)." : "Modello leggero: va bene per l’app. La valutazione è indicativa.");
+  return { t: titolo, p: righe };
 }
 function setup(el, o, titolo) {
   el.classList.add("pg-3d");
   const q = s => el.querySelector(s), stage = q("[data-v3-stage]"), stato = q("[data-v3-stato]"), hint = q("[data-v3-hint]");
-  let v = null, buf = null, info = null, vivo = true, corsa = 0, tHint = 0, tNasc = 0; const SUGG = hint.textContent;
+  let v = null, dati = null, info = null, vivo = true, corsa = 0, tHint = 0, tNasc = 0; const SUGG = hint.textContent;
   const abilita = on => el.querySelectorAll(".v3-bar button").forEach(b => { b.disabled = !on; });
   function mostra(tipo, testo, az) {
     stato.hidden = false; stato.className = "v3-stato " + tipo; stato.setAttribute("role", tipo === "errore" ? "alert" : "status");
     stato.innerHTML = (tipo === "carica" ? `<span class="v3-spin" aria-hidden="true"></span>` : "") + `<p>${esc(testo)}</p>` + (az ? `<button type="button" class="btn" data-v3="${az[0]}">${esc(az[1])}</button>` : "");
   }
   function nascondiHint() { clearTimeout(tHint); clearTimeout(tNasc); if (hint.hidden) return; hint.classList.add("via"); tNasc = setTimeout(() => { hint.hidden = true; }, 450); }
-  function nota(t) { clearTimeout(tHint); clearTimeout(tNasc); hint.textContent = t; hint.classList.remove("via"); hint.hidden = false; tHint = setTimeout(nascondiHint, 2200); }
+  function nota(t, ms = 2200) { clearTimeout(tHint); clearTimeout(tNasc); hint.textContent = t; hint.classList.remove("via"); hint.hidden = false; tHint = setTimeout(nascondiHint, ms); }
   function scarta() { if (v) { try { v.dispose(); } catch {} v = null; } }
   function perso() { if (!vivo) return; scarta(); abilita(false); mostra("errore", "Il telefono ha liberato la memoria grafica. Tocca per riaprire il modello.", ["riprova", "Riapri"]); }
   async function avvia() {
     const n = ++corsa; abilita(false); hint.hidden = true; mostra("carica", "Apro il modello…");
     try {
-      if (!buf) buf = await o.leggi();
+      if (!dati) dati = await o.leggi();
       if (!vivo || n !== corsa) return;
-      if (!(buf instanceof ArrayBuffer) || buf.byteLength < 32 || new Uint8Array(buf, 0, 4).join() !== "103,108,84,70") throw new Error("FORMATO");     // «glTF»: l'inizio di ogni file GLB
-      if (buf.byteLength > MAX_BYTES) throw new Error("GRANDE");
+      valida(dati);
       await caricaMotore(); if (!vivo || n !== corsa) return;
       scarta();
       v = window.Visore3D.crea(stage, { etichetta: titolo + ", modello 3D", suInizio: nascondiHint, suPerso: perso });
-      info = await v.carica(buf); if (!vivo || n !== corsa) return;
-      stato.hidden = true; stato.innerHTML = ""; abilita(true); hint.textContent = SUGG; hint.classList.remove("via"); hint.hidden = false; tHint = setTimeout(nascondiHint, 6000);
+      info = dati.tipo === "obj" ? await v.caricaObj(dati) : dati.tipo === "ply" ? v.caricaPly(dati.buf) : await v.carica(dati.buf); if (!vivo || n !== corsa) return;
+      info.bytes = dati.bytes; info.tipo = dati.tipo;
+      stato.hidden = true; stato.innerHTML = ""; abilita(true);
+      const mancano = info.mancano && info.mancano.length, punti = info.punti;
+      if (mancano) nota(`Mancano ${mancano} ${mancano === 1 ? "immagine" : "immagini"}: il modello si vede senza i suoi colori. Scegli insieme anche le immagini.`, 8000);
+      else if (punti) nota("Nuvola di punti: non ha superfici, solo punti colorati.", 5000);
+      else nota(SUGG, 6000);
     } catch (e) {
       if (!vivo || n !== corsa) return; scarta(); abilita(false);
       const c = codice(e); mostra("errore", TESTI[c], ["MOTORE", "LEGGI", "WEBGL"].includes(c) ? ["riprova", "Riprova"] : null);
@@ -76,7 +123,7 @@ function setup(el, o, titolo) {
     else if (az === "ruota") { const p = v.ruota(); nota(p ? `Girato di ${p * 90}°` : "Posizione originale"); }
     else if (az === "info" && info) K.info(infoModello(info, titolo), b);
   });
-  const obs = new MutationObserver(() => { if (!el.isConnected) { vivo = false; corsa++; clearTimeout(tHint); scarta(); buf = null; obs.disconnect(); } });
+  const obs = new MutationObserver(() => { if (!el.isConnected) { vivo = false; corsa++; clearTimeout(tHint); scarta(); dati = null; obs.disconnect(); } });
   obs.observe(document.body, { childList: true });
   avvia();
 }
@@ -92,13 +139,16 @@ function apriVisore(o) {
   return apri(html, el => setup(el, o, titolo));
 }
 function apriProva() {
-  return apriVisore({ titolo: "Modello d’esempio", leggi: async () => { const r = await fetch("modello-prova.glb"); if (!r.ok) throw new Error("LEGGI"); return r.arrayBuffer(); } });
+  return apriVisore({ titolo: "Modello d’esempio", leggi: async () => { const r = await fetch("modello-prova.glb"); if (!r.ok) throw new Error("LEGGI"); const b = await r.arrayBuffer(); return { tipo: "glb", buf: b, bytes: b.byteLength }; } });
 }
-function apriFile(f) {
-  if (!f) return null;
-  if (f.size > MAX_BYTES) { toast(TESTI.GRANDE, true); return null; }
-  const nome = String(f.name || "").replace(/\.[^.]*$/, "").trim().slice(0, 40) || "Modello 3D";
-  return apriVisore({ titolo: nome, leggi: () => f.arrayBuffer() });
+/* uno o piu' file scelti insieme (un FileList, una lista o un file solo) */
+function apriFile(scelta) {
+  const lista = Array.from(scelta && scelta.length !== undefined ? scelta : (scelta ? [scelta] : [])).filter(Boolean);
+  if (!lista.length) return null;
+  if (lista.reduce((s, f) => s + (f.size || 0), 0) > MAX_BYTES) { toast(TESTI.GRANDE, true); return null; }
+  const principale = lista.find(f => ["glb", "obj", "ply", "zip"].includes(ext(f.name))) || lista[0];
+  const nome = String(principale.name || "").replace(/\.[^.]*$/, "").trim().slice(0, 40) || "Modello 3D";
+  return apriVisore({ titolo: nome, leggi: () => leggiSelezione(lista) });
 }
-window.Visore3DUI = { apriVisore, apriProva, apriFile, MAX_BYTES, _s: { caricaMotore, infoModello } };
+window.Visore3DUI = { apriVisore, apriProva, apriFile, MAX_BYTES, _s: { caricaMotore, infoModello, leggiSelezione } };
 })();

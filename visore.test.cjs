@@ -19,20 +19,36 @@ test("visore 3D: il modello d'esempio e' un GLB valido e leggero (intestazione, 
 
 test("visore 3D: la pagina valida il file (GLB, peso), mostra errori chiari, libera la memoria alla chiusura e ha i comandi con icone esistenti", () => {
   const ui = src("visore3d-ui.js"), ix = src("index.html"), css = src("app.css"), simboli = new Set([...ix.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1]));
-  assert.match(ui, /join\(\) !== "103,108,84,70"/); assert.match(ui, /MAX_BYTES = 80 \* 1048576/); for (const c of ["WEBGL", "FORMATO", "VUOTO", "GRANDE", "MOTORE", "LEGGI", "ALTRO"]) assert.ok(new RegExp(c + ': ["`]').test(ui), c);
+  assert.match(ui, /join\(\) !== "103,108,84,70"/); assert.match(ui, /MAX_BYTES = 80 \* 1048576/); for (const c of ["WEBGL", "FORMATO", "USDZ", "MANCA", "ZIP", "VUOTO", "GRANDE", "MOTORE", "LEGGI", "ALTRO"]) assert.ok(new RegExp(c + ': ["`]').test(ui), c);
   assert.match(ui, /new MutationObserver\(\(\) => \{ if \(!el\.isConnected\)[\s\S]*scarta\(\)/); assert.match(ui, /webglcontextlost|suPerso: perso/); assert.ok(!/fetch\(/.test(ui.replace(/apriProva[\s\S]*?\n}/, "")), "la pagina non usa la rete tranne per il modello d'esempio");
   for (const n of [...ui.matchAll(/ic\("([a-z0-9]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
   for (const a of ["inquadra", "gira", "luce", "ruota", "info"]) assert.ok(ui.includes(`data-v3="${a}"`), a);
   for (const r of [/\.pagina\.pg-3d\{display:flex/, /\.v3-canvas\{[^}]*touch-action:none/, /\.v3-bar button\{[^}]*min-height:56px/]) assert.match(css, r);
-  const sp = src("spese.js"); assert.match(sp, /data-az="v3-prova"/); assert.match(sp, /data-v3-file/); assert.match(sp, /Visore3DUI\.apriFile\(f\)/); assert.ok(!/<input[^>]*data-v3-file[^>]*accept/.test(sp), "senza accept: su iPhone nasconderebbe i file GLB");
+  const sp = src("spese.js"); assert.match(sp, /data-az="v3-prova"/); assert.match(sp, /data-v3-file/); assert.match(sp, /Visore3DUI\.apriFile\(lista\)/); assert.match(sp, /data-v3-file multiple/); assert.ok(!/<input[^>]*data-v3-file[^>]*accept/.test(sp), "senza accept: su iPhone nasconderebbe i file GLB");
 });
 
 test("visore 3D: l'avviso «Girato di 90°» sta dentro l'area del modello (non copre il titolo e il tasto di chiusura)", () => {
-  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"); assert.match(ui, /function nota\(t\)/); assert.match(ui, /nota\(p \? `Girato di/); assert.ok(!/toast\(p \?/.test(ui)); assert.match(ui, /class="v3-hint" data-v3-hint role="status" hidden/);
+  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"); assert.match(ui, /function nota\(t, ms = 2200\)/); assert.match(ui, /nota\(p \? `Girato di/); assert.ok(!/toast\(p \?/.test(ui)); assert.match(ui, /class="v3-hint" data-v3-hint role="status" hidden/);
 });
 
 test("visore 3D: «pesante» da 15 MB; «Riprova» solo dove ha senso (non su un file rotto); schermi stretti; il motore non chiede due volte la perdita del contesto", () => {
   const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), css = fs.readFileSync(A + "app.css", "utf8"), js = fs.readFileSync(A + "visore3d.js", "utf8");
   assert.match(ui, /MB_PESANTE = 15;/); assert.match(ui, /\["MOTORE", "LEGGI", "WEBGL"\]\.includes\(c\) \? \["riprova", "Riprova"\] : null/); assert.match(ui, /Memoria delle texture/);
   assert.match(css, /@media \(max-width:340px\)\{\.v3-bar\{[^}]*\}\.v3-bar button\{font-size:11px/); assert.match(js, /isContextLost\(\)\|\|[\w$.]+\.forceContextLoss\(\)|isContextLost\(\)\)[\w$.]*\.forceContextLoss\(\)|!\w+\.getContext\(\)\.isContextLost\(\)/);
+});
+
+test("visore 3D: la rotazione automatica non accumula fotogrammi (un solo requestAnimationFrame alla volta) e dipende dal tempo, non dai fotogrammi", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8");
+  for (const k of ["fotogrammi:", "disegni:", "inCoda:"]) assert.ok(js.includes(k), "manca " + k);
+  assert.ok(/enableDamping/.test(js) && /autoRotateSpeed/.test(js)); assert.match(js, /\.update\([\w$]+\)/, "controls.update() deve ricevere il tempo trascorso");
+});
+
+test("visore 3D: formati OBJ+MTL+immagini, PLY e ZIP: il motore li legge, la pagina sceglie il modello giusto fra i file e non apre mai la rete", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8"), ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), sp = fs.readFileSync(A + "spese.js", "utf8");
+  for (const k of ["caricaObj", "caricaPly", "apriZip", "MTLLoader", "OBJLoader", "PLYLoader"]) assert.ok(js.includes(k), "motore senza " + k);
+  assert.match(js.slice(0, 900), /fflate: MIT License/); assert.ok(fs.statSync(A + "visore3d.js").size < 900 * 1024);
+  assert.match(ui, /async function leggiSelezione\(lista\)/); assert.match(ui, /if \(glb\.length\)[\s\S]*if \(obj\.length\)[\s\S]*if \(ply\.length\)/, "ordine: GLB, poi OBJ, poi PLY");
+  assert.match(ui, /mtllib/); assert.match(ui, /new Blob\(\[b\], \{ type: MIME/); assert.match(ui, /apriZip/);
+  assert.match(sp, /\["OBJ", "Scegli insieme tutti i file della scansione/);
+  assert.ok(!/accept=/.test(sp.slice(sp.indexOf("data-v3-file") - 120, sp.indexOf("data-v3-file") + 60)));
 });
