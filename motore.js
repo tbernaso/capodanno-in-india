@@ -373,6 +373,7 @@
     if (r && String(r.text ?? "").trim()) e.push("testo");
     if (r && r.photo && r.photo.id) e.push("foto");
     if (r && r.audio && r.audio.id) e.push("audio");
+    if (r && r.model && r.model.id) e.push("modello");
     return e;
   }
   function buildMemory(inp) {
@@ -384,7 +385,11 @@
     must(Number.isInteger(inp.tzMin) && Math.abs(inp.tzMin) <= 14 * 60, "BAD_TZ", "Fuso orario non valido");
     const photo = inp.photo && inp.photo.id ? { id: String(inp.photo.id), w: inp.photo.w, h: inp.photo.h, bytes: inp.photo.bytes } : null;
     const audio = inp.audio && inp.audio.id ? { id: String(inp.audio.id), dur: inp.audio.dur, bytes: inp.audio.bytes, mime: inp.audio.mime } : null;
+    const mp = inp.model && inp.model.prev && inp.model.prev.id ? { id: String(inp.model.prev.id), w: inp.model.prev.w, h: inp.model.prev.h, bytes: inp.model.prev.bytes } : null;
+    const model = inp.model && inp.model.id ? { id: String(inp.model.id), tipo: inp.model.tipo, nome: String(inp.model.nome ?? "").slice(0, 40), bytes: inp.model.bytes, prev: mp } : null;   // v52: modello 3D (file a parte, come foto e audio); l'anteprima e' una foto
+    must(!model || (["glb", "ply", "zip"].includes(model.tipo) && mp), "BAD_MODEL", "Modello 3D non valido");
     const r = { id: inp.id, kind: "memory", title, text, photo, audio, when: inp.when, tzMin: inp.tzMin, pos: inp.pos || null, deleted: false };
+    if (model) r.model = model;
     if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
     must(elementiRicordo(r).length > 0, "EMPTY", "Aggiungi almeno un titolo, un testo, una foto o un audio.");
     return r;
@@ -393,6 +398,7 @@
     if (r.title) return r.title;
     if (r.text) { const t = r.text.replace(/\s+/g, " "); return t.length > 90 ? t.slice(0, 89) + "…" : t; }
     if (r.audio) return `Nota vocale · ${fmtDurata(r.audio.dur)}`;
+    if (r.model && !r.photo) return "Modello 3D";
     return "Foto";
   }
   function descriviModificaRicordo(a, b) {
@@ -403,6 +409,8 @@
     if (!fa && fb) out.push("Foto aggiunta"); else if (fa && !fb) out.push("Foto rimossa"); else if (fa && fb && fa !== fb) out.push("Foto sostituita");
     const aa = a.audio && a.audio.id, ab = b.audio && b.audio.id;
     if (!aa && ab) out.push(`Audio aggiunto (${fmtDurata(b.audio.dur)})`);
+    const ma = a.model && a.model.id, mb = b.model && b.model.id;
+    if (!ma && mb) out.push("Modello 3D aggiunto"); else if (ma && !mb) out.push("Modello 3D rimosso"); else if (ma && mb && ma !== mb) out.push("Modello 3D sostituito");
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
     if (!a.pos && b.pos) out.push("Posizione aggiunta");
     else if (a.pos && !b.pos) out.push("Posizione rimossa");
@@ -418,7 +426,7 @@
     return csv([["id", r => r.id], ["data_ora_locale", quando], ["fuso", r => fmtFuso(r.tzMin)], ["titolo", r => r.title], ["testo", r => r.text],
       ["foto", r => r.photo ? "sì" : "no"], ["audio", r => r.audio ? "sì" : "no"], ["durata_audio_s", r => r.audio ? r.audio.dur : ""],
       ["latitudine", r => r.pos ? r.pos.lat : ""], ["longitudine", r => r.pos ? r.pos.lon : ""], ["precisione_m", r => r.pos && r.pos.acc != null ? Math.round(r.pos.acc) : ""],
-      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"]],
+      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"], ["modello_3d", r => r.model ? "sì" : "no"]],
       [...ricordi].sort((a, b) => a.when - b.when));
   }
 

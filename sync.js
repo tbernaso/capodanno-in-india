@@ -33,7 +33,7 @@ if (sess) { ls.set(CH_RUOLO, ruoloDa(sess.access_token)); if (ls.get(CH_SBL) !==
 const sbloccato = () => !configurato() || !!sess || ls.get(CH_SBL) === true;
 const salvaSy = () => ls.set(CH_STATO, sy);
 const st = { stato: "attesa", errore: "", inCorso: false };
-const osservatori = [], rifiutate = new Set(), senzaFile = new Set(), scartati = new Set();
+const osservatori = [], rifiutate = new Set(), senzaFile = new Set(), scartati = new Set(), modelliNo = new Set();   // modelliNo: modelli 3D che il server non accetta (script SQL non eseguito, file troppo grande): non si riprova finche' l'app non si riapre
 let corsa = null, daRifare = false, mioImport = 0, avviato = false, tm = null;
 
 class ErroreRete extends Error {}
@@ -85,7 +85,7 @@ const scriviRest = (tab, righe, conflitto, modo) => conToken(`/rest/v1/${tab}?on
 function bufToB64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return root.btoa(s); }
 function dataUrlToBlob(du) { const bin = root.atob(du.slice(du.indexOf(",") + 1)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: "image/jpeg" }); }
 const indietro = s => { const t = Date.parse(String(s).replace(/(\.\d{3})\d+/, "$1")); return Number.isFinite(t) ? new Date(t - SOVRAPP).toISOString() : s; };
-const pacchetto = parti => Object.assign({ app: D.FORMATO, voci: [], log: [], impostazioni: {}, foto: [], audio: [] }, parti);
+const pacchetto = parti => Object.assign({ app: D.FORMATO, voci: [], log: [], impostazioni: {}, foto: [], audio: [], modelli: [] }, parti);
 async function importa(p) { mioImport++; try { return await D.importa(p); } finally { mioImport--; } }
 const giaEsiste = r => r.status === 409 || (r.dati && (String(r.dati.statusCode) === "409" || /duplicate|already exists/i.test(JSON.stringify(r.dati))));
 const nonTrovato = r => r.status === 404 || (r.dati && String(r.dati.statusCode) === "404");
@@ -98,10 +98,11 @@ const logAttesa = () => D.log().filter(e => !sy.log[e.id] && !(e.dopo && e.dopo.
 const impAttesa = () => Object.entries(D.impTutte()).filter(([k, v]) => sy.imp[k] !== v.updatedAt);
 function mediaElenco() {
   const out = [];
-  for (const v of D.voci()) { if (!sincronizzabile(v)) continue; if (v.photo && v.photo.id) out.push({ tipo: "foto", id: v.photo.id, v }); if (v.audio && v.audio.id) out.push({ tipo: "audio", id: v.audio.id, v }); }
+  for (const v of D.voci()) { if (!sincronizzabile(v)) continue; if (v.photo && v.photo.id) out.push({ tipo: "foto", id: v.photo.id, v }); if (v.audio && v.audio.id) out.push({ tipo: "audio", id: v.audio.id, v }); if (v.model && v.model.prev && v.model.prev.id) out.push({ tipo: "foto", id: v.model.prev.id, v }); }
+  for (const v of D.voci()) if (sincronizzabile(v) && v.model && v.model.id) out.push({ tipo: "modello", id: v.model.id, v });      // i modelli (pesanti) vengono dopo tutto il resto
   return out;
 }
-const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id));
+const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id) && !modelliNo.has(m.id));
 const calcolaAttesa = () => ospite() ? 0 : voceAttesa().length + logAttesa().length + impAttesa().length + mediaAttesa().length + estensioni.reduce((n, x) => n + (x.attesa ? x.attesa() : 0), 0);
 const configurato = () => !!(cfg.url && cfg.anonKey);
 
@@ -156,11 +157,11 @@ async function scaricaRiservato() {
 /* ---------- foto e audio ---------- */
 async function inviaMedia(m, rec) {
   const foto = m.tipo === "foto", percorso = `${m.tipo}/${encodeURIComponent(m.id)}`;
-  const corpo = foto ? dataUrlToBlob(rec.data) : new Blob([rec.buf], { type: rec.mime }), mime = foto ? "image/jpeg" : rec.mime;
+  const mime = foto ? "image/jpeg" : m.tipo === "modello" ? "application/octet-stream" : rec.mime, corpo = foto ? dataUrlToBlob(rec.data) : new Blob([rec.buf], { type: mime });
   const r = await conToken(`/storage/v1/object/media/${percorso}`, { metodo: "POST", headers: { "Content-Type": mime, "x-upsert": "false" }, corpo, timeout: T_FILE });
   if (!r.ok && !giaEsiste(r)) throw errServer(r);
   const riga = { id: m.id, tipo: m.tipo, ref: rec.ref || m.v.id, mime, bytes: rec.bytes, by: rec.by, at: rec.at };
-  if (foto) { riga.w = rec.w; riga.h = rec.h; } else riga.dur = rec.dur;
+  if (foto) { riga.w = rec.w; riga.h = rec.h; } else if (m.tipo === "audio") riga.dur = rec.dur;
   const r2 = await scriviRest("media", [riga], "id", "ignore-duplicates");
   if (!r2.ok) throw errServer(r2);
   sy.media[m.id] = 1; senzaFile.delete(m.id); salvaSy();
@@ -171,22 +172,31 @@ async function scaricaMedia(m) {
   const riga = Array.isArray(rr.dati) ? rr.dati[0] : null; if (!riga) return false;           // l'altro telefono non l'ha ancora caricato
   const f = await conToken(`/storage/v1/object/authenticated/media/${m.tipo}/${encodeURIComponent(m.id)}`, { come: "buf", timeout: T_FILE });
   if (!f.ok) { if (nonTrovato(f)) return false; throw errServer(f); }
-  if (m.tipo === "foto") {
-    const p = m.v.photo || {};
+  if (m.tipo === "modello") {
+    const mo = m.v.model || {};
+    await importa(pacchetto({ modelli: [{ id: m.id, buf: f.dati, tipo: mo.tipo, nome: mo.nome, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
+  } else if (m.tipo === "foto") {
+    const p = m.v.photo && m.v.photo.id === m.id ? m.v.photo : (m.v.model && m.v.model.prev && m.v.model.prev.id === m.id ? m.v.model.prev : {});
     await importa(pacchetto({ foto: [{ id: m.id, data: "data:image/jpeg;base64," + bufToB64(f.dati), thumb: null, w: riga.w || p.w, h: riga.h || p.h, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
   } else {
     await importa(pacchetto({ audio: [{ id: m.id, mime: riga.mime, dur: Number(riga.dur), bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref, b64: bufToB64(f.dati) }] }));
   }
-  const ok = m.tipo === "foto" ? await D.foto(m.id) : await D.audio(m.id);
+  const ok = m.tipo === "foto" ? await D.foto(m.id) : m.tipo === "modello" ? await D.modello(m.id) : await D.audio(m.id);
   if (!ok) { scartati.add(m.id); return false; }
   sy.media[m.id] = 1; senzaFile.delete(m.id); salvaSy(); return true;
 }
 async function giroMedia() {
   let scaricati = 0;
   for (const m of mediaElenco()) {
-    if (sy.media[m.id] || scartati.has(m.id)) continue;
-    const rec = m.tipo === "foto" ? await D.foto(m.id) : await D.audio(m.id);
-    if (rec) { if (ospite()) sy.media[m.id] = 1; else await inviaMedia(m, rec); continue; }       // l'ospite non carica niente
+    if (sy.media[m.id] || scartati.has(m.id) || modelliNo.has(m.id)) continue;
+    const rec = m.tipo === "foto" ? await D.foto(m.id) : m.tipo === "modello" ? await D.modello(m.id) : await D.audio(m.id);
+    if (rec) {
+      if (ospite()) { sy.media[m.id] = 1; continue; }                                            // l'ospite non carica niente
+      if (m.tipo !== "modello") { await inviaMedia(m, rec); continue; }
+      try { await inviaMedia(m, rec); }
+      catch (e) { if (e instanceof ErroreServer && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) modelliNo.add(m.id); else throw e; }   // il server non lo vuole: non deve fermare tutto il resto
+      continue;
+    }
     if (m.v.deleted) { senzaFile.add(m.id); continue; }
     if (scaricati >= MAX_SCARICHI) { daRifare = true; continue; }                               // il resto al prossimo giro
     scaricati++;
@@ -228,7 +238,7 @@ async function inviaImp() {
 /* ---------- un giro completo ---------- */
 function controllaPerdita() {          // se sul telefono ci sono meno voci di quelle date per sincronizzate, l'archivio locale e' stato svuotato: si riparte da zero
   const nSy = Object.keys(sy.voci).length;
-  if (nSy > 0 && D.voci().filter(v => !v.demo).length < nSy) { sy = vuoto(); salvaSy(); senzaFile.clear(); scartati.clear(); }
+  if (nSy > 0 && D.voci().filter(v => !v.demo).length < nSy) { sy = vuoto(); salvaSy(); senzaFile.clear(); scartati.clear(); modelliNo.clear(); }
 }
 async function giro() {
   rifiutate.clear(); controllaPerdita();
@@ -260,6 +270,7 @@ function ora() {
       do { daRifare = false; await giro(); } while (daRifare && ++n < 30);
       sy.ultimaOk = Date.now(); salvaSy();
       if (rifiutate.size) fine("errore", `${rifiutate.size} ${rifiutate.size === 1 ? "modifica non è stata accettata" : "modifiche non sono state accettate"} dal server`);
+      else if (modelliNo.size) fine("errore", `${modelliNo.size === 1 ? "Un modello 3D non è stato accettato" : modelliNo.size + " modelli 3D non sono stati accettati"} dal server: controlla di aver eseguito supabase-modelli.sql e che il file non superi il limite di Supabase`);
       else fine(calcolaAttesa() ? "attesa" : "ok");
     } catch (e) {
       if (e instanceof ErroreRete) fine("offline");
@@ -311,6 +322,6 @@ function configura(c) {
   if (configurato()) { st.stato = "attesa"; avviaAuto(); } else st.stato = "off";
   pubblica();
 }
-root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile } };
+root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile, modelliNo } };
 if (root.SYNC_CONFIG) configura(root.SYNC_CONFIG);
 })(typeof window !== "undefined" ? window : globalThis);

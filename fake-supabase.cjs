@@ -6,7 +6,7 @@ const b64u = o => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toS
 function crea() {
   const S = { utenti: { "viaggio@example.com": { pw: "password-lunga-123", ruolo: "" }, "ospite@example.com": { pw: "password-ospite-456", ruolo: "ospite" } },
     t: { voci: new Map(), registro: new Map(), impostazioni: new Map(), media: new Map(), riservato: new Map(), documenti: new Map() }, file: new Map(),
-    access: new Set(), refresh: new Set(), tokUtente: new Map(), refUtente: new Map(), n: 0, tick: 0, richieste: [], giu: false, e500: 0, rifiutaRefresh: false, rifiutaId: new Set(), senzaRiservato: false, senzaDocumenti: false, docNoGrant: false, docRifiuta: 0, docNoDelete: false, url: "" };
+    access: new Set(), refresh: new Set(), tokUtente: new Map(), refUtente: new Map(), n: 0, tick: 0, richieste: [], giu: false, e500: 0, rifiutaRefresh: false, rifiutaId: new Set(), senzaRiservato: false, mediaVecchio: false, fileMax: 0, senzaDocumenti: false, docNoGrant: false, docRifiuta: 0, docNoDelete: false, url: "" };
   const ts = () => new Date(1798000000000 + (++S.tick) * 1000).toISOString().replace("Z", "123+00:00");
   const json = (res, st, o) => { res.writeHead(st, { "Content-Type": "application/json" }); res.end(o == null ? "" : JSON.stringify(o)); };
   const emetti = email => {
@@ -55,6 +55,7 @@ function crea() {
         if (ospite || tab === "riservato") return vietato(res, false);                                  // l'ospite non scrive; il Kit non si scrive dall'app
         const rows = JSON.parse(corpo.toString()), prefer = req.headers.prefer || "", chiave = tab === "impostazioni" ? "k" : "id";
         if (tab === "documenti") for (const r of rows) if (!r.id || !r.nome || !Array.isArray(r.persone) || !r.persone.length || !["application/pdf", "image/jpeg", "image/png"].includes(r.mime) || !(r.bytes > 0 && r.bytes <= 20971520)) return json(res, 400, { code: "23514", message: "violates check constraint" });
+        if (tab === "media") for (const r of rows) if (!["foto", "audio"].concat(S.mediaVecchio ? [] : ["modello"]).includes(r.tipo)) return json(res, 400, { code: "23514", message: "new row for relation \"media\" violates check constraint \"media_tipo_check\"" });
         for (const r of rows) if (tab === "voci" && (!r.id || !["expense", "settlement", "memory"].includes(r.kind) || !(r.version >= 1) || S.rifiutaId.has(r.id))) return json(res, 400, { code: "23514", message: "violates check constraint" });
         for (const r of rows) {
           const old = T.get(r[chiave]);
@@ -90,6 +91,7 @@ function crea() {
       if (req.method === "POST" && p.startsWith("/storage/v1/object/media/")) {
         if (ospite) return vietato(res, true);
         const k = decodeURIComponent(p.slice("/storage/v1/object/media/".length));
+        if (S.fileMax && corpo.length > S.fileMax) return json(res, 413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
         if (S.file.has(k)) return json(res, 400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
         S.file.set(k, { buf: corpo, tipo: req.headers["content-type"] }); return json(res, 200, { Key: "media/" + k });
       }

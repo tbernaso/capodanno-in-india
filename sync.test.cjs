@@ -356,3 +356,40 @@ test("elimina per sempre: una modifica fatta offline da un altro telefono non ri
   assert.equal(a.D.voci().find(v => v.id === "sp2").purged, true); assert.equal(b.D.voci().find(v => v.id === "sp2").purged, true); assert.equal(b.D.conti().length, 0);
   const c = await telefono(srv).avvia(); await c.D.importa(backup); assert.equal(c.D.conti().length, 0); assert.equal(c.D.voci().find(v => v.id === "sp2").purged, true);
 }));
+
+/* ---------- v52: modelli 3D e sincronizzazione ---------- */
+const mod = (id, n = 6000, v = 3, tipo = "glb") => ({ id, buf: bytes(n, v), tipo, nome: "Stanza " + id, prev: { id: id + "-p", data: jpg(1200), w: 384, h: 384 } });
+const schedaMod = (id, tipo = "glb", n = 6000) => ({ id, tipo, nome: "Stanza " + id, bytes: n, prev: { id: id + "-p", w: 384, h: 384, bytes: 900 } });
+async function ricordoConModello(t, id, mid, n = 6000, v = 3, tipo = "glb") { return t.D.salva(ricordo(t, id, { title: "", model: schedaMod(mid, tipo, n) }), "crea", T, "Stanza", [], undefined, undefined, undefined, mod(mid, n, v, tipo)); }
+
+test("modello 3D: A -> server -> B: il file e l'anteprima arrivano identici; l'anteprima prima, il modello dopo; B non rimanda niente", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConModello(A1, "r1", "mod1", 8000, 9);
+  const s = await A1.sync(); assert.equal(s.stato, "ok"); assert.equal(s.inAttesa, 0);
+  assert.equal(srv.S.t.media.size, 2); const rm = srv.S.t.media.get("mod1"); assert.equal(rm.tipo, "modello"); assert.equal(rm.ref, "r1"); assert.equal(rm.bytes, 8000); assert.equal(srv.S.t.media.get("mod1-p").tipo, "foto");
+  assert.ok(srv.S.file.has("modello/mod1") && srv.S.file.has("foto/mod1-p")); assert.equal(srv.S.file.get("modello/mod1").buf.length, 8000);
+  const ordine = posts(srv).filter(r => r.p.startsWith("/storage")).map(r => r.p.split("/")[5]); assert.deepEqual(ordine, ["foto", "modello"], "prima l'anteprima (leggera), poi il modello (pesante)");
+  const B = await telefono(srv).avvia(); await B.entra(); assert.equal(B.stato().stato, "ok"); assert.equal(B.stato().inAttesa, 0);
+  const m = await B.D.modello("mod1"); assert.equal(Buffer.compare(Buffer.from(m.buf), Buffer.alloc(8000, 9)), 0); assert.equal(m.tipo, "glb"); assert.equal(m.nome, "Stanza mod1"); assert.equal(m.ref, "r1");
+  const p = await B.D.foto("mod1-p"); assert.equal(p.data, jpg(1200)); assert.equal(p.w, 384);
+  assert.equal(posts(srv).filter(r => r.p.startsWith("/storage")).length, 2, "B non ha rimandato niente");
+}));
+
+test("modello 3D: se il server lo rifiuta (script SQL non eseguito, o file troppo grande) il resto continua, lo si dice, e non si riprova a ogni giro; dopo lo script riparte", () => conServer(async srv => {
+  srv.S.mediaVecchio = true;
+  const A1 = await telefono(srv).avvia(); await A1.entra();
+  await A1.D.salva(spesa(A1, "e1"), "crea", G, "x", []); await ricordoConModello(A1, "r1", "mod1"); await A1.D.salva(ricordo(A1, "r2", { text: "senza modello" }), "crea", T, "x", []);
+  let s = await A1.sync(); assert.equal(s.stato, "errore"); assert.match(s.errore, /modello 3D non è stato accettato.*supabase-modelli\.sql/);
+  assert.equal(srv.S.t.voci.size, 3, "voci e ricordi sono arrivati lo stesso"); assert.ok(srv.S.t.media.has("mod1-p"), "anche l'anteprima"); assert.ok(!srv.S.t.media.has("mod1"));
+  const n = posts(srv).length; await A1.sync(); assert.equal(posts(srv).length, n, "non si riprova a ogni giro");
+  srv.S.mediaVecchio = false; const A2 = A1.riavvia(); await A2.avvia(); await A2.entra(); s = await A2.sync(); assert.equal(s.stato, "ok"); assert.ok(srv.S.t.media.has("mod1") && srv.S.file.has("modello/mod1"));
+  srv.S.fileMax = 5000; const A3 = await telefono(srv).avvia(); await A3.entra(); await ricordoConModello(A3, "r9", "grosso", 9000); s = await A3.sync(); assert.equal(s.stato, "errore"); assert.match(s.errore, /modello 3D non è stato accettato/); assert.ok(!srv.S.file.has("modello/grosso"));
+}));
+
+test("modello 3D: un telefono nuovo scarica solo quello che serve; il modello mancante non blocca il resto; l'ospite vede i ricordi (anche il modello) ma non scrive", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConModello(A1, "r1", "mod1", 7000, 2, "zip"); await A1.sync();
+  srv.S.file.delete("modello/mod1");                                                  // il file sul server e' sparito
+  const B = await telefono(srv).avvia(); await B.entra(); assert.ok(await B.D.foto("mod1-p"), "l'anteprima si"); assert.equal(await B.D.modello("mod1"), null, "il modello no, ma nessun errore"); assert.equal(B.stato().stato, "ok");
+  srv.S.file.set("modello/mod1", { buf: Buffer.alloc(7000, 2), tipo: "application/octet-stream" }); await B.sync(); assert.equal((await B.D.modello("mod1")).tipo, "zip", "arriva appena c'e'");
+  const O = await telefono(srv).avvia(); const r = await O.S.accedi("ospite@example.com", "password-ospite-456"); assert.equal(r.ok, true); await O.S.ora();
+  assert.equal(O.stato().ospite, true); assert.ok(await O.D.modello("mod1"), "l'ospite vede il modello dei ricordi"); assert.equal(posts(srv).filter(x => x.p.startsWith("/storage")).length, 2);
+}));

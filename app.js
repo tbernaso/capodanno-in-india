@@ -260,7 +260,7 @@ function cambiaVisto(id) {
 }
 /* ================= Ricordi dei luoghi: foto e commento dalla scheda del luogo -> ricordo del Diario (con la posizione del luogo) ================= */
 const luogoDaId = id => Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === id);
-const ricordiDi = id => (window.Dati && Dati.pronto ? Dati.ricordi() : []).filter(r => r.luogo === id && !r.deleted).sort((a, b) => b.when - a.when);
+const ricordiDi = id => (window.Dati && Dati.pronto ? Dati.ricordi() : []).filter(r => r.luogo === id && !r.deleted && (r.photo || r.text)).sort((a, b) => b.when - a.when);
 const sigRicordi = id => ricordiDi(id).map(r => r.id + ":" + r.version).join("|") + (ospiteOra() ? "o" : "");
 const chipRicordo = id => { const n = ricordiDi(id).length; return n ? `<span class="lg-o lg-o-ric">${ic("camera", "g")}${n > 1 ? n + " ricordi" : "Ricordo"}</span>` : ""; };
 const kbf = n => Math.max(1, Math.round(n / 1024));

@@ -112,3 +112,44 @@ test("dati demo rimovibili", async () => { await D.salva(spesa("demo1", 777), "c
 test("miniatura da 90 KB: accettata (limite 100 KB, per le miniature piu' grandi del Diario)", async () => {
   await D.salva(spesa("m90", 1000), "crea", T, "x", [], undefined, Object.assign(ft("mp90", 3000), { thumb: th(90 * 1024) })); assert.ok((await D.foto("mp90")).thumb);
 });
+
+/* ---------- v52: modelli 3D nei ricordi ---------- */
+const mo = (id, n = 4000, v = 3, tipo = "glb") => ({ id, buf: new Uint8Array(n).fill(v).buffer, tipo, nome: "Stanza", prev: { id: id + "-p", data: jpg(900), w: 384, h: 384 } });
+const sc = (id, tipo = "glb", n = 4000) => ({ id, tipo, nome: "Stanza", bytes: n, prev: { id: id + "-p", w: 384, h: 384, bytes: 700 } });
+test("modello 3D nel ricordo: scheda con anteprima e file a parte; conta come contenuto; sostituito o tolto libera il vecchio file", async () => {
+  await D.azzera();
+  const r = await D.salva(ricordo("m1", { title: "", text: "", model: sc("mod1") }), "crea", T, "x", [], undefined, undefined, undefined, mo("mod1"));
+  assert.equal(r.model.id, "mod1"); assert.equal(r.model.tipo, "glb"); assert.equal(r.model.prev.id, "mod1-p"); assert.equal(r.model.bytes, 4000);
+  assert.ok(!("buf" in r.model) && JSON.stringify(r).length < 700, "nel ricordo c'e' solo la scheda, mai il file");
+  const f = await D.modello("mod1"); assert.equal(f.bytes, 4000); assert.equal(Buffer.compare(Buffer.from(f.buf), Buffer.alloc(4000, 3)), 0); assert.equal(f.ref, "m1");
+  const p = await D.foto("mod1-p"); assert.ok(p && p.data.startsWith("data:image/jpeg")); assert.equal(await D.contaModelli(), 1);
+  assert.equal(M.anteprimaRicordo(r), "Modello 3D"); assert.deepEqual(M.elementiRicordo(r), ["modello"]);
+  assert.deepEqual(M.descriviModificaRicordo(ricordo("m1", { title: "", text: "x" }), Object.assign({}, r, { text: "x" })), ["Modello 3D aggiunto"]);
+  const r2 = await D.salva(Object.assign({}, JSON.parse(JSON.stringify(r)), { text: "ciao" }), "modifica", G, "x", []); assert.equal(r2.model.id, "mod1"); assert.ok(await D.modello("mod1"), "una modifica di solo testo non tocca il modello");
+  const r3 = await D.salva(ricordo("m1", { title: "", text: "ciao", model: sc("mod2", "ply", 5000) }), "modifica", G, "x", [], undefined, undefined, undefined, mo("mod2", 5000, 4, "ply"));
+  assert.equal(r3.model.id, "mod2"); assert.equal(await D.modello("mod1"), null); assert.ok(await D.modello("mod2")); assert.equal(await D.contaModelli(), 1);
+  assert.deepEqual(M.descriviModificaRicordo(r2, r3), ["Modello 3D sostituito"]);
+  const r4 = await D.salva(Object.assign({}, JSON.parse(JSON.stringify(r3)), { model: null }), "modifica", G, "x", [], undefined, undefined, undefined, null);
+  assert.equal(r4.model, null); assert.equal(await D.modello("mod2"), null); assert.equal(await D.contaModelli(), 0); assert.deepEqual(M.descriviModificaRicordo(r3, r4), ["Modello 3D rimosso"]);
+});
+test("modello 3D: tipi e misure non validi si rifiutano; senza anteprima non si crea; il file non entra nel backup (solo la scheda)", async () => {
+  await D.azzera();
+  assert.throws(() => ricordo("x1", { model: Object.assign(sc("a"), { tipo: "exe" }) }), /Modello 3D non valido/);
+  assert.throws(() => ricordo("x2", { model: { id: "a", tipo: "glb", nome: "n", bytes: 5 } }), /Modello 3D non valido/);
+  await assert.rejects(D.salva(ricordo("x3", { model: sc("big") }), "crea", T, "x", [], undefined, undefined, undefined, Object.assign(mo("big"), { buf: new ArrayBuffer(D.MAX_MODELLO + 1) })), /non è valido o è troppo pesante/);
+  await assert.rejects(D.salva(ricordo("x4", { model: sc("e") }), "crea", T, "x", [], undefined, undefined, undefined, Object.assign(mo("e"), { buf: new ArrayBuffer(0) })), /non è valido/);
+  await assert.rejects(D.salva(ricordo("x5", { model: sc("t", "glb") }), "crea", T, "x", [], undefined, undefined, undefined, Object.assign(mo("t"), { tipo: "obj" })), /non è valido/);
+  await assert.rejects(D.salva(ricordo("x6", { model: sc("s") }), "crea", T, "x", [], undefined, undefined, undefined, Object.assign(mo("s"), { prev: { id: "s-p", data: "data:image/png;base64,AAAA", w: 1, h: 1 } })), /non è valido/);
+  assert.equal(D.voci().length, 0); assert.equal(await D.contaModelli(), 0);
+  await D.salva(ricordo("m1", { model: sc("mod1") }), "crea", T, "x", [], undefined, undefined, undefined, mo("mod1"));
+  const bk = await D.esporta(); assert.ok(!("modelli" in bk), "i modelli non stanno nel backup"); assert.equal(bk.voci[0].model.id, "mod1"); assert.ok(bk.foto.some(f => f.id === "mod1-p"), "l'anteprima si");
+  await D.azzera(); const imp = await D.importa(JSON.parse(JSON.stringify(bk))); assert.equal(imp.modelliMancanti, 1, "dopo un ripristino il modello va riscaricato con la sincronizzazione"); assert.equal(imp.fotoMancanti, 0);
+});
+test("modello 3D: elimina per sempre porta via anche il file e l'anteprima; un modello in arrivo da un ricordo eliminato per sempre si scarta", async () => {
+  await D.azzera();
+  const r = await D.salva(ricordo("m1", { model: sc("mod1") }), "crea", T, "x", [], undefined, undefined, undefined, mo("mod1"));
+  await D.salva(Object.assign({}, JSON.parse(JSON.stringify(r)), { deleted: true }), "elimina", T, "x", []); assert.ok(await D.modello("mod1"), "eliminato (non per sempre): il file resta, si puo' ripristinare");
+  await D.eliminaPerSempre("m1", T); assert.equal(await D.modello("mod1"), null); assert.equal(await D.foto("mod1-p"), null); assert.equal(await D.contaModelli(), 0); assert.equal(D.voci()[0].model, null);
+  const arrivo = await D.importa({ app: D.FORMATO, voci: [], log: [], impostazioni: {}, foto: [], audio: [], modelli: [{ id: "mod1", buf: new Uint8Array(100).fill(1).buffer, tipo: "glb", nome: "n", ref: "m1" }, { id: "brutto", buf: new Uint8Array(100).buffer, tipo: "exe", nome: "n", ref: "zz" }] });
+  assert.equal(arrivo.modelli, 0); assert.equal(arrivo.modelliScartati, 2); assert.equal(await D.contaModelli(), 0);
+});
