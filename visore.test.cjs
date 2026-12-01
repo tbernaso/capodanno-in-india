@@ -1,0 +1,38 @@
+const test = require("node:test"); const assert = require("node:assert/strict"); const fs = require("node:fs");
+const A = "/mnt/data/app/", src = n => fs.readFileSync(A + n, "utf8");
+
+test("visore 3D: il motore sta nell'app (nessuna rete, licenza MIT dichiarata), i file sono in cache offline, si carica solo quando serve", () => {
+  const js = src("visore3d.js"), sw = src("sw.js"), ix = src("index.html");
+  assert.ok(fs.statSync(A + "visore3d.js").size < 900 * 1024, "motore troppo grande"); assert.match(js.slice(0, 700), /MIT License/); assert.match(js.slice(0, 700), /three\.js/);
+  assert.ok(!/XMLHttpRequest|importScripts|WebSocket/.test(js));
+  const esterni = [...js.matchAll(/https?:\/\/[^\s"'`)\\]+/g)].map(m => m[0]).filter(u => !/w3\.org|github\.com\/mrdoob/.test(u)); assert.deepEqual(esterni, [], "indirizzi esterni nel motore");
+  for (const f of ["visore3d.js", "visore3d-ui.js", "modello-prova.glb"]) assert.ok(sw.includes('"' + f + '"'), f + " non e' in cache offline");
+  assert.ok(/<script src="guida-dati\.js"><\/script>\s*<script src="visore3d-ui\.js"><\/script>\s*<script src="app\.js">/.test(ix)); assert.ok(!/<script[^>]*src="visore3d\.js"/.test(ix), "il motore da 660 KB si carica solo all'apertura");
+});
+
+test("visore 3D: il modello d'esempio e' un GLB valido e leggero (intestazione, lunghezza, mesh, materiale, texture)", () => {
+  const b = fs.readFileSync(A + "modello-prova.glb"); assert.equal(b.readUInt32LE(0), 0x46546C67); assert.equal(b.readUInt32LE(4), 2); assert.equal(b.readUInt32LE(8), b.length); assert.ok(b.length < 200 * 1024);
+  const n = b.readUInt32LE(12); assert.equal(b.readUInt32LE(16), 0x4E4F534A); const j = JSON.parse(b.slice(20, 20 + n).toString("utf8"));
+  assert.equal(j.asset.version, "2.0"); assert.ok(j.meshes.length >= 1 && j.materials.length >= 1 && j.textures.length >= 1 && j.images.length >= 1);
+  const p = j.accessors[j.meshes[0].primitives[0].attributes.POSITION]; assert.ok(p.count > 100 && p.min && p.max);
+});
+
+test("visore 3D: la pagina valida il file (GLB, peso), mostra errori chiari, libera la memoria alla chiusura e ha i comandi con icone esistenti", () => {
+  const ui = src("visore3d-ui.js"), ix = src("index.html"), css = src("app.css"), simboli = new Set([...ix.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1]));
+  assert.match(ui, /join\(\) !== "103,108,84,70"/); assert.match(ui, /MAX_BYTES = 80 \* 1048576/); for (const c of ["WEBGL", "FORMATO", "VUOTO", "GRANDE", "MOTORE", "LEGGI", "ALTRO"]) assert.ok(new RegExp(c + ': ["`]').test(ui), c);
+  assert.match(ui, /new MutationObserver\(\(\) => \{ if \(!el\.isConnected\)[\s\S]*scarta\(\)/); assert.match(ui, /webglcontextlost|suPerso: perso/); assert.ok(!/fetch\(/.test(ui.replace(/apriProva[\s\S]*?\n}/, "")), "la pagina non usa la rete tranne per il modello d'esempio");
+  for (const n of [...ui.matchAll(/ic\("([a-z0-9]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
+  for (const a of ["inquadra", "gira", "luce", "ruota", "info"]) assert.ok(ui.includes(`data-v3="${a}"`), a);
+  for (const r of [/\.pagina\.pg-3d\{display:flex/, /\.v3-canvas\{[^}]*touch-action:none/, /\.v3-bar button\{[^}]*min-height:56px/]) assert.match(css, r);
+  const sp = src("spese.js"); assert.match(sp, /data-az="v3-prova"/); assert.match(sp, /data-v3-file/); assert.match(sp, /Visore3DUI\.apriFile\(f\)/); assert.ok(!/<input[^>]*data-v3-file[^>]*accept/.test(sp), "senza accept: su iPhone nasconderebbe i file GLB");
+});
+
+test("visore 3D: l'avviso «Girato di 90°» sta dentro l'area del modello (non copre il titolo e il tasto di chiusura)", () => {
+  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"); assert.match(ui, /function nota\(t\)/); assert.match(ui, /nota\(p \? `Girato di/); assert.ok(!/toast\(p \?/.test(ui)); assert.match(ui, /class="v3-hint" data-v3-hint role="status" hidden/);
+});
+
+test("visore 3D: «pesante» da 15 MB; «Riprova» solo dove ha senso (non su un file rotto); schermi stretti; il motore non chiede due volte la perdita del contesto", () => {
+  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), css = fs.readFileSync(A + "app.css", "utf8"), js = fs.readFileSync(A + "visore3d.js", "utf8");
+  assert.match(ui, /MB_PESANTE = 15;/); assert.match(ui, /\["MOTORE", "LEGGI", "WEBGL"\]\.includes\(c\) \? \["riprova", "Riprova"\] : null/); assert.match(ui, /Memoria delle texture/);
+  assert.match(css, /@media \(max-width:340px\)\{\.v3-bar\{[^}]*\}\.v3-bar button\{font-size:11px/); assert.match(js, /isContextLost\(\)\|\|[\w$.]+\.forceContextLoss\(\)|isContextLost\(\)\)[\w$.]*\.forceContextLoss\(\)|!\w+\.getContext\(\)\.isContextLost\(\)/);
+});

@@ -925,9 +925,13 @@ function paginaImpostazioni() {
     <section class="blocco"><h2 class="sez"><span class="ix">06</span>Dati d’esempio${infoBtn("Dati d’esempio", ["Servono per provare l’app: non vengono sincronizzati e si tolgono tutti insieme."])}</h2><div class="campi">
       <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
       <button type="button" class="btn s piu-b" data-az="demo-ric">Inserisci ricordi d’esempio</button>
-      ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section></div>`;
+      ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section>
+    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">07</span>Modelli 3D${infoBtn("Modelli 3D", ["Qui puoi provare il visualizzatore dei modelli 3D. Apri il modello d’esempio oppure un file GLB salvato sul telefono, per esempio una scansione fatta con un’altra app. Il file resta sul telefono: non viene caricato da nessuna parte."])}</h2><div class="campi">
+      <button type="button" class="btn s piu-b" data-az="v3-prova">${ic("cubo")}Apri il modello d’esempio</button>
+      <label class="btn s piu-b" for="v3-file">${ic("cartella")}Apri un file dal telefono</label><input class="sr" type="file" id="v3-file" data-v3-file></div></section>` : ""}</div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {
+      if (e.target.matches("[data-v3-file]")) { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f && window.Visore3DUI) Visore3DUI.apriFile(f); return; }
       if (e.target.name === "chi") { impostaChi(e.target.value); toast(`Ora sei ${nome(e.target.value)}.`); render(); }
       if (e.target.matches("[data-f=luoghi]")) { Luoghi.abilita(e.target.checked); toast(e.target.checked ? "I nomi dei posti sono attivi." : "I nomi dei posti sono spenti."); }
       if (e.target.matches("[data-f=budget]")) {
@@ -955,6 +959,7 @@ function paginaImpostazioni() {
         else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci().filter(v => !v.purged))], ["rimborsi", M.csvRimborsi(D.voci().filter(v => !v.purged))], ["saldi", M.csvSaldi(D.voci().filter(v => !v.purged))], ["registro", M.csvLog(D.log())], ["ricordi", M.csvRicordi(D.ricordi())]].map(([n, t]) => ({ nome: `capodanno-in-india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
         else if (az === "backup") { const r = await condividi([{ nome: `capodanno-in-india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(await D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
         else if (az === "demo") { const n = await inserisciDemo(); toast(n ? `Inserite ${n} voci d’esempio.` : "Le voci d’esempio ci sono già."); chiudi(el); }
+        else if (az === "v3-prova") { if (window.Visore3DUI) Visore3DUI.apriProva(); }
         else if (az === "demo-ric") { const n = await inserisciRicordiDemo(); toast(n ? `Inseriti ${n} ricordi d’esempio.` : "I ricordi d’esempio ci sono già."); chiudi(el); }
         else if (az === "demo-via") { const n = await D.rimuoviDemo(); toast(`Rimossi ${n} dati d’esempio.`); chiudi(el); }
       } catch (err) { console.log(err); toast("Operazione non riuscita: " + (err.message || err), true); }
