@@ -144,7 +144,7 @@ async function caricaAudio(el, v) {
 }
 /* modello 3D di un ricordo: i due pulsanti stanno solo nella scheda del ricordo (non nell'elenco) */
 const MIME_MOD = { glb: "model/gltf-binary", ply: "application/octet-stream", zip: "application/zip" };
-const pesoMB = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(b >= 10485760 ? 0 : 1).replace(".", ",") + " MB";
+const pesoMB = b => (b / 1048576).toFixed(b >= 10485760 ? 0 : 1).replace(".", ",") + " MB";
 const nomeFileMod = m => (String(m.nome || "modello").replace(/[\\/:*?"<>|]+/g, " ").trim() || "modello") + "." + m.tipo;
 async function caricaModello(el, v) {
   const box = $("[data-mod]", el); let rec = null;

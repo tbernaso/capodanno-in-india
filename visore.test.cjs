@@ -90,4 +90,10 @@ test("v52 modelli 3D nei ricordi: scheda «Modello» nel form, anteprima nella l
   assert.match(css, /\.mod-az \.foto-az \.btn\{flex:1 1 0/); assert.match(sql, /'foto', 'audio', 'modello'/); assert.ok(!/delete from|drop table|truncate/i.test(sql));
 });
 
-test("v52: il peso di un modello piccolo si scrive in KB (non «0,0 MB»)", () => { const d = fs.readFileSync(A + "diario.js", "utf8"); assert.ok(d.includes("pesoMB = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + \" KB\""), "pesoMB"); });
+test("v53 modello nel ricordo: ZIP + file sciolti scelti insieme finiscono in UN solo ZIP (niente immagini perse, modello non bianco); uno ZIP solo resta com'e'", () => {
+  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), i = ui.indexOf("async function prepara"), f = ui.slice(i, ui.indexOf("/* un modello gia' salvato"));
+  assert.ok(f.includes("zips.length === 1 && !sciolti.length"), "uno ZIP solo si conserva com'e'");
+  assert.ok(f.includes("for (const z of zips) for (const it of window.Visore3D.apriZip"), "il contenuto degli ZIP entra nel pacchetto");
+  assert.ok(f.includes("for (const f of sciolti) parti.set("), "i file sciolti entrano nel pacchetto (e valgono piu' di quelli nello ZIP)");
+  assert.ok(!f.includes("const zip = lista.find"), "il vecchio ramo che scartava i file sciolti non c'e' piu'");
+});

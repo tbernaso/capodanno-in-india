@@ -191,13 +191,14 @@ async function prepara(scelta) {
   const dati = await leggiSelezione(lista); valida(dati);
   await caricaMotore();
   let tipo, buf;
-  const zip = lista.find(f => ext(f.name) === "zip");
-  if (zip) { tipo = "zip"; buf = await zip.arrayBuffer(); }
-  else if (dati.tipo === "glb" || dati.tipo === "ply") { tipo = dati.tipo; buf = dati.buf; }
-  else {                                                                                 // OBJ: obj + mtl + immagini in un solo ZIP
-    tipo = "zip"; const parti = [];
-    for (const f of lista.filter(f => ["obj", "mtl", "jpg", "jpeg", "png", "webp"].includes(ext(f.name)))) parti.push({ nome: String(f.name).split(/[\\/]/).pop(), dati: new Uint8Array(await f.arrayBuffer()) });
-    buf = window.Visore3D.impacchetta(parti);
+  const zips = lista.filter(f => ext(f.name) === "zip"), sciolti = lista.filter(f => ["obj", "mtl", "jpg", "jpeg", "png", "webp"].includes(ext(f.name)));
+  if (dati.tipo === "glb" || dati.tipo === "ply") { tipo = dati.tipo; buf = dati.buf; }
+  else if (zips.length === 1 && !sciolti.length) { tipo = "zip"; buf = await zips[0].arrayBuffer(); }                  // uno ZIP solo: si conserva com'e'
+  else {                                                                                                                // OBJ: tutto quello che e' stato scelto (file sciolti e contenuto degli ZIP) in un solo ZIP, senza perdere niente
+    tipo = "zip"; const parti = new Map();
+    for (const z of zips) for (const it of window.Visore3D.apriZip(await z.arrayBuffer())) parti.set(it.nome, it.dati);
+    for (const f of sciolti) parti.set(String(f.name).split(/[\\/]/).pop(), new Uint8Array(await f.arrayBuffer()));   // i file sciolti valgono piu' di quelli nello ZIP
+    buf = window.Visore3D.impacchetta([...parti].map(([nome, d]) => ({ nome, dati: d })));
   }
   if (buf.byteLength > MAX_RICORDO) throw new Error("GRANDE_R");
   const host = document.createElement("div"); host.setAttribute("aria-hidden", "true"); host.style.cssText = "position:fixed;left:-9999px;top:0;width:384px;height:384px;pointer-events:none";
