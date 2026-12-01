@@ -236,7 +236,7 @@ function agganciaLuoghi(r) {
   r.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   r.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
   r.querySelectorAll(".lg-next[data-lgt]").forEach(b => b.addEventListener("click", () => cambiaTappaLuoghi(b.dataset.lgt, true)));
-  r.querySelectorAll(".lg-det").forEach(d => d.addEventListener("toggle", () => { if (d.open && window.UIKit) UIKit.caricaMiniature(d); }));   // la foto intera si carica solo quando la scheda si apre
+  r.querySelectorAll(".lg-det").forEach(d => d.addEventListener("toggle", () => { if (d.open) caricaCarosello(d); }));   // le foto intere si caricano solo quando la scheda si apre (e, nel carosello, solo quella visibile e le vicine)
 }
 /* aggiorna le spunte e i conteggi senza ridisegnare (le schede aperte restano aperte) */
 function aggiornaVisti() {
@@ -254,7 +254,7 @@ function cambiaVisto(id) {
   if (!window.Dati || ospiteOra()) return;
   const nuovo = !eVisto(id), l = Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === id);
   inAttesa[id] = nuovo; aggiornaVisti();
-  if (nuovo && l && !ricordiDi(id).length) mostraBarra(l); else if (!nuovo) nascondiBarra(id);                                               // la spunta cambia subito, anche con la scrittura ancora in corso
+  if (nuovo && l && !ricordiDi(id).some(r => r.createdBy === chiSono())) mostraBarra(l); else if (!nuovo) nascondiBarra(id);                                               // la spunta cambia subito, anche con la scrittura ancora in corso
   codaVisti = codaVisti.then(() => Dati.init()).then(() => Dati.impostaK(vistoKey(id), nuovo, chiSono(), `${l ? l.nome : id}: ${nuovo ? "visto" : "da vedere"}`))
     .catch(e => console.log("visto", e)).then(() => { if (inAttesa[id] === nuovo) delete inAttesa[id]; aggiornaVisti(); });   // le scritture partono una dopo l'altra, nell'ordine dei tocchi
 }
@@ -262,29 +262,74 @@ function cambiaVisto(id) {
 const luogoDaId = id => Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === id);
 const ricordiDi = id => (window.Dati && Dati.pronto ? Dati.ricordi() : []).filter(r => r.luogo === id && !r.deleted).sort((a, b) => b.when - a.when);
 const sigRicordi = id => ricordiDi(id).map(r => r.id + ":" + r.version).join("|") + (ospiteOra() ? "o" : "");
-const chipRicordo = id => ricordiDi(id).length ? `<span class="lg-o lg-o-ric">${ic("camera", "g")}Ricordo</span>` : "";
+const chipRicordo = id => { const n = ricordiDi(id).length; return n ? `<span class="lg-o lg-o-ric">${ic("camera", "g")}${n > 1 ? n + " ricordi" : "Ricordo"}</span>` : ""; };
 const kbf = n => Math.max(1, Math.round(n / 1024));
 const creditoFoto = f => { const t = f.autore ? [("Foto: " + f.autore), f.licenza].filter(Boolean).join(" · ") : ("Foto: " + (f.fonte || "Wikimedia Commons")); return f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t); };
-/* la foto della guida (l.foto, con autore e licenza) si vede solo finche' nessuno ha caricato la propria */
+/* la foto della guida (l.foto, con autore e licenza) si vede solo finche' nessuno ha caricato la propria.
+   I ricordi del luogo (dei tre viaggiatori, dal piu' recente) sono un carosello: si scorre col dito, con le frecce o con la tastiera. Le foto si leggono solo per la diapositiva visibile e le vicine. */
+function diapositivaHtml(l, r, i, n) {
+  const foto = r.photo ? `<button type="button" class="lg-foto" data-lr="foto" data-rid="${esc(r.id)}" aria-label="Ingrandisci la foto"><img data-foto-l="${esc(r.photo.id)}" alt="Foto di ${esc(l.nome)}"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>` : "";
+  const testo = r.text ? `<p class="lg-com">${esc(r.text)}</p>` : "";
+  return `<div class="lg-sl${r.photo ? "" : " solo"}" role="group" aria-roledescription="diapositiva" aria-label="${i + 1} di ${n}" data-rid="${esc(r.id)}">${foto}${testo}<p class="lg-by">${esc(Motore.nome(r.createdBy))} · ${esc(Motore.fmtGiornoBreve(Motore.giornoChiave(r.when, r.tzMin)))}, ${esc(Motore.fmtOra(r.when, r.tzMin))}</p><button type="button" class="btn s lg-apri" data-lr="apri" data-rid="${esc(r.id)}">Apri il ricordo nel Diario</button></div>`;
+}
+function caroselloHtml(l, lista) {
+  const n = lista.length, nav = n > 1 ? `<div class="lg-cn"><button type="button" class="lg-fr" data-lr="prec" aria-label="Ricordo precedente" aria-disabled="true">${ic("indietro")}</button><span class="lg-pt" aria-hidden="true">${n <= 8 ? lista.map((_, k) => `<i${k ? "" : ' class="on"'}></i>`).join("") : ""}</span><span class="lg-ct" role="status" aria-live="polite">1 di ${n}</span><button type="button" class="lg-fr" data-lr="succ" aria-label="Ricordo successivo">${ic("avanti")}</button></div>` : "";
+  return `<div class="lg-cw"><div class="lg-car" data-i="0" tabindex="${n > 1 ? 0 : -1}" role="group" aria-roledescription="carosello" aria-label="Ricordi di ${esc(l.nome)}">${lista.map((r, k) => diapositivaHtml(l, r, k, n)).join("")}</div>${nav}</div>`;
+}
 function ricordoLuogoHtml(l) {
-  const lista = ricordiDi(l.id), r = lista.find(x => x.photo) || lista[0];
-  let h = "";
-  if (r && r.photo) h += `<button type="button" class="lg-foto" data-lr="foto" data-rid="${esc(r.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(r.photo.id)}" alt="Foto di ${esc(l.nome)}"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`;
-  else if (l.foto && l.foto.src) h += `<figure class="lg-foto lg-stock"><img loading="lazy" src="${esc(l.foto.src)}" alt="${esc(l.foto.alt || l.nome)}"></figure>`;
-  if (r) {
-    h += (r.text ? `<p class="lg-com">${esc(r.text)}</p>` : "") + `<p class="lg-by">${esc(Motore.nome(r.createdBy))} · ${esc(Motore.fmtGiornoBreve(Motore.giornoChiave(r.when, r.tzMin)))}, ${esc(Motore.fmtOra(r.when, r.tzMin))}${lista.length > 1 ? ` · e altri ${lista.length - 1} ${lista.length - 1 === 1 ? "ricordo" : "ricordi"}` : ""}</p>`;
-    h += `<button type="button" class="btn s lg-apri" data-lr="apri" data-rid="${esc(r.id)}">Apri il ricordo nel Diario</button>`;
-  } else if (!ospiteOra() && window.Dati && window.UIKit) h += `<button type="button" class="btn s lg-add" data-lr="nuovo" data-lid="${esc(l.id)}">${ic("camera")}Aggiungi foto e commento</button>`;
+  const lista = ricordiDi(l.id); let h = "";
+  if (!lista.some(r => r.photo) && l.foto && l.foto.src) h += `<figure class="lg-foto lg-stock"><img loading="lazy" src="${esc(l.foto.src)}" alt="${esc(l.foto.alt || l.nome)}"></figure>`;
+  if (lista.length) h += caroselloHtml(l, lista);
+  if (!ospiteOra() && window.Dati && window.UIKit) h += `<button type="button" class="btn s lg-add" data-lr="nuovo" data-lid="${esc(l.id)}">${ic("camera")}${lista.length ? "Aggiungi un altro ricordo" : "Aggiungi foto e commento"}</button>`;
   return h;
 }
+/* carosello: posizione, contatore, frecce e caricamento delle foto vicine */
+const indiceCar = car => { const w = car.clientWidth; return w ? Math.max(0, Math.min(car.children.length - 1, Math.round(car.scrollLeft / w))) : (+car.dataset.i || 0); };
+function attivaVicine(car, i) {
+  [i - 1, i, i + 1].forEach(k => {
+    const s = car.children[k]; if (!s || s.dataset.car) return; s.dataset.car = "1";
+    s.querySelectorAll("img[data-foto-l]").forEach(im => { im.dataset.foto = im.dataset.fotoL; im.removeAttribute("data-foto-l"); });
+    if (window.UIKit) UIKit.caricaMiniature(s);
+  });
+}
+function altezzaCar(car) { const s = car.children[indiceCar(car)]; if (s && s.offsetHeight) car.style.height = s.offsetHeight + "px"; }   // il carosello e' alto come la diapositiva che si vede, non come la piu' alta
+function aggiornaCar(car, forza) {
+  const i = indiceCar(car); if (!forza && String(i) === car.dataset.i) return;
+  car.dataset.i = i; const n = car.children.length, w = car.parentNode, ct = w.querySelector(".lg-ct");
+  if (ct) ct.textContent = `${i + 1} di ${n}`;
+  w.querySelectorAll(".lg-pt i").forEach((p, k) => p.classList.toggle("on", k === i));
+  const p = w.querySelector("[data-lr=prec]"), s = w.querySelector("[data-lr=succ]");
+  if (p) p.setAttribute("aria-disabled", String(i === 0)); if (s) s.setAttribute("aria-disabled", String(i === n - 1));
+  attivaVicine(car, i); altezzaCar(car);
+}
+function vaiACar(car, i, liscio) {
+  i = Math.max(0, Math.min(car.children.length - 1, i)); car.dataset.i0 = i;
+  if (!car.clientWidth) { car.dataset.i = i; car.dataset.pos = "1"; return; }          // scheda chiusa: ci si sposta quando si apre
+  car.scrollTo({ left: i * car.clientWidth, behavior: liscio && !reduce.matches ? "smooth" : "auto" }); aggiornaCar(car);
+}
+function caricaCarosello(radice) {
+  radice.querySelectorAll(".lg-car").forEach(car => { if (car.dataset.pos && car.clientWidth) { car.scrollLeft = (+car.dataset.i || 0) * car.clientWidth; delete car.dataset.pos; } aggiornaCar(car, true); });
+}
+addEventListener("resize", () => document.querySelectorAll(".lg-car").forEach(c => { if (c.clientWidth) { c.scrollLeft = indiceCar(c) * c.clientWidth; altezzaCar(c); } }));
+document.addEventListener("scroll", e => { const t = e.target; if (t && t.classList && t.classList.contains("lg-car")) aggiornaCar(t); }, true);
+document.addEventListener("keydown", e => {
+  const car = e.target && e.target.classList && e.target.classList.contains("lg-car") ? e.target : null; if (!car || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  e.preventDefault(); vaiACar(car, indiceCar(car) + (e.key === "ArrowRight" ? 1 : -1), true);
+});
 function aggiornaRicordiLuoghi() {
   if (!window.UIKit) return;
   document.querySelectorAll(".luogo[data-luogo]").forEach(el => {
     const id = el.dataset.luogo, sig = sigRicordi(id); if (el.dataset.sig === sig) return;
     const l = luogoDaId(id); if (!l) return; el.dataset.sig = sig;
     const c = el.querySelector("[data-ric]"), ch = el.querySelector("[data-ricchip]");
+    const car0 = c && c.querySelector(".lg-car"), vecchi = new Set(car0 ? [...car0.children].map(s => s.dataset.rid) : []), qui = car0 ? (car0.children[indiceCar(car0)] || {}).dataset : null, ridQui = qui ? qui.rid : null;
     if (c) c.innerHTML = ricordoLuogoHtml(l); if (ch) ch.innerHTML = chipRicordo(id);
-    const d = el.querySelector(".lg-det"); if (d && d.open) UIKit.caricaMiniature(d);
+    const car = c && c.querySelector(".lg-car");
+    if (car) {                                                      // resta sul ricordo che si stava guardando; se ne e' arrivato uno nuovo scritto da chi usa questo telefono, si va a quello
+      const lista = ricordiDi(id), nuovo = vecchi.size ? lista.find(r => !vecchi.has(r.id) && r.createdBy === chiSono()) : null, k = lista.findIndex(r => r.id === (nuovo ? nuovo.id : ridQui));
+      if (k > 0) vaiACar(car, k, false);
+    }
+    const d = el.querySelector(".lg-det"); if (d && d.open) caricaCarosello(d);
   });
 }
 /* dopo la spunta "visto": un invito discreto, che sparisce da solo */
@@ -354,6 +399,7 @@ function paginaRicordoLuogo(l) {
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-lr]"); if (!b || b.closest(".pagina")) return; const az = b.dataset.lr;
   if (az === "nuovo" || az === "barra") { const l = luogoDaId(az === "barra" ? (b.closest(".ric-bar") || {}).dataset.luogo : b.dataset.lid); if (l) { nascondiBarra(); paginaRicordoLuogo(l); } }
+  else if (az === "prec" || az === "succ") { const car = b.closest(".lg-cw").querySelector(".lg-car"); vaiACar(car, indiceCar(car) + (az === "succ" ? 1 : -1), true); }
   else if (az === "apri") { if (window.DiarioUI && DiarioUI.apriRicordo) DiarioUI.apriRicordo(b.dataset.rid); }
   else if (az === "foto") { const r = (window.Dati ? Dati.ricordi() : []).find(x => x.id === b.dataset.rid); if (r && r.photo && window.UIKit) UIKit.apriFotoGrande(r.photo.id, r.title || "Foto"); }
 });

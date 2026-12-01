@@ -71,3 +71,13 @@ test("visore 3D: le immagini oltre 5120 px non si decodificano (si saltano e si 
   for (const k of ["saltate", "saltata", "5120"]) assert.ok(js.includes(k), "motore senza " + k);
   assert.match(ui, /Immagini non aperte/); assert.match(ui, /info\.saltate/);
 });
+
+test("visore 3D, vista «Dentro»: punto fisso con visuale a sfera, tocco per andare, pizzico per avanzare, giroscopio dal tocco, due joystick; niente rete", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8"), ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), css = fs.readFileSync(A + "app.css", "utf8");
+  for (const k of ["giroscopio", "deviceorientation", "requestPermission", "GIRO_NO", "GIRO_PERMESSO", "GIRO_MUTO", "\"dentro\"", "joy", "proietta"]) assert.ok(js.includes(k), "motore senza " + k);
+  assert.ok(!/XMLHttpRequest|WebSocket/.test(js));
+  for (const k of ['data-v3="fuori"', 'data-v3="dentro"', 'data-v3="giro"', 'data-joy="m"', 'data-joy="g"', "toggleGiro", "function impostaVista", "resetJoy", "apriFile(scelta, opz)"]) assert.ok(ui.includes(k), "pagina senza " + k);
+  assert.match(ui, /v\.giroscopio\(\)\.then/, "il giroscopio parte direttamente dal tocco"); assert.ok(!/await[^\n]*giroscopio/.test(ui), "nessuna attesa prima di chiedere il permesso");
+  for (const r of [/\.v3-vista\{position:absolute/, /\.v3-vista button\{[^}]*min-height:44px/, /\.v3-joy\{[^}]*width:116px[^}]*touch-action:none/, /\.v3-knob\{/, /\.v3-hint\.alto\{/, /\.v3-bar button\[hidden\]\{display:none\}/]) assert.match(css, r);
+  const ix = fs.readFileSync(A + "index.html", "utf8"); assert.ok(ix.includes('id="i-telefono"'), "icona del giroscopio");
+});

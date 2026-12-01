@@ -646,6 +646,26 @@ body.bloccata>*:not(.blocco-acc):not(svg){visibility:hidden}
 @media (prefers-reduced-motion:reduce){.ric-bar{transition:none}}
 .ospite .lg-add,.ospite .ric-bar{display:none!important}
 
+/* ===== v51: carosello dei ricordi nella scheda del luogo (foto di tutti e tre, dal piu' recente) ===== */
+.lg-cw{margin:0 0 10px}
+.lg-car{display:flex;align-items:flex-start;transition:height .2s var(--ease);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:14px}
+.lg-car::-webkit-scrollbar{display:none}
+.lg-car:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.lg-sl{flex:0 0 100%;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;scroll-snap-align:start;scroll-snap-stop:always}
+.lg-sl .lg-foto{aspect-ratio:4/3;min-height:0;margin:0 0 10px}
+.lg-sl .lg-foto img{width:100%;height:100%;max-height:none;object-fit:cover}
+.lg-sl.solo{padding:14px 14px 0;background:var(--fill)}
+.lg-sl.solo .lg-apri{margin-bottom:14px}
+.lg-cn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.lg-fr{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lg-fr svg{width:20px;height:20px}
+.lg-fr[aria-disabled=true]{opacity:.35}
+.lg-pt{display:flex;align-items:center;gap:6px}
+.lg-pt i{width:8px;height:8px;border-radius:50%;background:var(--mute);transition:background .2s,transform .2s}
+.lg-pt i.on{background:var(--ink);transform:scale(1.25)}
+.lg-ct{min-width:52px;text-align:center;font-size:14px;color:var(--sec)}
+@media (prefers-reduced-motion:reduce){.lg-pt i,.lg-car{transition:none}}
+
 /* ===== v28: Luoghi a pillole, una tappa alla volta ===== */
 .lg-nav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:sticky;top:6px;z-index:8;margin-top:12px;box-shadow:0 6px 16px rgba(18,18,18,.10)}
 .lg-nav::-webkit-scrollbar{display:none}
@@ -818,5 +838,17 @@ body.blocca-m{overflow:hidden}
 .v3-bar button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 .v3-bar button:disabled{opacity:.35;cursor:default}
 .v3-bar button:active:not(:disabled){background:rgba(243,240,232,.16)}
+/* vista «Dentro»: selettore Fuori/Dentro, due joystick (muovi a sinistra, guarda a destra) sopra il modello */
+.v3-vista{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;display:flex;padding:3px;border-radius:999px;background:rgba(18,18,18,.82);border:1px solid rgba(243,240,232,.3)}
+.v3-vista[hidden]{display:none}
+.v3-vista button{min-width:84px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--paper);font:700 15px Arial,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.v3-vista button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.v3-hint.alto{top:68px;bottom:auto}
+.v3-joys{position:absolute;left:0;right:0;bottom:14px;z-index:2;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.v3-joys[hidden]{display:none}
+.v3-joy{position:relative;width:116px;height:116px;border-radius:50%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:rgba(243,240,232,.09);border:1.5px solid rgba(243,240,232,.38)}
+.v3-joy span{position:absolute;left:0;right:0;top:7px;text-align:center;font:700 11px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:rgba(243,240,232,.62);pointer-events:none}
+.v3-knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(243,240,232,.84);box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none;will-change:transform}
+.v3-bar button[hidden]{display:none}
 @media (max-width:340px){.v3-bar{gap:0;padding-left:4px;padding-right:4px}.v3-bar button{font-size:11px;padding:4px 0}}
 @media (prefers-reduced-motion:reduce){.v3-spin{animation-duration:2.4s}.v3-hint{transition:none}}

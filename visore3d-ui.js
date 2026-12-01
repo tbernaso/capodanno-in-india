@@ -84,6 +84,32 @@ function setup(el, o, titolo) {
   el.classList.add("pg-3d");
   const q = s => el.querySelector(s), stage = q("[data-v3-stage]"), stato = q("[data-v3-stato]"), hint = q("[data-v3-hint]");
   let v = null, dati = null, info = null, vivo = true, corsa = 0, tHint = 0, tNasc = 0; const SUGG = hint.textContent;
+  const SUGG_D = "Trascina per guardarti intorno · tocca un punto per andarci · pizzica per avanzare";
+  const GIRO = { GIRO_NO: "Questo telefono non ha il giroscopio, o il browser non lo permette.", GIRO_PERMESSO: "Permesso negato. Su iPhone: Impostazioni, Safari, Movimento e orientamento.", GIRO_MUTO: "Il giroscopio non invia dati. Prova a chiudere e riaprire l’app." };
+  const joys = [...el.querySelectorAll(".v3-joy")];
+  const vistaOra = () => (v && v.stato().vista) || "fuori";
+  function resetJoy() { joys.forEach(j => { j.querySelector(".v3-knob").style.transform = ""; j._id = null; }); if (v) { v.joy("m", 0, 0); v.joy("g", 0, 0); } }
+  function uiVista(d) {
+    el.classList.toggle("dentro", d); q("[data-v3-joys]").hidden = !d;
+    el.querySelectorAll("[data-v3-vista] button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.v3 === "dentro") === d)));
+    q("[data-v3=gira]").hidden = d; const g = q("[data-v3=giro]"); g.hidden = !d; g.setAttribute("aria-pressed", "false");
+    q("[data-v3-inq]").textContent = d ? "Inizio" : "Inquadra"; hint.classList.toggle("alto", d); resetJoy();
+  }
+  function impostaVista(n, muto) { if (!v) return; const r = v.vista(n); uiVista(r === "dentro"); if (!muto) nota(r === "dentro" ? SUGG_D : SUGG, 7000); }
+  function toggleGiro(b) {
+    if (b.getAttribute("aria-pressed") === "true") { v.giroscopio(false); b.setAttribute("aria-pressed", "false"); nota("Giroscopio spento.", 2000); return; }
+    v.giroscopio().then(ok => { if (!vivo) return; b.setAttribute("aria-pressed", String(!!ok)); if (ok) nota("Giroscopio acceso: muovi il telefono per guardarti intorno.", 5000); })
+      .catch(err => { b.setAttribute("aria-pressed", "false"); nota(GIRO[err && err.message] || "Non riesco ad attivare il giroscopio.", 8000); });     // la richiesta parte direttamente dal tocco: su iPhone il permesso si chiede solo cosi'
+  }
+  joys.forEach(j => {
+    const knob = j.querySelector(".v3-knob"), quale = j.dataset.joy; let R = 30, cx = 0, cy = 0;
+    const applica = (x, y) => { knob.style.transform = `translate(${x * R}px, ${y * R}px)`; if (v) { const m = Math.hypot(x, y), f = m < 0.14 ? 0 : Math.pow((m - 0.14) / 0.86, 1.4) / m; v.joy(quale, x * f, -y * f); } };
+    const muovi = e => { let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } applica(dx, dy); };
+    j.addEventListener("pointerdown", e => { if (j._id != null) return; j._id = e.pointerId; try { j.setPointerCapture(e.pointerId); } catch {} const r = j.getBoundingClientRect(); R = Math.max(r.width / 2 - knob.offsetWidth / 2, 10); cx = r.left + r.width / 2; cy = r.top + r.height / 2; nascondiHint(); muovi(e); e.preventDefault(); });
+    j.addEventListener("pointermove", e => { if (e.pointerId === j._id) muovi(e); });
+    const fine = e => { if (e.pointerId !== j._id) return; j._id = null; applica(0, 0); };
+    j.addEventListener("pointerup", fine); j.addEventListener("pointercancel", fine); j.addEventListener("lostpointercapture", fine);
+  });
   const abilita = on => el.querySelectorAll(".v3-bar button").forEach(b => { b.disabled = !on; });
   function mostra(tipo, testo, az) {
     stato.hidden = false; stato.className = "v3-stato " + tipo; stato.setAttribute("role", tipo === "errore" ? "alert" : "status");
@@ -91,7 +117,7 @@ function setup(el, o, titolo) {
   }
   function nascondiHint() { clearTimeout(tHint); clearTimeout(tNasc); if (hint.hidden) return; hint.classList.add("via"); tNasc = setTimeout(() => { hint.hidden = true; }, 450); }
   function nota(t, ms = 2200) { clearTimeout(tHint); clearTimeout(tNasc); hint.textContent = t; hint.classList.remove("via"); hint.hidden = false; tHint = setTimeout(nascondiHint, ms); }
-  function scarta() { if (v) { try { v.dispose(); } catch {} v = null; } }
+  function scarta() { if (v) { try { v.joy("m", 0, 0); v.joy("g", 0, 0); v.dispose(); } catch {} v = null; } uiVista(false); q("[data-v3-vista]").hidden = true; }
   function perso() { if (!vivo) return; scarta(); abilita(false); mostra("errore", "Il telefono ha liberato la memoria grafica. Tocca per riaprire il modello.", ["riprova", "Riapri"]); }
   async function avvia() {
     const n = ++corsa; abilita(false); hint.hidden = true; mostra("carica", "Apro il modello…");
@@ -104,13 +130,13 @@ function setup(el, o, titolo) {
       v = window.Visore3D.crea(stage, { etichetta: titolo + ", modello 3D", suInizio: nascondiHint, suPerso: perso });
       info = dati.tipo === "obj" ? await v.caricaObj(dati) : dati.tipo === "ply" ? v.caricaPly(dati.buf) : await v.carica(dati.buf); if (!vivo || n !== corsa) return;
       info.bytes = dati.bytes; info.tipo = dati.tipo;
-      stato.hidden = true; stato.innerHTML = ""; abilita(true);
+      stato.hidden = true; stato.innerHTML = ""; abilita(true); q("[data-v3-vista]").hidden = false; if (o.vista === "dentro") impostaVista("dentro", true);
       const mancano = info.mancano && info.mancano.length, punti = info.punti;
       if (info.saltate && info.saltate.length) nota(`${info.saltate.length === 1 ? "Un’immagine è" : info.saltate.length + " immagini sono"} troppo grand${info.saltate.length === 1 ? "e" : "i"} (oltre ${num(info.salta || 5120)} px): il modello si vede senza i suoi colori. Esporta di nuovo con immagini più piccole.`, 9000);
       else if (mancano) nota(`Mancano ${mancano} ${mancano === 1 ? "immagine" : "immagini"}: il modello si vede senza i suoi colori. Scegli insieme anche le immagini.`, 8000);
       else if (info.ridotte) nota(`${info.ridotte === 1 ? "Un’immagine era" : info.ridotte + " immagini erano"} troppo grand${info.ridotte === 1 ? "e" : "i"}: ${info.ridotte === 1 ? "è stata ridotta" : "sono state ridotte"} per non appesantire il telefono.`, 6000);
       else if (punti) nota("Nuvola di punti: non ha superfici, solo punti colorati.", 5000);
-      else nota(SUGG, 6000);
+      else nota(vistaOra() === "dentro" ? SUGG_D : SUGG, 6000);
     } catch (e) {
       if (!vivo || n !== corsa) return; scarta(); abilita(false);
       const c = codice(e); mostra("errore", TESTI[c], ["MOTORE", "LEGGI", "WEBGL"].includes(c) ? ["riprova", "Riprova"] : null);
@@ -121,7 +147,9 @@ function setup(el, o, titolo) {
     const b = e.target.closest("[data-v3]"); if (!b || b.disabled) return; const az = b.dataset.v3;
     if (az === "riprova") { avvia(); return; }
     if (!v) return; nascondiHint();
-    if (az === "inquadra") v.reset();
+    if (az === "fuori" || az === "dentro") impostaVista(az);
+    else if (az === "giro") toggleGiro(b);
+    else if (az === "inquadra") v.reset();
     else if (az === "gira") b.setAttribute("aria-pressed", String(v.gira()));
     else if (az === "luce") { const p = v.luce(); b.setAttribute("aria-pressed", String(p)); q("[data-v3-luce]").textContent = p ? "Senza luce" : "Con luce"; }
     else if (az === "ruota") { const p = v.ruota(); nota(p ? `Girato di ${p * 90}°` : "Posizione originale"); }
@@ -133,10 +161,13 @@ function setup(el, o, titolo) {
 }
 function apriVisore(o) {
   const titolo = String(o.titolo || "Modello 3D");
-  const html = `${topBar(titolo)}<div class="v3-stage" data-v3-stage><div class="v3-stato" data-v3-stato role="status"></div><p class="v3-hint" data-v3-hint role="status" hidden>Trascina per girare · pizzica per ingrandire</p></div>
+  const html = `${topBar(titolo)}<div class="v3-stage" data-v3-stage><div class="v3-stato" data-v3-stato role="status"></div><p class="v3-hint" data-v3-hint role="status" hidden>Trascina per girare · pizzica per ingrandire</p>
+    <div class="v3-vista" data-v3-vista role="group" aria-label="Come guardare il modello" hidden><button type="button" data-v3="fuori" aria-pressed="true">Fuori</button><button type="button" data-v3="dentro" aria-pressed="false">Dentro</button></div>
+    <div class="v3-joys" data-v3-joys hidden><div class="v3-joy" data-joy="m" role="application" aria-label="Joystick per muoverti nella stanza"><i class="v3-knob"></i><span>Muovi</span></div><div class="v3-joy" data-joy="g" role="application" aria-label="Joystick per guardarti intorno"><i class="v3-knob"></i><span>Guarda</span></div></div></div>
     <div class="v3-bar" role="toolbar" aria-label="Controlli del modello">
-    <button type="button" data-v3="inquadra" disabled>${ic("inquadra")}<span>Inquadra</span></button>
+    <button type="button" data-v3="inquadra" disabled>${ic("inquadra")}<span data-v3-inq>Inquadra</span></button>
     <button type="button" data-v3="gira" aria-pressed="false" disabled>${ic("orbita")}<span>Gira</span></button>
+    <button type="button" data-v3="giro" aria-pressed="false" disabled hidden>${ic("telefono")}<span>Giroscopio</span></button>
     <button type="button" data-v3="luce" aria-pressed="false" disabled>${ic("lampadina")}<span data-v3-luce>Con luce</span></button>
     <button type="button" data-v3="ruota" disabled>${ic("ruota90")}<span>Raddrizza</span></button>
     <button type="button" data-v3="info" disabled>${ic("info")}<span>Info</span></button></div>`;
@@ -146,13 +177,13 @@ function apriProva() {
   return apriVisore({ titolo: "Modello d’esempio", leggi: async () => { const r = await fetch("modello-prova.glb"); if (!r.ok) throw new Error("LEGGI"); const b = await r.arrayBuffer(); return { tipo: "glb", buf: b, bytes: b.byteLength }; } });
 }
 /* uno o piu' file scelti insieme (un FileList, una lista o un file solo) */
-function apriFile(scelta) {
+function apriFile(scelta, opz) {
   const lista = Array.from(scelta && scelta.length !== undefined ? scelta : (scelta ? [scelta] : [])).filter(Boolean);
   if (!lista.length) return null;
   if (lista.reduce((s, f) => s + (f.size || 0), 0) > MAX_BYTES) { toast(TESTI.GRANDE, true); return null; }
   const principale = lista.find(f => ["glb", "obj", "ply", "zip"].includes(ext(f.name))) || lista[0];
   const nome = String(principale.name || "").replace(/\.[^.]*$/, "").trim().slice(0, 40) || "Modello 3D";
-  return apriVisore({ titolo: nome, leggi: () => leggiSelezione(lista) });
+  return apriVisore({ titolo: nome, vista: opz && opz.vista, leggi: () => leggiSelezione(lista) });
 }
 window.Visore3DUI = { apriVisore, apriProva, apriFile, MAX_BYTES, _s: { caricaMotore, infoModello, leggiSelezione } };
 })();
