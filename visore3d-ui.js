@@ -75,6 +75,8 @@ function infoModello(s, titolo) {
   const righe = [["Formato", String(s.tipo || "glb").toUpperCase()], ["Peso dei file", mb(s.bytes)], s.punti ? ["Punti", num(s.vertici)] : ["Triangoli", num(s.triangoli)],
     ["Texture", s.texture ? `${s.texture} · fino a ${num(s.texMax)} px` : "nessuna"], ["Memoria delle texture", `circa ${num(s.memoriaMB)} MB`]];
   if (s.mancano && s.mancano.length) righe.push(["Immagini mancanti", s.mancano.slice(0, 4).join(", ") + (s.mancano.length > 4 ? ` e altre ${s.mancano.length - 4}` : "")]);
+  if (s.saltate && s.saltate.length) righe.push(["Immagini non aperte", `${s.saltate.length} oltre ${num(s.salta || 5120)} px: il modello si vede senza i colori di ${s.saltate.length === 1 ? "quell’immagine" : "quelle immagini"}`]);
+  if (s.ridotte) righe.push(["Immagini ridotte", `${s.ridotte} da più di ${s.maxTex || 4096} px a ${s.maxTex || 4096} px`]);
   righe.push(pesante ? "Modello pesante: su iPhone potrebbe essere lento o far chiudere la pagina. Meglio una scansione più leggera (sotto circa 15 MB)." : "Modello leggero: va bene per l’app. La valutazione è indicativa.");
   return { t: titolo, p: righe };
 }
@@ -104,7 +106,9 @@ function setup(el, o, titolo) {
       info.bytes = dati.bytes; info.tipo = dati.tipo;
       stato.hidden = true; stato.innerHTML = ""; abilita(true);
       const mancano = info.mancano && info.mancano.length, punti = info.punti;
-      if (mancano) nota(`Mancano ${mancano} ${mancano === 1 ? "immagine" : "immagini"}: il modello si vede senza i suoi colori. Scegli insieme anche le immagini.`, 8000);
+      if (info.saltate && info.saltate.length) nota(`${info.saltate.length === 1 ? "Un’immagine è" : info.saltate.length + " immagini sono"} troppo grand${info.saltate.length === 1 ? "e" : "i"} (oltre ${num(info.salta || 5120)} px): il modello si vede senza i suoi colori. Esporta di nuovo con immagini più piccole.`, 9000);
+      else if (mancano) nota(`Mancano ${mancano} ${mancano === 1 ? "immagine" : "immagini"}: il modello si vede senza i suoi colori. Scegli insieme anche le immagini.`, 8000);
+      else if (info.ridotte) nota(`${info.ridotte === 1 ? "Un’immagine era" : info.ridotte + " immagini erano"} troppo grand${info.ridotte === 1 ? "e" : "i"}: ${info.ridotte === 1 ? "è stata ridotta" : "sono state ridotte"} per non appesantire il telefono.`, 6000);
       else if (punti) nota("Nuvola di punti: non ha superfici, solo punti colorati.", 5000);
       else nota(SUGG, 6000);
     } catch (e) {

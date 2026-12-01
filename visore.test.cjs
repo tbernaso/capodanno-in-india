@@ -52,3 +52,22 @@ test("visore 3D: formati OBJ+MTL+immagini, PLY e ZIP: il motore li legge, la pag
   assert.match(sp, /\["OBJ", "Scegli insieme tutti i file della scansione/);
   assert.ok(!/accept=/.test(sp.slice(sp.indexOf("data-v3-file") - 120, sp.indexOf("data-v3-file") + 60)));
 });
+
+test("visore 3D: i materiali OBJ sono sempre opachi («Tr 1.0» e «d 0» delle app di scansione non rendono il modello invisibile); colore base nero + texture = bianco", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8");
+  for (const k of ["forzatoOpaco", "schiarito"]) assert.ok(js.includes(k), "manca " + k);
+  assert.match(js, /\.opacity=1,[\w$.]+\.transparent=!1/, "opacita' forzata a 1 e trasparenza spenta nei materiali OBJ");
+  assert.match(js, /\.alphaMap/, "si rispetta una mappa di trasparenza vera");
+});
+
+test("visore 3D: le immagini oltre 4096 px si riducono prima della scheda grafica (misura letta dall'intestazione JPEG/PNG) e l'utente viene avvisato", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8"), ui = fs.readFileSync(A + "visore3d-ui.js", "utf8");
+  for (const k of ["createImageBitmap", "resizeWidth", "toBlob", "ridotte", "maxTex"]) assert.ok(js.includes(k), "motore senza " + k);
+  assert.match(ui, /Immagini ridotte/); assert.match(ui, /info\.ridotte/);
+});
+
+test("visore 3D: le immagini oltre 5120 px non si decodificano (si saltano e si dice all'utente), tra 4096 e 5120 si riducono", () => {
+  const js = fs.readFileSync(A + "visore3d.js", "utf8"), ui = fs.readFileSync(A + "visore3d-ui.js", "utf8");
+  for (const k of ["saltate", "saltata", "5120"]) assert.ok(js.includes(k), "motore senza " + k);
+  assert.match(ui, /Immagini non aperte/); assert.match(ui, /info\.saltate/);
+});
