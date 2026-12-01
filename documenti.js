@@ -8,7 +8,7 @@
 "use strict";
 const M = root.Motore; if (!M) return;
 const NOME_DB = "india-documenti", MAX_BYTES = 20 * 1024 * 1024, MAX_NOME = 80, MAX_DESC = 300, MIME_OK = ["application/pdf", "image/jpeg", "image/png"];
-const docs = new Map(), osservatori = []; let db = null, pronto = null;
+const docs = new Map(), osservatori = []; let db = null, pronto = null, negato = false;
 const uuid = () => (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : "d-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 
 /* ---------- archivio sul telefono ---------- */
@@ -106,8 +106,9 @@ async function invia(api, r) {
       if (r.updatedAt === v) r.daInviare = false; await scrivi(r);
     }
   } catch (e) {
+    if (e instanceof api.ErroreServer && e.status === 403) return "negato";                  // permessi mancanti sulla tabella (script SQL da rieseguire): il documento resta in attesa, senza errori
     if (e instanceof api.ErroreServer && e.status === 404) return "manca";                  // tabella o contenitore non ancora creati: si riprova piu' tardi, senza errori
-    if (e instanceof api.ErroreServer && [400, 403, 413, 415, 422].includes(e.status)) { r.errore = r.eliminato ? "Il server non ha accettato l’eliminazione" : "Il server non ha accettato il documento"; await scrivi(r); return true; }   // non si riprova all'infinito (le eliminazioni si, a ogni giro)
+    if (e instanceof api.ErroreServer && [400, 413, 415, 422].includes(e.status)) { r.errore = r.eliminato ? "Il server non ha accettato l’eliminazione" : "Il server non ha accettato il documento"; await scrivi(r); return true; }   // non si riprova all'infinito (le eliminazioni si, a ogni giro)
     throw e;                                                                                  // rete assente o altro: si riprova al prossimo giro
   }
   return false;
@@ -115,10 +116,10 @@ async function invia(api, r) {
 const valida = x => x && typeof x.id === "string" && x.id && typeof x.nome === "string" && Array.isArray(x.persone) && MIME_OK.includes(x.mime) && Number.isFinite(+x.updated_at);
 const daRiga = x => ({ id: x.id, nome: String(x.nome).slice(0, MAX_NOME), descrizione: String(x.descrizione || "").slice(0, MAX_DESC), persone: M.IDS.filter(p => x.persone.includes(p)), mime: x.mime, bytes: +x.bytes || 0, by: x.by || "", at: +x.at || +x.updated_at, updatedAt: +x.updated_at });
 async function giro(api) {
-  await init(); let cambiato = false;
-  for (const r of [...docs.values()]) if ((r.daInviare || r.fileDaInviare || r.fileDaTogliere) && (!r.errore || r.eliminato)) { if (await invia(api, r) === "manca") break; cambiato = true; }
+  await init(); let cambiato = false; const prima = negato; negato = false;
+  for (const r of [...docs.values()]) if ((r.daInviare || r.fileDaInviare || r.fileDaTogliere) && (!r.errore || r.eliminato)) { const x = await invia(api, r); if (x === "manca" || x === "negato") { if (x === "negato") negato = true; break; } cambiato = true; }
   const el = await api.chiama("/rest/v1/documenti?select=*&order=server_at.asc&limit=500", { headers: { Accept: "application/json" } });
-  if (!el.ok) { if (el.status === 404 || el.status === 400) { if (cambiato) notifica(); return; } throw api.errServer(el); }        // tabella non ancora creata: non blocca il resto
+  if (!el.ok) { if (el.status === 403) negato = true; if (el.status === 404 || el.status === 400 || el.status === 403) { if (cambiato || negato !== prima) notifica(); return; } throw api.errServer(el); }        // tabella non ancora creata: non blocca il resto
   for (const x of Array.isArray(el.dati) ? el.dati : []) {
     if (!valida(x)) continue;
     if (x.eliminato) { const l0 = docs.get(x.id); if (l0 && !l0.eliminato) { docs.delete(x.id); await togli(x.id); cambiato = true; } continue; }     // eliminato da un altro telefono: sparisce anche qui, anche se qui c'era una modifica non ancora inviata
@@ -134,7 +135,7 @@ async function giro(api) {
       else if (!f.ok && !api.nonTrovato(f)) throw api.errServer(f);
     } catch (e) { if (!(e instanceof api.ErroreServer)) throw e; }                              // un file che non arriva non blocca gli altri
   }
-  if (cambiato) notifica();
+  if (cambiato || negato !== prima) notifica();
 }
 const attesa = () => [...docs.values()].filter(r => (r.daInviare || r.fileDaInviare || r.fileDaTogliere) && !r.errore).length;
 async function esci() {         // "Esci" toglie dal telefono i documenti gia' inviati; quelli non ancora inviati restano, per non perderli
@@ -142,6 +143,6 @@ async function esci() {         // "Esci" toglie dal telefono i documenti gia' i
   notifica();
 }
 
-root.Documenti = { init, elenco, file, aggiungi, modifica, elimina, problemi, onChange: f => { osservatori.push(f); }, MAX_BYTES, MAX_NOME, MAX_DESC, MIME_OK, _s: { docs } };
+root.Documenti = { init, elenco, file, aggiungi, modifica, elimina, problemi, negato: () => negato, onChange: f => { osservatori.push(f); }, MAX_BYTES, MAX_NOME, MAX_DESC, MIME_OK, _s: { docs } };
 if (root.Sync && root.Sync.estendi) root.Sync.estendi({ giro, attesa, esci });
 })(typeof window !== "undefined" ? window : globalThis);

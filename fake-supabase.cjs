@@ -6,7 +6,7 @@ const b64u = o => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toS
 function crea() {
   const S = { utenti: { "viaggio@example.com": { pw: "password-lunga-123", ruolo: "" }, "ospite@example.com": { pw: "password-ospite-456", ruolo: "ospite" } },
     t: { voci: new Map(), registro: new Map(), impostazioni: new Map(), media: new Map(), riservato: new Map(), documenti: new Map() }, file: new Map(),
-    access: new Set(), refresh: new Set(), tokUtente: new Map(), refUtente: new Map(), n: 0, tick: 0, richieste: [], giu: false, e500: 0, rifiutaRefresh: false, rifiutaId: new Set(), senzaRiservato: false, senzaDocumenti: false, docRifiuta: 0, docNoDelete: false, url: "" };
+    access: new Set(), refresh: new Set(), tokUtente: new Map(), refUtente: new Map(), n: 0, tick: 0, richieste: [], giu: false, e500: 0, rifiutaRefresh: false, rifiutaId: new Set(), senzaRiservato: false, senzaDocumenti: false, docNoGrant: false, docRifiuta: 0, docNoDelete: false, url: "" };
   const ts = () => new Date(1798000000000 + (++S.tick) * 1000).toISOString().replace("Z", "123+00:00");
   const json = (res, st, o) => { res.writeHead(st, { "Content-Type": "application/json" }); res.end(o == null ? "" : JSON.stringify(o)); };
   const emetti = email => {
@@ -29,6 +29,7 @@ function crea() {
     const memIds = () => new Set([...S.t.voci.values()].filter(v => v.kind === "memory").map(v => v.id));
     if (p.startsWith("/rest/v1/")) {
       const tab = p.split("/")[3], T = S.t[tab]; if (!T) return json(res, 404, { message: "no table" });
+      if (tab === "documenti" && S.docNoGrant) return json(res, 403, { code: "42501", message: "permission denied for table documenti" });
       if (tab === "documenti" && S.senzaDocumenti) return json(res, 404, { code: "PGRST205", message: "Could not find the table 'public.documenti' in the schema cache" });
       if (tab === "riservato" && S.senzaRiservato) return json(res, 404, { code: "PGRST205", message: "Could not find the table 'public.riservato' in the schema cache" });
       if (req.method === "GET") {

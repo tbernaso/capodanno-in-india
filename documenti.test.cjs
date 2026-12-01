@@ -161,3 +161,19 @@ test("documenti (script SQL): la riga eliminata non risorge, il file si puo' tog
   assert.match(s, /function public\.documenti_regola\(\)[\s\S]*if old\.eliminato then return null;[\s\S]*execute function public\.documenti_regola\(\)/);
   assert.match(s, /solo Tommaso» e' nell'app, non su Supabase/); assert.ok(!/parte C/.test(s));
 });
+
+test("documenti: «permission denied» sulla tabella (mancano i permessi nello script SQL) non mette in errore la sincronizzazione: il resto parte, i documenti restano in attesa e si segnala; sistemato lo script, partono da soli", () => conServer(async srv => {
+  srv.S.docNoGrant = true; const t = await telefono(srv).avvia(); await t.entra();
+  await t.D.salva(t.sb.Motore.buildExpense({ id: "e1", currency: "EUR", amount: 900, category: "taxi", description: "Taxi", payers: [{ person: G }], split: { mode: "equal", entries: [{ person: G }] } }), "crea", G, "x", []);
+  const id = await t.Doc.aggiungi(nuovo()); const s = await t.sync();
+  assert.notEqual(s.stato, "errore", "nessun errore rosso per tutta l'app"); assert.equal(srv.S.t.voci.size, 1, "le spese partono comunque");
+  assert.equal(t.Doc.negato(), true); const d = t.Doc.elenco()[0]; assert.equal(d.daInviare, true); assert.equal(d.errore, "", "il documento non e' segnato come rifiutato"); assert.ok(t.stato().inAttesa >= 1);
+  await t.sync(); assert.equal(srv.S.t.documenti.size, 0); assert.equal(t.Doc.negato(), true);
+  srv.S.docNoGrant = false; await t.sync(); assert.equal(t.Doc.negato(), false); assert.equal(srv.S.t.documenti.size, 1); assert.ok(srv.S.file.has("documenti/" + id)); assert.equal(t.Doc.elenco()[0].daInviare, false); assert.equal(t.stato().inAttesa, 0);
+}));
+
+test("documenti (script SQL): la tabella ha i permessi per i viaggiatori (select, insert, update), non per anon, e mai delete", () => {
+  const s = fs.readFileSync("/mnt/data/supabase-documenti.sql", "utf8");
+  assert.match(s, /revoke all on public\.documenti from anon;/); assert.match(s, /revoke all on public\.documenti from authenticated;/); assert.match(s, /grant select, insert, update on public\.documenti to authenticated;/);
+  assert.ok(!/grant[^;]*delete[^;]*public\.documenti/.test(s)); assert.ok(s.indexOf("grant select, insert, update on public.documenti") < s.indexOf("enable row level security"));
+});

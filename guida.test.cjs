@@ -121,8 +121,11 @@ test("schede dei luoghi: «Apri in Guru Maps» senza coordinate, avvisi o link a
   assert.ok(f.includes("Apri in Guru Maps")); for (const no of ["maps.apple", "lg-co", "lg-w", "controllala", "linkMappaWeb", "toFixed"]) assert.ok(!f.includes(no), no);
   const j = app.indexOf("function ricordoLuogoHtml"), r = app.slice(j, app.indexOf("\n}\n", j)); assert.ok(!r.includes("figcaption")); assert.ok(app.includes("lg-cred") && app.includes("function creditiHtml"));
 });
-test("spese: nessuna scritta «a testa» (si dice «Media»)", () => {
-  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"); assert.ok(!/a testa/i.test(s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "")), "c'e' ancora «a testa»"); assert.ok(s.includes("Media prevista a fine viaggio") && s.includes("spesa media"));
+test("spese: «a persona» al posto di «Media» per la quota di un terzo; «Media» resta solo nel filtro e nelle medie vere; nessuna scritta «a testa»", () => {
+  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  assert.ok(!/a testa/i.test(s), "c'e' ancora «a testa»");
+  for (const no of ['"Spesa media"', "Media prevista", "<small>spesa media</small>", " (media)", "<span class=\"sec\">Media $", '"Media";']) assert.ok(!s.includes(no), "resta: " + no);
+  for (const si of ['"Spesa a persona"', "Prevista a fine viaggio (a persona)", "<small>spesa a persona</small>", "Tour ancora da pagare (a persona)", "Speso in rupie (a persona)", "A persona ${M.fmtEUR(M.aTesta(perGiorno", '[["", "Media"]', "Media al giorno (reale)", "Budget medio al giorno (stima)", "Cambio medio", "Linea tratteggiata: media"]) assert.ok(s.includes(si), "manca: " + si);
 });
 
 test("Kit: ogni sezione e ogni regola ha un'icona che esiste davvero; le icone nuove sono nella pagina", () => {
@@ -216,15 +219,50 @@ test("documenti (schermate): script nell'ordine giusto e in cache offline, sched
   assert.ok(/k\.id === "k-voli-regole" && window\.DocumentiUI \? DocumentiUI\.html\(\)/.test(ap) && /DocumentiUI\.aggancia\(pc\)/.test(ap));
   assert.match(ui, /function html\(\) \{\s*if \(ospite\(\)\) return ""/); assert.match(ui, /Doc\.aggiungi\(Object\.assign\(dati, \{ mime: scelto\.mime, buf/); assert.ok(!/fetch\(|XMLHttp|\/rest\/v1|\/storage\/v1/.test(ui), "le schermate non parlano con la rete: lo fa il motore");
   const simboli = new Set([...ix.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1])); for (const n of [...ui.matchAll(/ic\("([a-z]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
-  for (const s of [".doc-fb", ".doc-i", ".doc-az .kit-lk", ".doc-form"]) assert.ok(css.includes(s), s);
+  for (const s of [".doc-fb", ".doc-i", ".doc-r", ".doc-m", ".doc-add-r", ".doc-modale", ".doc-form"]) assert.ok(css.includes(s), s);
   assert.ok(!fs.readdirSync("/mnt/data/app").some(f => /\.(pdf|heic)$/i.test(f)));
 });
 
 test("documenti (modifica ed elimina): «Modifica» per tutti, «Elimina» solo se si e' scelto Tommaso, con conferma; icone esistenti", () => {
   const ui = fs.readFileSync("/mnt/data/app/documenti-ui.js", "utf8"), ix = fs.readFileSync("/mnt/data/app/index.html", "utf8"), simboli = new Set([...ix.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map(x => x[1]));
-  assert.match(ui, /data-doc-az="modifica"/); assert.match(ui, /K\.chi\(\) === "tommaso" \? `<button[^`]*data-doc-az="elimina"/);
+  assert.match(ui, /data-doc-mo="modifica"/); assert.match(ui, /K\.chi\(\) === "tommaso" \? `<button[^`]*data-doc-mo="elimina"/);
   const f = ui.slice(ui.indexOf("async function azElimina"), ui.indexOf("function aggancia"));
   assert.match(f, /if \(K\.chi\(\) !== "tommaso"\)[\s\S]*if \(!confirm\([\s\S]*Doc\.elimina\(id, "tommaso"\)/); assert.ok(f.indexOf("confirm(") < f.indexOf("Doc.elimina("), "prima la conferma");
   for (const n of [...ui.matchAll(/ic\("([a-z]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
   assert.ok(/mod \? "Salva le modifiche"/.test(ui) && /Doc\.modifica\(vec\.id, dati\)/.test(ui));
+});
+
+test("documenti (riga e finestra): una riga = un documento che si apre al tocco; azioni nella finestra dal tasto in fondo alla riga; «Aggiungi» e' l'ultima riga; nessun tecnicismo sotto l'elenco", () => {
+  const ui = fs.readFileSync("/mnt/data/app/documenti-ui.js", "utf8"), v = ui.slice(ui.indexOf("function voce("), ui.indexOf("function valore()")), c = ui.slice(ui.indexOf("function corpo()"), ui.indexOf("function html()"));
+  assert.match(v, /class="doc-r" data-doc-az="apri"[\s\S]*doc-n[\s\S]*doc-d[\s\S]*doc-p/); assert.match(v, /class="doc-m" data-doc-az="menu"[\s\S]*ic\("altro"\)/);
+  assert.ok(!/data-doc-az="(?:modifica|elimina|condividi)"/.test(v), "le azioni non stanno nella riga");
+  assert.ok(c.indexOf("vis.map(voce)") < c.indexOf("${aggiungi}"), "«Aggiungi documento» dopo la lista"); assert.match(c, /class="doc-add-r" data-doc-az="nuovo"/);
+  assert.ok(!/GitHub|mai su Supabase|stanno su Supabase|Una volta scaricati si aprono/.test(ui), "tecnicismi");
+  const m = ui.slice(ui.indexOf("function apriMenu("), ui.indexOf("function aggancia("));
+  for (const az of ["apri", "condividi", "modifica", "elimina"]) assert.ok(m.includes(`data-doc-mo="${az}"`), az); assert.match(m, /Escape|tastiMenu/); assert.match(m, /e\.target === el/);
+});
+
+test("spese: «Doveva» non c'e' piu': si dice «Spese sostenute»; la legenda della torta ha nome e percentuale su due righe; i bottoni della dashboard non vanno a capo", () => {
+  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), css = fs.readFileSync("/mnt/data/app/app.css", "utf8");
+  assert.ok(!/doveva/i.test(s), "c'e' ancora «doveva»"); assert.ok(!/sw-d"><\/span> dovuto/.test(s), "legenda con «dovuto»");
+  for (const si of ['riga("d", "Spese sostenute"', '<span class="sw sw-d"></span> spese sostenute', '"Pagato e spese sostenute"', '["Spese sostenute"']) assert.ok(s.includes(si), "manca: " + si);
+  assert.match(css, /\.leg small\.bl\{display:block/); assert.match(css, /\.dsub-b\{white-space:nowrap/); assert.match(css, /\.pd\{grid-template-columns:118px/);
+});
+
+test("torta: ogni fetta e ogni riga della legenda si tocca (seleziona/deseleziona), il centro la toglie; il centro mostra nome e importo; il dettaglio sotto si evidenzia", () => {
+  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8"), c = s.slice(s.indexOf("function ciambella"), s.indexOf("// serie nel tempo"));
+  assert.match(c, /class="seg"[^`]*data-az="seg" data-i="\$\{i\}"[^`]*tabindex="0" role="button" aria-pressed="false"/); assert.match(c, /class="leg" role="button" tabindex="0" aria-pressed="false" data-az="seg" data-i="\$\{i\}"/);
+  assert.match(c, /class="foro"[^>]*data-az="seg-off"/); assert.match(c, /class="dc1"[^>]*data-az="seg-off"/); assert.match(c, /role="group"/); assert.ok(!/role="img"/.test(c.slice(c.indexOf("const svg"), c.indexOf("const leg"))));
+  const f = c.slice(c.indexOf("function selFetta")); assert.match(f, /i === segs\.findIndex\(x => x\.classList\.contains\("sel"\)\)\) i = -1/); assert.match(f, /t1\.textContent = i >= 0 \? segs\[i\]\.dataset\.e/); assert.match(f, /toggleAttribute\("data-sel"/);
+  assert.match(s, /case "seg": selFetta\(b\.closest\("\.dsez"\), \+b\.dataset\.i, !!b\.closest\("svg"\)\)/); assert.match(s, /case "seg-off": selFetta\(b\.closest\("\.dsez"\), -1\)/); assert.match(s, /matches\("\[data-az=seg\]"\)\) \{ e\.preventDefault\(\); azione\("seg"/);
+  for (const r of [/\.donut\[data-sel\] \.seg\{opacity:\.28\}/, /\.donut\[data-sel\] \.seg\.sel\{opacity:1;stroke-width:7\.6\}/, /\.dsez\.tsel>\.leg:not\(\.sel\)\{opacity:\.55\}/, /\.dsez>\.leg\.sel\{background:var\(--fill\)[^}]*margin-left:6px;margin-right:6px;padding-left:10px;padding-right:10px/]) assert.match(css, r);
+});
+
+test("saldi: riga corta (nome, deve dare/ricevere, importo in euro) con tasto «i»; i dettagli (ha pagato, spese sostenute, rimborsi, rupie) stanno nella finestra; «Doveva» non c'e'", () => {
+  const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8"), t = s.slice(s.indexOf("function tabSaldi"), s.indexOf("function barre"));
+  assert.match(t, /class="dato saldo"><span>\$\{esc\(nome\(id\)\)\}<small class="sec bl">\$\{et\}<\/small><\/span><b>/); assert.match(t, /infoBtn\("Saldo di " \+ nome\(id\), par\)/);
+  const riga = t.slice(t.indexOf('class="dato saldo"'), t.indexOf("infoBtn(")); assert.ok(!/ha pagato|spese sostenute|dopSegno|v-inr/i.test(riga), "troppi dati nella riga");
+  for (const x of ['["Ha pagato"', '["Spese sostenute"', '["Rimborsi già registrati"', '["Saldo"', "≈ "]) assert.ok(t.includes(x), "manca nella finestra: " + x);
+  assert.ok(t.indexOf("<h2>Saldi</h2>") < t.indexOf("<h2>Per pareggiare</h2>") && t.indexOf("<h2>Per pareggiare</h2>") < t.indexOf("nuovo-rimborso"));
+  assert.match(css, /\.dato\.saldo\{display:flex/); assert.ok(!/doveva/i.test(t));
 });

@@ -737,28 +737,61 @@ body.blocca-m{overflow:hidden}
 .kit-et{display:inline-block;margin:0 0 6px;padding:3px 12px;border-radius:999px;border:1.5px solid var(--paper);color:var(--paper);font:700 13px/1.3 Arial,sans-serif;font-style:normal;letter-spacing:.02em}
 .kit-et.av{background:var(--saffron);border-color:var(--saffron);color:var(--ink)}
 
-/* ===== v40: scheda «Documenti» nel Kit ===== */
-.doc-add{margin:4px 0 12px}
-.doc-f{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+/* ===== v43: scheda «Documenti» nel Kit: una riga per documento, azioni in una finestra, «Aggiungi» come ultima riga ===== */
+.doc-f{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
 .doc-fb{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-tap);padding:0 16px;border-radius:999px;border:1.5px solid var(--paper);background:transparent;color:var(--paper);font:700 16px/1 Arial,sans-serif;cursor:pointer}
 .doc-fb em{font-style:normal;font-size:13px;opacity:.8}
 .doc-fb.on{background:var(--paper);color:var(--ink)}
 .doc-fb.on em{opacity:1}
-.doc-i{padding:16px 0;border-top:1px solid var(--line-dk)}
+.doc-i{display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:6px;align-items:center;border-top:1px solid var(--line-dk)}
+.doc-r{display:block;width:100%;min-height:64px;padding:16px 0;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.doc-r:active{opacity:.7}
 .doc-n{display:block;font-size:19px;line-height:1.2;color:var(--paper);overflow-wrap:anywhere}
 .doc-d{display:block;margin-top:4px;font-size:var(--t-body);line-height:1.35;color:var(--sec-dk);white-space:pre-line;overflow-wrap:anywhere}
 .doc-p{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .doc-p .kit-et{margin:0}
-.doc-s{display:block;margin-top:10px;font-size:var(--t-note);line-height:1.3;color:var(--sec-dk)}
+.doc-s{display:block;margin-top:8px;font-size:var(--t-note);line-height:1.3;color:var(--sec-dk)}
 .doc-s.att{color:var(--saffron)}
 .doc-s.err{color:#ff8a7a}
-.doc-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.doc-az .kit-lk{margin-top:8px;border:0;font-family:inherit;cursor:pointer}
-.doc-az .kit-lk.t{background:transparent;color:var(--paper);box-shadow:inset 0 0 0 1.5px var(--paper)}
-.doc-az .kit-lk:disabled{opacity:.45;cursor:default}
+.doc-m{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--paper);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.doc-m .i{width:24px;height:24px}
+.doc-m:active{background:rgba(243,240,232,.14)}
+.doc-add-r{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:0;padding:0;border:0;border-top:1px solid var(--line-dk);border-bottom:1px solid var(--line-dk);background:transparent;color:var(--paper);font:700 18px/1.2 Arial,sans-serif;text-align:left;cursor:pointer}
+.doc-add-i{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--paper);color:var(--ink)}
+.doc-add-i .i{width:20px;height:20px}
+.doc-add-r:active{opacity:.7}
 .doc-v{margin:14px 0}
+.doc-avv{color:#ff8a7a}
 .doc-form{padding-bottom:120px}
 .doc-sc{margin:0 var(--m) 8px;overflow-wrap:anywhere}
-.doc-az2 .kit-lk.pericolo{color:#ff8a7a;box-shadow:inset 0 0 0 1.5px #ff8a7a}
-.doc-az2{margin-top:0}
-.doc-avv{color:#ff8a7a}
+.doc-modale .modale-h h2{min-width:0;font-size:20px;overflow-wrap:anywhere}
+.doc-mo-s{margin:0 0 14px;font-size:15px;line-height:1.35;color:var(--sec)}
+.doc-mo{display:grid;gap:10px}
+.doc-mo button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 20px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:700 17px/1.2 Arial,sans-serif;text-align:left;cursor:pointer}
+.doc-mo button:first-child{background:var(--ink);color:var(--paper)}
+.doc-mo button .i{width:22px;height:22px;flex:none}
+.doc-mo button.pericolo{border-color:var(--err);color:var(--err)}
+.doc-mo button:disabled{opacity:.4;cursor:default}
+
+/* ===== v44: legenda della torta su due righe; «Spese sostenute»; bottoni della dashboard senza andare a capo ===== */
+.leg small.bl{display:block;margin-top:2px;font-size:var(--t-note);color:var(--sec)}
+.pd{grid-template-columns:118px minmax(0,1fr)}
+.pd .pdl{white-space:nowrap}
+.dsub-b{white-space:nowrap;padding:0 2px;font-size:clamp(13px,3.9vw,15px)}
+
+/* ===== v45: torta toccabile; Saldi con righe corte e dettagli in una finestra ===== */
+.donut .seg{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:opacity .25s var(--ease),stroke-width .25s var(--ease)}
+.donut .seg:focus-visible{stroke-linecap:butt;filter:drop-shadow(0 0 .6px var(--ink))}
+.donut .foro{fill:transparent;cursor:pointer;pointer-events:all}
+.donut text{pointer-events:all;cursor:pointer}
+.donut[data-sel] .seg{opacity:.28}
+.donut[data-sel] .seg.sel{opacity:1;stroke-width:7.6}
+.donut .dc2.lungo{font-size:2.1px}
+.dsez>.leg[data-az]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .25s var(--ease),opacity .25s var(--ease),box-shadow .25s var(--ease)}
+.dsez.tsel>.leg:not(.sel){opacity:.55}
+.dsez>.leg.sel{background:var(--fill);box-shadow:inset 4px 0 0 var(--c);border-radius:6px;margin-left:6px;margin-right:6px;padding-left:10px;padding-right:10px}
+.dsez>.leg:focus-visible{outline:2px solid var(--aink);outline-offset:-2px;border-radius:6px}
+.dato.saldo{display:flex;align-items:center;gap:8px}
+.dato.saldo>span{flex:1;min-width:0}
+.dato.saldo>b{flex:none;font-size:20px;white-space:nowrap}
+.dato.saldo .info-b{flex:none;margin:-8px -10px -8px 0}
