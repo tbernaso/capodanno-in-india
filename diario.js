@@ -154,6 +154,20 @@ async function caricaModello(el, v) {
   el._modRec = rec;
   box.innerHTML = `<div class="foto-az"><button type="button" class="btn" data-az="mod-apri">${ic("cubo")}Apri il modello</button><button type="button" class="btn s" data-az="mod-scarica">${ic("scarica")}Scarica</button></div>${datoRiga("File", `${esc(rec.nome)}.${esc(rec.tipo)} · ${pesoMB(rec.bytes)}`)}`;
 }
+/* anteprima che si gira: il modello vero dentro il riquadro dell'anteprima (stanza = da dentro, oggetto = da fuori). Si ferma quando si apre lo schermo intero (due viste 3D insieme pesano troppo sull'iPhone) e riparte alla chiusura. */
+function sospendiLive(el) { if (el._live) { el._live.dispose(); el._live = null; } const h = $("[data-live]", el); if (h) h.classList.remove("on"); }
+async function avviaLive(el, v, rec) {
+  const host = $("[data-live]", el); if (!host || !el.isConnected || !window.Visore3DUI || !Visore3DUI.incorpora || el._live || el._liveOn) return;
+  el._liveOn = true; const st = $("[data-live-st]", host), hint = $("[data-live-hint]", host); if (st) { st.textContent = "Carico il modello…"; st.hidden = false; }
+  try {
+    const r = await Visore3DUI.incorpora(host, rec, { vivo: () => el.isConnected && !el._liveStop, suInizio: () => { if (hint) hint.hidden = true; }, suPerso: () => sospendiLive(el) });
+    if (r) {
+      el._live = r; host.classList.add("on"); if (st) st.hidden = true;
+      if (hint) { hint.textContent = r.info.scena === "stanza" ? "Trascina per guardarti intorno" : "Trascina per girare"; hint.hidden = false; setTimeout(() => { hint.hidden = true; }, 5000); }
+    }
+  } catch (e) { if (st && el.isConnected) st.textContent = "Qui non riesco a mostrare il modello: usa «Apri il modello»."; console.log("anteprima 3D", e); }
+  el._liveOn = false;
+}
 /* Scarica: sul telefono si apre il foglio di condivisione («Salva su File»); altrove parte il download. Il file e' gia' in memoria (caricato all'apertura della scheda), cosi' il gesto resta valido. */
 async function scaricaModello(rec) {
   const file = new File([rec.buf], nomeFileMod(rec), { type: MIME_MOD[rec.tipo] || "application/octet-stream" });
@@ -169,7 +183,7 @@ function apriDettaglio(id) {
   if (v.photo) corpo += `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`;
   else if (!v.deleted) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
   if (v.audio) corpo += `<h2>Audio</h2><div class="aud" data-aud><span class="sec">Carico l’audio…</span></div>`;
-  if (v.model) corpo += `<h2>Modello 3D</h2><button type="button" class="foto-d" data-az="mod-apri" aria-label="Apri il modello 3D"><img data-foto="${esc(v.model.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span></button>
+  if (v.model) corpo += `<h2>Modello 3D</h2><div class="mod-live" data-live><img data-foto="${esc(v.model.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>
     <div class="mod-az" data-mod><span class="sec">Cerco il modello…</span></div>`;
   corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
   corpo += `<h2>Chi l’ha scritto</h2>` + datoRiga("Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
@@ -178,7 +192,10 @@ function apriDettaglio(id) {
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questo ricordo</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questo ricordo</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => {
-    caricaMiniature(el); if (v.audio) caricaAudio(el, v); if (v.model) caricaModello(el, v);
+    caricaMiniature(el); if (v.audio) caricaAudio(el, v); if (v.model) {
+      caricaModello(el, v).then(() => { if (el._modRec) avviaLive(el, v, el._modRec); });
+      const mo = new MutationObserver(() => { if (!el.isConnected) { el._liveStop = true; sospendiLive(el); mo.disconnect(); } }); mo.observe(document.body, { childList: true });
+    }
     el.addEventListener("change", async e => {
       if (!e.target.matches("[data-fdet]")) return; const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
       try {
@@ -191,7 +208,7 @@ function apriDettaglio(id) {
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
       try {
         if (az === "foto-grande") apriFotoGrande(v.photo.id, titoloRicordo(v));
-        else if (az === "mod-apri") { if (!el._modRec) { toast("Il modello non è ancora su questo telefono.", true); return; } if (window.Visore3DUI) Visore3DUI.apriModello(el._modRec); }
+        else if (az === "mod-apri") { if (!el._modRec) { toast("Il modello non è ancora su questo telefono.", true); return; } if (window.Visore3DUI) { sospendiLive(el); Visore3DUI.apriModello(el._modRec, { suChiusura: () => { if (el.isConnected) avviaLive(el, v, el._modRec); } }); } }
         else if (az === "mod-scarica") { if (!el._modRec) return; const r = await scaricaModello(el._modRec); if (r === "scaricato") toast("Modello scaricato."); }
         else if (az === "modifica") { chiudi(el); paginaRicordo(v); }
         else if (az === "elimina") { if (!confirm("Eliminare questo ricordo? Resta nel registro e si può ripristinare.")) return; await D.salva(Object.assign({}, v, { deleted: true }), "elimina", me, `Eliminato «${M.anteprimaRicordo(v)}»`, []); toast("Ricordo eliminato."); chiudiTutte(); }

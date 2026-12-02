@@ -104,3 +104,24 @@ test("v54: le texture fino a 8192 px si aprono (ridotte a 4096); oltre 8192 si s
   assert.ok(!/=4096,[\w$]+=5120;/.test(js), "il vecchio limite a 5120 non c'e' piu'");
   assert.ok(!/XMLHttpRequest|WebSocket/.test(js));
 });
+
+test("v55 visore «Dentro»: joystick senza scritte (icone al centro, piu' trasparenti) e rotella dell'altezza del punto di vista", () => {
+  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), css = fs.readFileSync(A + "app.css", "utf8"), js = fs.readFileSync(A + "visore3d.js", "utf8"), ix = fs.readFileSync(A + "index.html", "utf8");
+  assert.ok(!/<span>Muovi<\/span>|<span>Guarda<\/span>/.test(ui), "le scritte sui joystick non ci sono piu'");
+  assert.ok(ui.includes('ic("muovi")') && ui.includes('ic("guarda")') && ix.includes('id="i-muovi"') && ix.includes('id="i-guarda"'), "icone dei joystick");
+  assert.ok(!/\.v3-joy span\{/.test(css), "nessuno stile per le scritte"); assert.match(css, /\.v3-joy\{[^}]*opacity:\.65/); assert.match(css, /\.v3-knob\{[^}]*background:rgba\(243,240,232,\.55\)/);
+  for (const k of ["data-v3-rot", "v.altezza(", 'e.key !== "ArrowUp"', "setPointerCapture"]) assert.ok(ui.includes(k), "rotella: manca " + k);
+  assert.match(css, /\.v3-rot\{[^}]*touch-action:none/); assert.match(css, /\.v3-rot\{[^}]*width:46px/); assert.ok(js.includes("altezza"), "il motore ha altezza()");
+});
+test("v55 stanza o oggetto: il motore classifica il modello (superfici verso l'interno = stanza, si parte da dentro; altrimenti da fuori); la pagina lo usa se non c'e' una scelta esplicita", () => {
+  const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), js = fs.readFileSync(A + "visore3d.js", "utf8"), d = fs.readFileSync(A + "diario.js", "utf8");
+  assert.ok(js.includes('"stanza"') && js.includes('"oggetto"'), "motore"); assert.match(ui, /info\.scena === "stanza" \? "dentro" : "fuori"/); assert.ok(ui.includes('o.vista === "dentro" || o.vista === "fuori"'), "una scelta esplicita vale piu' della classificazione");
+  assert.ok(ui.includes("async function incorpora") && ui.includes('if (info.scena === "stanza") v.vista("dentro")') && ui.includes("sfondo: 0xe9e6de"), "modello dentro la pagina del ricordo");
+  for (const k of ["mod-live", "async function avviaLive", "function sospendiLive", "Visore3DUI.incorpora", "suChiusura"]) assert.ok(d.includes(k), "diario senza " + k);
+  assert.ok(d.includes("sospendiLive(el); Visore3DUI.apriModello"), "con lo schermo intero l'anteprima si ferma (due viste 3D pesano troppo)");
+  assert.ok(!/class="foto-d" data-az="mod-apri"/.test(d), "l'anteprima non e' piu' un tasto che apre lo schermo intero");
+});
+
+test("v55b anteprima girevole nel ricordo: il dito in verticale fa scorrere la pagina (touch-action pan-y), non resta bloccato", () => {
+  const css = fs.readFileSync(A + "app.css", "utf8"); assert.match(css, /\.mod-live \.v3-canvas\{[^}]*touch-action:pan-y!important/);
+});

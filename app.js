@@ -268,13 +268,15 @@ const creditoFoto = f => { const t = f.autore ? [("Foto: " + f.autore), f.licenz
 /* la foto della guida (l.foto, con autore e licenza) si vede solo finche' nessuno ha caricato la propria.
    I ricordi del luogo (dei tre viaggiatori, dal piu' recente) sono un carosello: si scorre col dito, con le frecce o con la tastiera. Le foto si leggono solo per la diapositiva visibile e le vicine. */
 function diapositivaHtml(l, r, i, n) {
-  const foto = r.photo ? `<button type="button" class="lg-foto" data-lr="foto" data-rid="${esc(r.id)}" aria-label="Ingrandisci la foto"><img data-foto-l="${esc(r.photo.id)}" alt="Foto di ${esc(l.nome)}"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>` : "";
+  /* i puntini stanno sulla foto di ogni diapositiva (quello acceso e' la diapositiva stessa): si aggiornano da soli scorrendo, senza codice. Oltre 8 ricordi diventano «3/12». */
+  const pt = n < 2 ? "" : n <= 8 ? `<span class="lg-pt" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i${k === i ? ' class="on"' : ""}></i>`).join("")}</span>` : `<span class="lg-pt num" aria-hidden="true">${i + 1}/${n}</span>`;
+  const foto = r.photo ? `<button type="button" class="lg-foto" data-lr="foto" data-rid="${esc(r.id)}" aria-label="Ingrandisci la foto"><img data-foto-l="${esc(r.photo.id)}" alt="Foto di ${esc(l.nome)}"><span class="sec manca-t">Foto non presente su questo telefono.</span>${pt}</button>` : "";
   const testo = r.text ? `<p class="lg-com">${esc(r.text)}</p>` : "";
-  return `<div class="lg-sl${r.photo ? "" : " solo"}" role="group" aria-roledescription="diapositiva" aria-label="${i + 1} di ${n}" data-rid="${esc(r.id)}">${foto}${testo}<p class="lg-by">${esc(Motore.nome(r.createdBy))} · ${esc(Motore.fmtGiornoBreve(Motore.giornoChiave(r.when, r.tzMin)))}, ${esc(Motore.fmtOra(r.when, r.tzMin))}</p><button type="button" class="btn s lg-apri" data-lr="apri" data-rid="${esc(r.id)}">Apri il ricordo nel Diario</button></div>`;
+  return `<div class="lg-sl${r.photo ? "" : " solo"}" role="group" aria-roledescription="diapositiva" aria-label="${i + 1} di ${n}" data-rid="${esc(r.id)}">${foto}${testo}<p class="lg-by">${esc(Motore.nome(r.createdBy))} · ${esc(Motore.fmtGiornoBreve(Motore.giornoChiave(r.when, r.tzMin)))}, ${esc(Motore.fmtOra(r.when, r.tzMin))}</p><button type="button" class="lg-apri" data-lr="apri" data-rid="${esc(r.id)}" aria-label="Apri il ricordo nel Diario">${ic("libro")}</button>${r.photo ? "" : pt}</div>`;
 }
 function caroselloHtml(l, lista) {
-  const n = lista.length, nav = n > 1 ? `<div class="lg-cn"><button type="button" class="lg-fr" data-lr="prec" aria-label="Ricordo precedente" aria-disabled="true">${ic("indietro")}</button><span class="lg-pt" aria-hidden="true">${n <= 8 ? lista.map((_, k) => `<i${k ? "" : ' class="on"'}></i>`).join("") : ""}</span><span class="lg-ct" role="status" aria-live="polite">1 di ${n}</span><button type="button" class="lg-fr" data-lr="succ" aria-label="Ricordo successivo">${ic("avanti")}</button></div>` : "";
-  return `<div class="lg-cw"><div class="lg-car" data-i="0" tabindex="${n > 1 ? 0 : -1}" role="group" aria-roledescription="carosello" aria-label="Ricordi di ${esc(l.nome)}">${lista.map((r, k) => diapositivaHtml(l, r, k, n)).join("")}</div>${nav}</div>`;
+  const n = lista.length;
+  return `<div class="lg-cw"><div class="lg-car" data-i="0" tabindex="${n > 1 ? 0 : -1}" role="group" aria-roledescription="carosello" aria-label="Ricordi di ${esc(l.nome)}">${lista.map((r, k) => diapositivaHtml(l, r, k, n)).join("")}</div></div>`;
 }
 function ricordoLuogoHtml(l) {
   const lista = ricordiDi(l.id); let h = "";
@@ -283,7 +285,7 @@ function ricordoLuogoHtml(l) {
   if (!ospiteOra() && window.Dati && window.UIKit) h += `<button type="button" class="btn s lg-add" data-lr="nuovo" data-lid="${esc(l.id)}">${ic("camera")}${lista.length ? "Aggiungi un altro ricordo" : "Aggiungi foto e commento"}</button>`;
   return h;
 }
-/* carosello: posizione, contatore, frecce e caricamento delle foto vicine */
+/* carosello: si scorre col dito; qui si tiene la posizione e si caricano le foto vicine */
 const indiceCar = car => { const w = car.clientWidth; return w ? Math.max(0, Math.min(car.children.length - 1, Math.round(car.scrollLeft / w))) : (+car.dataset.i || 0); };
 function attivaVicine(car, i) {
   [i - 1, i, i + 1].forEach(k => {
@@ -295,12 +297,7 @@ function attivaVicine(car, i) {
 function altezzaCar(car) { const s = car.children[indiceCar(car)]; if (s && s.offsetHeight) car.style.height = s.offsetHeight + "px"; }   // il carosello e' alto come la diapositiva che si vede, non come la piu' alta
 function aggiornaCar(car, forza) {
   const i = indiceCar(car); if (!forza && String(i) === car.dataset.i) return;
-  car.dataset.i = i; const n = car.children.length, w = car.parentNode, ct = w.querySelector(".lg-ct");
-  if (ct) ct.textContent = `${i + 1} di ${n}`;
-  w.querySelectorAll(".lg-pt i").forEach((p, k) => p.classList.toggle("on", k === i));
-  const p = w.querySelector("[data-lr=prec]"), s = w.querySelector("[data-lr=succ]");
-  if (p) p.setAttribute("aria-disabled", String(i === 0)); if (s) s.setAttribute("aria-disabled", String(i === n - 1));
-  attivaVicine(car, i); altezzaCar(car);
+  car.dataset.i = i; attivaVicine(car, i); altezzaCar(car);
 }
 function vaiACar(car, i, liscio) {
   i = Math.max(0, Math.min(car.children.length - 1, i)); car.dataset.i0 = i;
@@ -399,7 +396,6 @@ function paginaRicordoLuogo(l) {
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-lr]"); if (!b || b.closest(".pagina")) return; const az = b.dataset.lr;
   if (az === "nuovo" || az === "barra") { const l = luogoDaId(az === "barra" ? (b.closest(".ric-bar") || {}).dataset.luogo : b.dataset.lid); if (l) { nascondiBarra(); paginaRicordoLuogo(l); } }
-  else if (az === "prec" || az === "succ") { const car = b.closest(".lg-cw").querySelector(".lg-car"); vaiACar(car, indiceCar(car) + (az === "succ" ? 1 : -1), true); }
   else if (az === "apri") { if (window.DiarioUI && DiarioUI.apriRicordo) DiarioUI.apriRicordo(b.dataset.rid); }
   else if (az === "foto") { const r = (window.Dati ? Dati.ricordi() : []).find(x => x.id === b.dataset.rid); if (r && r.photo && window.UIKit) UIKit.apriFotoGrande(r.photo.id, r.title || "Foto"); }
 });

@@ -47,7 +47,7 @@ async function srcMini(id) { if (urlMini.has(id)) return urlMini.get(id); const 
 // le immagini con data-mini (elenchi) usano SOLO la miniatura; le altre (dettaglio, foto grande) la foto intera
 async function caricaMiniature(radice) {
   await Promise.all($$("img[data-foto]", radice).map(async img => {
-    const id = img.dataset.foto, src = img.hasAttribute("data-mini") ? await srcMini(id) : await srcFoto(id), box = img.closest(".mini, .foto-d, .lg-foto");
+    const id = img.dataset.foto, src = img.hasAttribute("data-mini") ? await srcMini(id) : await srcFoto(id), box = img.closest(".mini, .foto-d, .lg-foto, .mod-live");
     if (src) { img.src = src; if (box) box.classList.remove("manca"); } else if (box) box.classList.add("manca");
   }));
 }

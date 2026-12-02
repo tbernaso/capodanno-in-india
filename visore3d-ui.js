@@ -78,6 +78,7 @@ function infoModello(s, titolo) {
   if (s.mancano && s.mancano.length) righe.push(["Immagini mancanti", s.mancano.slice(0, 4).join(", ") + (s.mancano.length > 4 ? ` e altre ${s.mancano.length - 4}` : "")]);
   if (s.saltate && s.saltate.length) righe.push(["Immagini non aperte", `${s.saltate.length} oltre ${num(s.salta || 5120)} px: il modello si vede senza i colori di ${s.saltate.length === 1 ? "quell’immagine" : "quelle immagini"}`]);
   if (s.ridotte) righe.push(["Immagini ridotte", `${s.ridotte} da più di ${s.maxTex || 4096} px a ${s.maxTex || 4096} px`]);
+  if (s.scena) righe.push(["Tipo", s.scena === "stanza" ? `Stanza (${Math.round((s.interno || 0) * 100)}% delle superfici guarda verso l’interno): si parte da dentro` : `Oggetto (${Math.round((s.interno || 0) * 100)}% delle superfici guarda verso l’interno): si gira intorno`]);
   righe.push(pesante ? "Modello pesante: su iPhone potrebbe essere lento o far chiudere la pagina. Meglio una scansione più leggera (sotto circa 15 MB)." : "Modello leggero: va bene per l’app. La valutazione è indicativa.");
   return { t: titolo, p: righe };
 }
@@ -89,9 +90,9 @@ function setup(el, o, titolo) {
   const GIRO = { GIRO_NO: "Questo telefono non ha il giroscopio, o il browser non lo permette.", GIRO_PERMESSO: "Permesso negato. Su iPhone: Impostazioni, Safari, Movimento e orientamento.", GIRO_MUTO: "Il giroscopio non invia dati. Prova a chiudere e riaprire l’app." };
   const joys = [...el.querySelectorAll(".v3-joy")];
   const vistaOra = () => (v && v.stato().vista) || "fuori";
-  function resetJoy() { joys.forEach(j => { j.querySelector(".v3-knob").style.transform = ""; j._id = null; }); if (v) { v.joy("m", 0, 0); v.joy("g", 0, 0); } }
+  function resetJoy() { joys.forEach(j => { j.querySelector(".v3-knob").style.transform = ""; j._id = null; j.classList.remove("att"); }); if (v) { v.joy("m", 0, 0); v.joy("g", 0, 0); } }
   function uiVista(d) {
-    el.classList.toggle("dentro", d); q("[data-v3-joys]").hidden = !d;
+    el.classList.toggle("dentro", d); q("[data-v3-joys]").hidden = !d; q("[data-v3-rot]").hidden = !d;
     el.querySelectorAll("[data-v3-vista] button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.v3 === "dentro") === d)));
     q("[data-v3=gira]").hidden = d; const g = q("[data-v3=giro]"); g.hidden = !d; g.setAttribute("aria-pressed", "false");
     q("[data-v3-inq]").textContent = d ? "Inizio" : "Inquadra"; hint.classList.toggle("alto", d); resetJoy();
@@ -106,11 +107,18 @@ function setup(el, o, titolo) {
     const knob = j.querySelector(".v3-knob"), quale = j.dataset.joy; let R = 30, cx = 0, cy = 0;
     const applica = (x, y) => { knob.style.transform = `translate(${x * R}px, ${y * R}px)`; if (v) { const m = Math.hypot(x, y), f = m < 0.14 ? 0 : Math.pow((m - 0.14) / 0.86, 1.4) / m; v.joy(quale, x * f, -y * f); } };
     const muovi = e => { let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } applica(dx, dy); };
-    j.addEventListener("pointerdown", e => { if (j._id != null) return; j._id = e.pointerId; try { j.setPointerCapture(e.pointerId); } catch {} const r = j.getBoundingClientRect(); R = Math.max(r.width / 2 - knob.offsetWidth / 2, 10); cx = r.left + r.width / 2; cy = r.top + r.height / 2; nascondiHint(); muovi(e); e.preventDefault(); });
+    j.addEventListener("pointerdown", e => { if (j._id != null) return; j._id = e.pointerId; try { j.setPointerCapture(e.pointerId); } catch {} const r = j.getBoundingClientRect(); R = Math.max(r.width / 2 - knob.offsetWidth / 2, 10); cx = r.left + r.width / 2; cy = r.top + r.height / 2; nascondiHint(); j.classList.add("att"); muovi(e); e.preventDefault(); });
     j.addEventListener("pointermove", e => { if (e.pointerId === j._id) muovi(e); });
-    const fine = e => { if (e.pointerId !== j._id) return; j._id = null; applica(0, 0); };
+    const fine = e => { if (e.pointerId !== j._id) return; j._id = null; j.classList.remove("att"); applica(0, 0); };
     j.addEventListener("pointerup", fine); j.addEventListener("pointercancel", fine); j.addEventListener("lostpointercapture", fine);
   });
+  /* rotella dell'altezza: si trascina su (si sale) o giu (si scende); le tacche scorrono col dito. Funziona anche con le frecce della tastiera. */
+  const rot = q("[data-v3-rot]"), rotT = rot.querySelector(".v3-rot-t"); let rId = null, rY = 0, rOff = 0;
+  rot.addEventListener("pointerdown", e => { if (rId != null) return; rId = e.pointerId; rY = e.clientY; try { rot.setPointerCapture(e.pointerId); } catch {} rot.classList.add("att"); nascondiHint(); e.preventDefault(); });
+  rot.addEventListener("pointermove", e => { if (e.pointerId !== rId || !v) return; const dy = rY - e.clientY; rY = e.clientY; v.altezza(dy / 480); rOff = (rOff + dy) % 14; rotT.style.backgroundPosition = `0 ${rOff}px`; });
+  const rotFine = e => { if (e.pointerId !== rId) return; rId = null; rot.classList.remove("att"); };
+  rot.addEventListener("pointerup", rotFine); rot.addEventListener("pointercancel", rotFine); rot.addEventListener("lostpointercapture", rotFine);
+  rot.addEventListener("keydown", e => { if (!v || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return; e.preventDefault(); v.altezza((e.key === "ArrowUp" ? 1 : -1) * 0.04); });
   const abilita = on => el.querySelectorAll(".v3-bar button").forEach(b => { b.disabled = !on; });
   function mostra(tipo, testo, az) {
     stato.hidden = false; stato.className = "v3-stato " + tipo; stato.setAttribute("role", tipo === "errore" ? "alert" : "status");
@@ -131,7 +139,7 @@ function setup(el, o, titolo) {
       v = window.Visore3D.crea(stage, { etichetta: titolo + ", modello 3D", suInizio: nascondiHint, suPerso: perso });
       info = dati.tipo === "obj" ? await v.caricaObj(dati) : dati.tipo === "ply" ? v.caricaPly(dati.buf) : await v.carica(dati.buf); if (!vivo || n !== corsa) return;
       info.bytes = dati.bytes; info.tipo = dati.tipo;
-      stato.hidden = true; stato.innerHTML = ""; abilita(true); q("[data-v3-vista]").hidden = false; if (o.vista === "dentro") impostaVista("dentro", true);
+      stato.hidden = true; stato.innerHTML = ""; abilita(true); q("[data-v3-vista]").hidden = false; const iniz = (o.vista === "dentro" || o.vista === "fuori") ? o.vista : (info.scena === "stanza" ? "dentro" : "fuori"); if (iniz === "dentro") impostaVista("dentro", true);       // senza una scelta esplicita: una stanza scansionata si guarda da dentro, un oggetto da fuori
       const mancano = info.mancano && info.mancano.length, punti = info.punti;
       if (info.saltate && info.saltate.length) nota(`${info.saltate.length === 1 ? "Un’immagine è" : info.saltate.length + " immagini sono"} troppo grand${info.saltate.length === 1 ? "e" : "i"} (oltre ${num(info.salta || 5120)} px): il modello si vede senza i suoi colori. Esporta di nuovo con immagini più piccole.`, 9000);
       else if (mancano) nota(`Mancano ${mancano} ${mancano === 1 ? "immagine" : "immagini"}: il modello si vede senza i suoi colori. Scegli insieme anche le immagini.`, 8000);
@@ -156,7 +164,7 @@ function setup(el, o, titolo) {
     else if (az === "ruota") { const p = v.ruota(); nota(p ? `Girato di ${p * 90}°` : "Posizione originale"); }
     else if (az === "info" && info) K.info(infoModello(info, titolo), b);
   });
-  const obs = new MutationObserver(() => { if (!el.isConnected) { vivo = false; corsa++; clearTimeout(tHint); scarta(); dati = null; obs.disconnect(); } });
+  const obs = new MutationObserver(() => { if (!el.isConnected) { vivo = false; corsa++; clearTimeout(tHint); scarta(); dati = null; obs.disconnect(); if (o.suChiusura) { try { o.suChiusura(); } catch {} } } });
   obs.observe(document.body, { childList: true });
   avvia();
 }
@@ -164,7 +172,8 @@ function apriVisore(o) {
   const titolo = String(o.titolo || "Modello 3D");
   const html = `${topBar(titolo)}<div class="v3-stage" data-v3-stage><div class="v3-stato" data-v3-stato role="status"></div><p class="v3-hint" data-v3-hint role="status" hidden>Trascina per girare · pizzica per ingrandire</p>
     <div class="v3-vista" data-v3-vista role="group" aria-label="Come guardare il modello" hidden><button type="button" data-v3="fuori" aria-pressed="true">Fuori</button><button type="button" data-v3="dentro" aria-pressed="false">Dentro</button></div>
-    <div class="v3-joys" data-v3-joys hidden><div class="v3-joy" data-joy="m" role="application" aria-label="Joystick per muoverti nella stanza"><i class="v3-knob"></i><span>Muovi</span></div><div class="v3-joy" data-joy="g" role="application" aria-label="Joystick per guardarti intorno"><i class="v3-knob"></i><span>Guarda</span></div></div></div>
+    <div class="v3-joys" data-v3-joys hidden><div class="v3-joy" data-joy="m" role="application" aria-label="Joystick per muoverti nella stanza"><i class="v3-knob">${ic("muovi")}</i></div><div class="v3-joy" data-joy="g" role="application" aria-label="Joystick per guardarti intorno"><i class="v3-knob">${ic("guarda")}</i></div></div>
+    <div class="v3-rot" data-v3-rot role="application" aria-label="Altezza del punto di vista: trascina su o giu" tabindex="0" hidden>${ic("su")}<i class="v3-rot-t"></i>${ic("giu")}</div></div>
     <div class="v3-bar" role="toolbar" aria-label="Controlli del modello">
     <button type="button" data-v3="inquadra" disabled>${ic("inquadra")}<span data-v3-inq>Inquadra</span></button>
     <button type="button" data-v3="gira" aria-pressed="false" disabled>${ic("orbita")}<span>Gira</span></button>
@@ -217,7 +226,7 @@ async function prepara(scelta) {
 /* un modello gia' salvato in un ricordo: { buf, tipo, nome } */
 function apriModello(rec, opz) {
   const nome = String(rec.nome || "Modello 3D"), file = { name: nome + "." + rec.tipo, size: rec.buf.byteLength, arrayBuffer: () => Promise.resolve(rec.buf) };
-  return apriVisore({ titolo: nome, vista: opz && opz.vista, leggi: () => leggiSelezione([file]) });
+  return apriVisore({ titolo: nome, vista: opz && opz.vista, suChiusura: opz && opz.suChiusura, leggi: () => leggiSelezione([file]) });
 }
 function apriProva() {
   return apriVisore({ titolo: "Modello d’esempio", leggi: async () => { const r = await fetch("modello-prova.glb"); if (!r.ok) throw new Error("LEGGI"); const b = await r.arrayBuffer(); return { tipo: "glb", buf: b, bytes: b.byteLength }; } });
@@ -231,5 +240,20 @@ function apriFile(scelta, opz) {
   const nome = String(principale.name || "").replace(/\.[^.]*$/, "").trim().slice(0, 40) || "Modello 3D";
   return apriVisore({ titolo: nome, vista: opz && opz.vista, leggi: () => leggiSelezione(lista) });
 }
-window.Visore3DUI = { apriVisore, apriProva, apriFile, prepara, apriModello, testo: e => TESTI[codice(e)], MAX_BYTES, MAX_RICORDO, _s: { caricaMotore, infoModello, leggiSelezione } };
+/* Il modello dentro una pagina (anteprima che si puo' girare): una stanza si guarda da dentro, un oggetto ci si gira intorno. Sfondo chiaro, come l'anteprima.
+   opz: { vivo: () => bool (se la pagina e' ancora aperta), suInizio, suPerso }. Restituisce { v, info, dispose } oppure null se nel frattempo la pagina e' stata chiusa. */
+async function incorpora(host, rec, opz) {
+  opz = opz || {}; const nome = String(rec.nome || "Modello 3D");
+  const file = { name: nome + "." + rec.tipo, size: rec.buf.byteLength, arrayBuffer: () => Promise.resolve(rec.buf) };
+  const dati = await leggiSelezione([file]); valida(dati); await caricaMotore();
+  if (opz.vivo && !opz.vivo()) return null;
+  const v = window.Visore3D.crea(host, { etichetta: nome + ", modello 3D", sfondo: 0xe9e6de, suInizio: opz.suInizio, suPerso: opz.suPerso });
+  let info;
+  try { info = dati.tipo === "obj" ? await v.caricaObj(dati) : dati.tipo === "ply" ? v.caricaPly(dati.buf) : await v.carica(dati.buf); }
+  catch (e) { try { v.dispose(); } catch {} throw e; }
+  if (opz.vivo && !opz.vivo()) { v.dispose(); return null; }
+  if (info.scena === "stanza") v.vista("dentro");
+  return { v, info, dispose() { try { v.dispose(); } catch {} } };
+}
+window.Visore3DUI = { apriVisore, apriProva, apriFile, prepara, apriModello, incorpora, testo: e => TESTI[codice(e)], MAX_BYTES, MAX_RICORDO, _s: { caricaMotore, infoModello, leggiSelezione } };
 })();
