@@ -893,3 +893,103 @@ body.blocca-m{overflow:hidden}
 .rm-t{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
 .rm-m{font-size:var(--t-sec);line-height:1.3;color:var(--sec)}
 .rm-d{margin-top:2px;padding-left:10px;border-left:2px solid var(--line);font-size:var(--t-sec);line-height:1.35;overflow-wrap:anywhere}
+/* v57: «Da verificare» ben visibile sulla scheda chiusa del luogo */
+.lg-o-verifica{display:inline-flex;align-items:center;gap:4px;background:#F9E3A3;color:#6B4A00}
+.lg-o-verifica .g{width:14px;height:14px}
+/* v58: spese rapide */
+.rp{margin:20px 0 4px}
+.rp-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 var(--m) 8px}
+.rp-h h2{margin:0;font-size:var(--t-h2)}
+.rp-mod{border:0;background:none;color:var(--aink);font:700 var(--t-sec) Arial,Helvetica,sans-serif;min-height:var(--h-tap);padding:0 4px}
+.rp-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 var(--m)}
+.rp-t{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-height:92px;padding:12px;border:0;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:scale .15s var(--ease),background .2s}
+.rp-t:active{scale:.96;background:var(--tint)}
+.rp-i{display:block;line-height:0;color:var(--saffron-deep)}
+.rp-i .i{width:22px;height:22px}
+.rp-n{font-size:var(--t-sec);line-height:1.15;overflow-wrap:anywhere}
+.rp-v{font-size:17px;letter-spacing:-.02em}
+.rp-altro{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.rp-s{margin:8px var(--m) 0}
+.rp-av{display:flex;gap:8px;align-items:flex-start;margin:10px var(--m) 0;font-size:var(--t-sec);color:var(--sec)}
+.rp-av.su{padding:10px 12px;background:var(--tint);color:var(--text)}
+.rp-av .g{margin-top:2px;color:var(--aink)}
+.rp-bar{position:fixed;z-index:42;left:var(--m);right:var(--m);bottom:calc(var(--nav-h,60px) + var(--safe-bottom,0px) + 92px);display:flex;align-items:center;gap:8px;min-height:60px;padding:6px 8px 6px 16px;border-radius:16px;background:var(--ink);color:#fff;transform:translateY(24px);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s}
+.rp-bar.on{transform:none;opacity:1;pointer-events:auto}
+.rp-bt{flex:1;min-width:0;display:flex;flex-direction:column}
+.rp-bt b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-bt small{font-size:13px;opacity:.8}
+.rp-bar button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#fff;color:var(--ink);font:700 16px Arial,Helvetica,sans-serif;cursor:pointer}
+.rp-bar button[data-rp=cambia]{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+.ospite .rp,.ospite .rp-bar{display:none}
+@media (prefers-reduced-motion:reduce){.rp-t,.rp-bar{transition:none}}
+/* v59: SOS */
+.sos-fab{position:fixed;z-index:45;top:calc(var(--safe-top,0px) + 4px);right:var(--m);width:var(--h-tap);height:var(--h-tap);border-radius:50%;border:0;background:var(--err);color:#fff;font:700 13px/1 Arial,Helvetica,sans-serif;letter-spacing:.02em;box-shadow:0 2px 12px rgba(179,38,30,.45);cursor:pointer;transition:scale .15s var(--ease)}
+.sos-fab:active{scale:.94}
+body:has(.pagina) .sos-fab{display:none}
+body:not(.ospite) .sp .top .gr{margin-right:calc(var(--h-tap) + 8px)}
+.sos .sos-top{margin-top:8px}
+.sos-112{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0 var(--m);padding:20px 16px;border-radius:20px;background:var(--err);color:#fff;text-decoration:none;text-align:center}
+.sos-112 b{font-size:68px;line-height:1;letter-spacing:-.04em}
+.sos-112 span{font-size:var(--t-sec);font-weight:700}
+.sos-ac{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px var(--m) 0}
+.sos-ac.d2{grid-template-columns:repeat(2,minmax(0,1fr))}.sos-ac.d3{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+.sos-tel{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--h-tap);padding:8px 10px;border-radius:12px;background:var(--ink);color:#fff;text-decoration:none;font:700 var(--t-sec)/1.15 Arial,Helvetica,sans-serif;text-align:center;overflow-wrap:anywhere}
+.sos-tel.s{background:#fff;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.sos-tel .i{width:18px;height:18px}
+.sos-l{display:flex;flex-direction:column;gap:8px;margin:8px var(--m) 0}
+.sos-l .sos-ac,.sos-r .sos-ac{margin-left:0;margin-right:0}
+.sos-r{margin:8px var(--m) 0}.sos-l .sos-r{margin:0}
+.sos-r .nota{margin-top:4px}
+.sos-h{min-height:56px;font-size:18px}
+.sos-msg{margin:8px var(--m);padding:12px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font-size:var(--t-sec);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.sos-c{margin:0 var(--m);border-bottom:1px solid var(--line)}
+.sos-c>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:var(--h-tap);cursor:pointer;font-weight:700;list-style:none}
+.sos-c>summary::-webkit-details-marker{display:none}
+.sos-c>summary em{font-style:normal;font-size:var(--t-note);font-weight:700;padding:3px 10px;border-radius:999px;background:var(--fill)}
+.sos-c>summary em.ok{background:#D9F0E1;color:#1B5E3A}.sos-c>summary em.no{background:#F9E3A3;color:#6B4A00}
+.sos-c .dato{margin-left:0;margin-right:0}.sos-c .piu-b{margin-left:0;width:100%}
+.sos-o{padding:8px 0 12px}.sos-o .sos-ac{margin-left:0;margin-right:0}
+.ospite .sos-fab{display:none}
+@media (prefers-reduced-motion:reduce){.sos-fab{transition:none}}
+.sos-tel.q{flex-direction:column;gap:0;padding:8px 4px;overflow-wrap:normal;word-break:normal}
+.sos-tel.q b{font-size:22px;line-height:1.1;letter-spacing:-.02em}
+.sos-tel.q span{font-size:13px;line-height:1.15}
+.sos a.btn{text-decoration:none}
+/* v60: ospedali con piu' numeri */
+.sos-tel.n{justify-content:flex-start;text-align:left;padding:8px 10px;gap:6px}
+.sos-tel.n>span{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.sos-tel.n b{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.sos-tel.n small{font-size:12px;font-weight:400;opacity:.85}
+/* v61: scheda «Utile» e meteo */
+.tabs-p{gap:14px}
+.ut{margin:0 0 8px}
+.ut>.k{margin:20px var(--m) 0;font-size:var(--t-sec);font-weight:700}
+.ut>h2{margin-top:6px}
+.ut-b{margin:20px 0 0}
+.ut-b>h3{margin:0 var(--m) 8px;font-size:var(--t-h2);line-height:1.2}
+.ut-b>p,.ut-b>.lbl,.ut-f{margin:8px var(--m) 0}
+.ut-b .lbl{font-size:var(--t-note);font-weight:700;color:var(--sec)}
+.ut-av{display:flex;gap:8px;align-items:flex-start;margin:8px var(--m);padding:12px;background:var(--tint);font-size:var(--t-sec)}
+.ut-av .g{margin-top:2px;color:var(--aink)}
+.ut-st{margin:8px var(--m) 0}
+.ut-b>.piu-b{margin-top:8px}
+.ut-c{margin:0 var(--m);border-bottom:1px solid var(--line)}
+.ut-c>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:var(--h-tap);cursor:pointer;font-weight:700;list-style:none}
+.ut-c>summary::-webkit-details-marker{display:none}
+.ut-c>summary em{font-style:normal;font-size:var(--t-note);font-weight:700;padding:3px 10px;border-radius:999px;background:var(--fill);white-space:nowrap}
+.ut-c>summary em.n-alta{background:#F9D9D6;color:#8A1C14}.ut-c>summary em.n-media{background:#F9E3A3;color:#6B4A00}.ut-c>summary em.n-bassa{background:#D9F0E1;color:#1B5E3A}
+.ut-c>p,.ut-c>.lbl,.ut-c>.ut-t{margin:6px 0 0}
+.ut-c>.nota{margin-top:2px}
+.ut-l{list-style:none;padding:0;margin:4px 0 8px}
+.ut-l li{padding:8px 0;border-top:1px solid var(--line)}
+.ut-l li b{display:block;font-weight:400}
+.ut-l li span{display:block;font-size:var(--t-sec);color:var(--sec)}
+.ut-o{margin:6px 0 8px;padding-left:22px}
+.ut-o li{padding:4px 0}
+.ut-t{padding:8px 0;border-top:1px solid var(--line)}
+.ut-t b{display:block}
+.ut-c:last-of-type{margin-bottom:4px}
+/* il messaggio in alto lascia libero il pulsante SOS */
+body:not(.ospite) .toast{padding-right:calc(var(--h-tap) + 12px)}
+.ut-b>.ut-l{margin-left:var(--m);margin-right:var(--m)}
+.sos-fab{box-shadow:0 0 0 2px #fff,0 2px 12px rgba(179,38,30,.45)}

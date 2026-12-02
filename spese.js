@@ -348,10 +348,11 @@ function render() {
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
       <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>spesa a persona</small></div>
       <p class="prev"><span>Prevista a fine viaggio (a persona)</span><b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.tourResto > 0 ? `<p class="sec hero-s">Compreso il tour ancora da pagare: ${esc(M.fmtEUR(M.aTesta(st.tourResto)))} (a persona)</p>` : ""}${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
+      <div data-rapide></div>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
-    caricaMiniature(root);
+    caricaMiniature(root); if (window.Rapide && Rapide.disegna) Rapide.disegna(root);
     const nEl = $(".hero .num>:first-child", root), prec = ULT.spese; ULT.spese = pt;
     if (!root.hidden) conta(nEl, prec === undefined ? pt : prec, pt, M.fmtEUR, 900, "spese");
   } catch (e) { console.log("errore render", e); }
@@ -1080,7 +1081,7 @@ function apriInfo(d, da) {
   document.addEventListener("keydown", tastiInfo, true); const b = el.querySelector("button"); if (b) b.focus({ preventScroll: true });
 }
 document.addEventListener("click", e => { const b = e.target.closest(".info-b"); if (!b) return; e.preventDefault(); let d = null; try { d = JSON.parse(b.dataset.info); } catch {} if (d && d.t) apriInfo(d, b); });
-window.UIKit = { infoBtn, info: apriInfo, transizione, anima, luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
+window.UIKit = { CATEGORIE, budget, tourTot, cambio, titoloVoce, catLabel, infoBtn, info: apriInfo, transizione, anima, luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, gps: GPS, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune };
 document.addEventListener("sezione", e => { if (e.detail === "spese" && ULT.spese !== undefined) conta($(".hero .num>:first-child", root), 0, ULT.spese, M.fmtEUR, 900, "spese-ent"); });
 window.SpeseUI = { mount, _s: { S, render, paginaSpesa, apriDettaglio, inserisciDemo, chi, CATEGORIE } };
 })();

@@ -1,0 +1,122 @@
+/* utile.js · la scheda «Utile» del Piano (nebbia, meteo, piano B, prezzi e truffe) e la riga «Meteo» dentro ogni giorno.
+   Due parti: LOGICA pura (si prova in Node) e SCHERMATE (solo nel browser). Dati in utile-dati.js (pubblici); previsioni da meteo.js.
+   Non c'e' niente di riservato: voli, orari e telefoni stanno nel Kit e nelle pagine SOS. L'account ospite non vede ne' la scheda ne' il meteo. */
+(function (root) {
+"use strict";
+const D = root.UTILE_DATI || (typeof require !== "undefined" ? require("./utile-dati.js") : null);
+const M = root.Motore || (typeof require !== "undefined" ? require("./motore.js") : null);
+const O = root.Oggi || (typeof require !== "undefined" ? require("./oggi.js") : null);
+const CAMBIO_BASE = 101.71;
+const nf = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
+
+/* ---------- logica ---------- */
+const intervallo = (a, b) => a === b ? nf.format(a) : nf.format(a) + "–" + nf.format(b);
+function eurIntervallo(a, b, cambio) {
+  const c = cambio > 0 ? cambio : CAMBIO_BASE, x = Math.round(a / c * 100), y = Math.round(b / c * 100);
+  return x === y ? M.fmtEUR(x) : M.fmtEUR(x).replace(" €", "") + "–" + M.fmtEUR(y);
+}
+/* «36–47 ₹ (≈ 0,35–0,46 €)», con «a persona» o «a barca» dove serve */
+function prezzoTesto(t, cambio) {
+  const per = t.per === "persona" ? " a persona" : t.per === "barca" ? " a barca" : "";
+  return intervallo(t.min, t.max) + " ₹" + per + " (≈ " + eurIntervallo(t.min, t.max, cambio) + ")";
+}
+const tariffeDi = c => D.tariffe.filter(t => t.citta === c), truffeDi = c => D.truffe.filter(t => t.citta === c);
+const climaDi = c => D.clima.find(x => x.citta === c) || null;
+const CITTA = D ? D.clima.map(x => x.citta) : [];
+const NEBBIA = { alta: "nebbia: rischio alto", media: "nebbia: rischio medio", bassa: "nebbia: rischio basso" };
+/* quando c'e' la previsione: il giorno e' nei 16 giorni da oggi (data dell'India)? */
+function inFinestra(iso, ms, giorni) {
+  const oggi = O.dataIst(ms), n = O.giorniTra(oggi, iso); return n >= 0 && n <= (giorni || 16) - 1;
+}
+/* testo della riga «Meteo» di un giorno, dato il modulo Meteo (o un finto per provare) */
+function testoMeteoGiorno(iso, Met, ms, cacheTs) {
+  const t = Met.testoPerData(iso);
+  if (t) { const d = Met.dati(); return t + (d && ms - d.ts > 24 * 3600000 ? " · salvato il " + Met.quandoIst(d.ts).replace(" alle ", " alle ") : ""); }
+  if (O.giorniTra(O.dataIst(ms), iso) < 0) return "";
+  return inFinestra(iso, ms) ? "non ancora scaricato: serve la rete" : "previsione dal " + Met.disponibileDa(iso);
+}
+const API = { CAMBIO_BASE, intervallo, eurIntervallo, prezzoTesto, tariffeDi, truffeDi, climaDi, CITTA, NEBBIA, inFinestra, testoMeteoGiorno };
+
+/* ---------- schermate ---------- */
+function avvia() {
+  const K = root.UIKit, doc = root.document, Met = root.Meteo;
+  if (!K || !doc || !D) return;
+  const { esc, ic, toast } = K;
+  const ospite = () => !!(root.Sync && root.Sync.ospite && root.Sync.ospite());
+  const cambio = () => { try { return K.cambio(); } catch { return CAMBIO_BASE; } };
+  const badge = '<span class="lg-o lg-o-verifica">Da verificare</span>';
+  const [a, m, g] = String(D.consultato).split("-");
+  const cittaOggi = () => root.Sos && root.Sos.cittaOra ? root.Sos.cittaOra(Date.now()) : null;
+
+  function htmlNebbia() {
+    const n = D.nebbia;
+    return `<section class="ut-b"><h3>Nebbia: il rischio vero</h3>
+      <p class="ut-av">${ic("avviso", "g")}<span>${esc(n.sintesi)}</span></p>
+      <p>${esc(n.ore)}</p><p><b>${esc(n.volo9.split(":")[0])}:</b>${esc(n.volo9.slice(n.volo9.indexOf(":") + 1))}</p><p><b>${esc(n.rientro10.split(":")[0])}:</b>${esc(n.rientro10.slice(n.rientro10.indexOf(":") + 1))}</p>
+      <details class="ut-c"><summary>Episodi degli ultimi inverni<em>${n.episodi.length}</em></summary>${n.episodi.map(e => `<p class="nota"><b>${esc(e.data)}</b> · ${esc(e.testo)} <i>(${esc(e.fonte)})</i></p>`).join("")}</details></section>`;
+  }
+  function stato() {
+    if (!Met) return "";
+    const d = Met.dati(), er = Met.errore();
+    if (Met.inCorso()) return "Aggiorno le previsioni…";
+    const base = !d ? "Previsioni non ancora scaricate: servono la rete e un po’ di pazienza. Appena c’è rete l’app le prende da sola."
+      : "Previsioni aggiornate il " + Met.quandoIst(d.ts) + " (ora dell’India)" + (Met.vecchia() ? ". Sono vecchie: senza rete restano queste." : ".");
+    return base + (er ? " Ultimo tentativo non riuscito (" + er + ")." : "");
+  }
+  function htmlCittaMeteo(c) {
+    const cl = climaDi(c), prev = Met ? Met.perCitta(c) : [];
+    const t = cl && cl.tmin != null ? `<p><b>Clima tipico:</b> ${esc(cl.tmin + "–" + cl.tmax)} °C. <span class="nota">${esc(cl.fonte)}</span></p>` : `<p class="nota">Temperature tipiche non trovate: guarda le previsioni qui sotto quando ci sono.</p>`;
+    const p = prev.length ? `<p class="lbl">Previsioni</p><ul class="ut-l">${prev.map(x => `<li><b>${esc(Met.etichettaGiorno(x.d))}</b><span>${esc(x.testo)}</span></li>`).join("")}</ul>` : `<p class="nota">Previsione non ancora disponibile per queste date.</p>`;
+    return `<details class="ut-c" data-meteo-c="${esc(c)}"${c === cittaOggi() ? " open" : ""}><summary>${esc(c)}<em class="n-${esc(cl ? cl.nebbia : "bassa")}">${esc(NEBBIA[cl ? cl.nebbia : "bassa"])}</em></summary>
+      <p class="nota">${esc(cl ? cl.date : "")}</p>${t}<p>${esc(cl ? cl.nota : "")}${cl && cl.conf === "bassa" ? " " + badge : ""}</p>${p}</details>`;
+  }
+  function htmlMeteo() {
+    return `<p class="nota ut-st" data-meteo-stato>${esc(stato())}</p>
+      <button type="button" class="btn s piu-b" data-ut="meteo">${ic("aggiorna")}Aggiorna ora</button>${CITTA.map(htmlCittaMeteo).join("")}
+      <p class="nota">Previsioni: Open-Meteo.com. Coprono circa 16 giorni; per le date più lontane c’è solo il clima tipico.</p>`;
+  }
+  function htmlPianoB() {
+    return D.pianoB.map(p => `<details class="ut-c"><summary>${esc(p.titolo)}</summary><ol class="ut-o">${p.passi.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+      <p class="nota"><b>Costi:</b> ${esc(p.costi)} ${p.conf !== "alta" ? badge : ""}</p></details>`).join("");
+  }
+  function htmlPrezzi() {
+    return `<p class="ut-av">${ic("avviso", "g")}<span><b>Regola unica:</b> fissa il prezzo e la destinazione PRIMA di salire. Se non vuoi trattare, usa il tassametro o un’app (Uber, Ola).</span></p>
+      <p class="lbl">Prezzi giusti</p><ul class="ut-l">${D.prezzi.map(p => `<li><b>${esc(p.voce)}</b><span>${esc(prezzoTesto({ min: p.min, max: p.max, per: "" }, cambio()))}</span></li>`).join("")}</ul>
+      ${CITTA.map(c => { const t = tariffeDi(c), r = truffeDi(c); return `<details class="ut-c"${c === cittaOggi() ? " open" : ""}><summary>${esc(c)}<em>${t.length}</em></summary>
+        ${t.map(x => `<div class="ut-t"><b>${esc(x.mezzo)}</b><span class="nota">${esc(x.tratta)}</span><p>${esc(prezzoTesto(x, cambio()))} ${x.conf === "bassa" ? badge : ""}</p>${x.regola ? `<p class="nota">${esc(x.regola)}</p>` : ""}</div>`).join("")}
+        <p class="lbl">Attenzione a</p><ul class="ut-l">${r.map(x => `<li><b>${esc(x.cosa)}</b><span>${esc(x.come)}</span></li>`).join("")}</ul></details>`; }).join("")}`;
+  }
+  function html() {
+    return `<section class="ut"><div class="k">Utile</div><h2>Nebbia, meteo, piano B e prezzi.</h2>
+      ${htmlNebbia()}
+      <section class="ut-b"><h3>Meteo e vestiti</h3><div data-meteo-sez>${htmlMeteo()}</div></section>
+      <section class="ut-b"><h3>Se qualcosa salta</h3><p class="nota">Tre scenari. Prima di tutto chiama l’agenzia: ha prenotato lei auto, hotel e treno.</p>${htmlPianoB()}</section>
+      <section class="ut-b"><h3>Quanto costa e come non farsi fregare</h3>${htmlPrezzi()}</section>
+      <p class="nota ut-f">Ricerca del ${esc(g + "." + m + "." + a)} su fonti pubbliche. «Da verificare» = senza fonte o non confermato. Le tariffe sono indicative, in rupie, con l’equivalente al cambio dell’app.</p></section>`;
+  }
+  function disegnaMeteo() {
+    if (!Met) return;
+    doc.querySelectorAll("[data-meteo-sez]").forEach(box => {
+      const aperte = [...box.querySelectorAll("details[open]")].map(d => d.dataset.meteoC); box.innerHTML = htmlMeteo();
+      box.querySelectorAll("details").forEach(d => { if (aperte.includes(d.dataset.meteoC)) d.open = true; });
+    });
+    aggiornaGiorni();
+  }
+  function rigaMeteo(id) {
+    if (!Met || ospite() || !O) return ""; const r = O.perId(id); if (!r) return "";
+    const t = testoMeteoGiorno(r.d, Met, Date.now()); return t ? `<dt>Meteo</dt><dd data-meteo="${esc(r.d)}">${esc(t)}</dd>` : "";
+  }
+  function aggiornaGiorni() {
+    if (!Met) return; doc.querySelectorAll("[data-meteo]").forEach(e => { const t = testoMeteoGiorno(e.dataset.meteo, Met, Date.now()); if (t) e.textContent = t; });
+  }
+  doc.addEventListener("click", async e => {
+    const b = e.target.closest ? e.target.closest("[data-ut=meteo]") : null; if (!b || !Met) return;
+    b.disabled = true; const r = await Met.aggiorna({ forza: true }); b.disabled = false;
+    toast(r.stato === "ok" ? "Previsioni aggiornate." : r.stato === "errore" ? "Non riesco ad aggiornare: restano le ultime previsioni." : "Senza rete: restano le ultime previsioni.", r.stato === "errore");
+  });
+  if (Met && Met.onCambia) Met.onCambia(disegnaMeteo);
+  API.html = html; API.rigaMeteo = rigaMeteo; API.disegnaMeteo = disegnaMeteo; API.aggancia = () => {};
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = API; else { root.Utile = API; if (root.document) avvia(); }
+})(typeof window !== "undefined" ? window : globalThis);

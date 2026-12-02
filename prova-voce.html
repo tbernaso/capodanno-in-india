@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Prova voce hindi</title>
+<style>
+body{font:17px/1.4 -apple-system,Arial,sans-serif;margin:0;padding:20px;background:#F3F0E8;color:#17181A;max-width:640px;margin:auto}
+h1{font-size:26px;margin:8px 0 4px}p{margin:8px 0}.n{color:#5F6368;font-size:14px}
+#esito{padding:14px 16px;border-radius:14px;background:#fff;margin:16px 0;font-weight:700}
+#esito.ok{background:#D9F0E1}#esito.no{background:#F9D9D6}
+button,select{font:inherit;min-height:48px;border-radius:12px;border:1px solid #17181A;background:#fff;padding:8px 14px}
+button.f{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px}
+button.f b{display:block;font-size:24px;font-weight:700}button.f span{color:#5F6368;font-size:14px}
+a{color:#7A5A00}.r{display:flex;gap:10px;align-items:center;margin:10px 0}pre{white-space:pre-wrap;background:#fff;padding:12px;border-radius:12px;font-size:13px}
+</style></head><body>
+<h1>Prova della voce hindi</h1>
+<p class="n">Pagina temporanea della v57. Serve a decidere se, nell’app, si può ascoltare la pronuncia con la voce del telefono (gratis, senza file audio). Aprila in Safari, con il volume alzato.</p>
+<div id="esito">Controllo le voci…</div>
+<div class="r"><label for="vel">Velocità</label><select id="vel"><option value="0.6">Molto lenta</option><option value="0.8" selected>Lenta</option><option value="1">Normale</option></select></div>
+<div id="frasi"></div>
+<p><b>Cosa guardare</b></p>
+<p class="n">1) La voce è comprensibile e dice davvero la frase in hindi (non legge le lettere una per una)? 2) La pronuncia ti sembra naturale o robotica? 3) Fa un po’ di pausa o parte subito? Poi scrivimi: «voce hindi: sì / no / così così» e cosa vedi sotto in «Rapporto».</p>
+<p class="n" id="aiuto" hidden>Se non c’è una voce hindi: Impostazioni → Accessibilità → Contenuto letto → Voci → Hindi, scarica «Lekha» (anche la versione migliorata, se c’è). Poi riapri questa pagina.</p>
+<p><b>Rapporto</b></p><pre id="rapporto">…</pre>
+<p><a href="index.html">← Torna all’app</a></p>
+<script>
+"use strict";
+const FRASI = [["Grazie", "धन्यवाद", "dhanyavàd"], ["Ciao / arrivederci", "नमस्ते", "namaste"], ["Quanto costa?", "यह कितने का है?", "yah kitne kà hai?"], ["Aiuto!", "बचाओ!", "bachào!"], ["Mi porti a …", "मुझे … ले चलिए", "mujhe … le chaliye"], ["Il conto, per favore", "बिल दीजिए", "bil dìjiye"], ["Può fare uno sconto?", "कुछ कम कीजिए", "kuchh kam kìjiye"], ["Dov’è il bagno?", "टॉयलेट कहाँ है?", "toilet kahàn hai?"], ["Acqua in bottiglia", "बोतल का पानी", "botal kà pànì"], ["Sono vegetariano / vegetariana", "मैं शाकाहारी हूँ", "main shàkàhàrì hùn"]];
+const S = window.speechSynthesis, esito = document.getElementById("esito"), rap = document.getElementById("rapporto");
+let voce = null, ultimo = "";
+function scegli() {
+  const tutte = S ? S.getVoices() : [], hi = tutte.filter(v => /^hi([-_]|$)/i.test(v.lang));
+  voce = hi.find(v => /lekha/i.test(v.name)) || hi[0] || null;
+  if (!S) { esito.className = "no"; esito.textContent = "Questo browser non ha la sintesi vocale."; }
+  else if (voce) { esito.className = "ok"; esito.textContent = "Voce hindi trovata: " + voce.name + " (" + voce.lang + ")."; }
+  else { esito.className = "no"; esito.textContent = tutte.length ? "Nessuna voce hindi installata (" + tutte.length + " voci in altre lingue)." : "Voci non ancora caricate: tocca una frase e riprova."; }
+  document.getElementById("aiuto").hidden = !!voce || !S;
+  rapporto();
+}
+function rapporto() {
+  const tutte = S ? S.getVoices() : [];
+  rap.textContent = ["Browser: " + navigator.userAgent, "Sintesi vocale: " + (S ? "sì" : "no"), "Voci totali: " + tutte.length, "Voci hindi: " + (tutte.filter(v => /^hi([-_]|$)/i.test(v.lang)).map(v => v.name + " " + v.lang + (v.localService ? " locale" : " rete")).join("; ") || "nessuna"), "Ultima frase provata: " + (ultimo || "—")].join("\n");
+}
+function parla(i) {
+  if (!S) return;
+  S.cancel();
+  const u = new SpeechSynthesisUtterance(FRASI[i][1]);
+  u.lang = "hi-IN"; if (voce) u.voice = voce; u.rate = +document.getElementById("vel").value;
+  u.onerror = e => { ultimo = FRASI[i][0] + " → errore: " + (e.error || "?"); rapporto(); };
+  u.onstart = () => { ultimo = FRASI[i][0] + " → partita"; rapporto(); };
+  S.speak(u);
+}
+document.getElementById("frasi").innerHTML = FRASI.map((f, i) => '<button class="f" data-i="' + i + '"><b lang="hi">' + f[1] + '</b><span>' + f[0] + ' · ' + f[2] + '</span></button>').join("");
+document.addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { if (!voce) scegli(); parla(+b.dataset.i); } });
+if (S) { S.onvoiceschanged = scegli; }
+scegli(); setTimeout(scegli, 600); setTimeout(scegli, 2000);
+</script></body></html>
