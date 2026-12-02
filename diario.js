@@ -538,7 +538,7 @@ function paginaMedia(padre, k) {
       if (haLavoroSub(el) && !window.confirm("Chiudere senza aggiungere questo media?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
       pulisci(el);
     }, true);
-    disegnaFoto(el); disegnaAudio(el); disegnaModello(el); disegnaVideo(el); aggiorna(el);
+    ({ f: disegnaFoto, a: disegnaAudio, v: disegnaVideo, m: disegnaModello })[k](el); aggiorna(el);      // solo il riquadro di questo media: gli altri non esistono in questa pagina
     el.addEventListener("change", async e => {
       const t = e.target;
       if (t.matches("[data-fin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaFoto(el, f); }

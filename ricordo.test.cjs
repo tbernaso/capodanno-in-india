@@ -39,3 +39,9 @@ test("v64 form: una sola pagina (titolo, commento, data e GPS gia' compilati), m
   for (const k of ["f", "a", "v", "m"]) assert.ok(d.includes(`["${k}", `), k);
 });
 test("v64 piano: la data del giorno va a capo dopo il punto; niente badge giallo sulle schede chiuse; riga «Luce»", () => { const ap = src("app.js"); assert.ok(ap.includes('esc(g.data.split(".")[0])}.<br>${esc(g.data.split(".")[1])}') && ap.includes('["Luce", luce]') && !/l\.verifica \? `<span class="lg-o lg-o-verifica">/.test(ap)); });
+
+test("v65 pagina del media: disegna solo il riquadro del proprio tipo (gli altri non esistono: disegnarli bloccava la pagina e la foto scelta non si caricava)", () => {
+  const d = src("diario.js"), i = d.indexOf("function paginaMedia"), p = d.slice(i, d.indexOf("function pulisci", i));
+  assert.ok(p.includes("({ f: disegnaFoto, a: disegnaAudio, v: disegnaVideo, m: disegnaModello })[k](el)"));
+  assert.ok(!/disegnaFoto\(el\); disegnaAudio\(el\); disegnaModello\(el\); disegnaVideo\(el\)/.test(p));
+});
