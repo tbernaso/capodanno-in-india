@@ -988,13 +988,14 @@ body.blocca-m{overflow:hidden}
 [data-vmsg] progress{display:block;width:calc(100% - 2 * var(--m));margin:12px var(--m) 4px;height:10px;accent-color:var(--saffron-deep)}
 [data-vmsg] .piu-b{margin-top:8px}
 
-/* v64: nuovo ricordo a 3 passi */
-.al-ch{display:flex;flex-wrap:wrap;gap:8px;margin:0 var(--m)}
-.al-ch .al-c{flex:1 1 calc(50% - 8px);min-width:0;justify-content:center}
-.al-ch .al-c.on{background:var(--tint);box-shadow:inset 0 0 0 2px var(--accent)}
-.al-b{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
-.al-b>.al-t{margin:10px var(--m) 8px}
-.rr-b{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
-.rr-b .btn[hidden]{display:none!important}
-.rr-b:has(.btn.t[hidden]){grid-template-columns:minmax(0,1fr)}
-.pagina .barra-btn .rr-b .btn.t{width:auto}
+/* v64: nuovo ricordo in una pagina, media aggiunti uno alla volta */
+.al-ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 var(--m)}
+.al-ch .al-c{min-width:0;justify-content:center}
+.al-lista{margin:0 var(--m)}
+.al-r{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.al-r .m{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.al-r .m b{font-size:18px;line-height:1.2}
+.al-r .mini{grid-column:auto;grid-row:auto;width:56px;height:56px;border-radius:12px;flex:none}
+.al-r .ic{display:grid;place-items:center;width:56px;height:56px;border-radius:12px;background:var(--fill);flex:none;color:var(--aink)}
+.al-r .ic .i{width:26px;height:26px}
+.al-r .btn.t{flex:none;width:auto;margin:0;min-height:var(--h-tap);padding:0 8px;justify-content:center;text-decoration:underline;text-underline-offset:4px}

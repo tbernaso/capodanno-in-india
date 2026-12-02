@@ -25,17 +25,20 @@ function indirizzoAudio(el, rec) {
 
 /* ================= ELENCO ================= */
 let root = null;
-const chipsDi = r => [r.text && "Testo", r.photo && "Foto", r.audio && `Audio ${M.fmtDurata(r.audio.dur)}`, r.model && "3D", r.video && `Video ${M.fmtDurata(r.video.dur)}`].filter(Boolean);
+const nDi = (al, k) => al.filter(x => x.k === k);
+const chipsDi = r => { const al = M.allegatiDi(r), f = nDi(al, "foto"), a = nDi(al, "audio"), mo = nDi(al, "modello"), vi = nDi(al, "video");
+  return [r.text && "Testo", f.length && (f.length > 1 ? `${f.length} foto` : "Foto"), a.length && (a.length > 1 ? `${a.length} audio` : `Audio ${M.fmtDurata(a[0].dur)}`), mo.length && (mo.length > 1 ? `${mo.length} × 3D` : "3D"), vi.length && (vi.length > 1 ? `${vi.length} video` : `Video ${M.fmtDurata(vi[0].dur)}`)].filter(Boolean); };
 /* colore = zona di riferimento (tappa del Piano); grigio se fuori zona o senza posizione */
 const GRIGIO = ["#6B675F", "#E6E1D5"], ZCOL = { delhi: PAL[6], jaisalmer: PAL[0], jodhpur: PAL[1], jaipur: PAL[2], varanasi: PAL[3] };
 const colZona = pos => { const z = pos && pos.lat != null ? M.zonaDi(pos) : null; return (z && ZCOL[z]) || GRIGIO; };
 function riga(r) {
   const col = colZona(r.pos);
   const sub = `${esc(M.fmtOra(r.when, r.tzMin))} · ${esc(nome(r.createdBy))} · ${luogoSpan(r.pos)}`;
-  const lead = r.photo ? `<span class="mini"><img data-foto="${esc(r.photo.id)}" data-mini alt=""></span>`
-    : r.model && r.model.prev ? `<span class="mini"><img data-foto="${esc(r.model.prev.id)}" data-mini alt=""><span class="ic-ov">${ic("cubo", "g")}</span></span>`      // il modello 3D, senza foto, mostra la sua anteprima nello stesso spazio
-    : r.video && r.video.prev ? `<span class="mini"><img data-foto="${esc(r.video.prev.id)}" data-mini alt=""><span class="ic-ov">${ic("video", "g")}</span></span>`      // il video, senza foto, mostra il suo fotogramma nello stesso spazio
-    : `<span class="ic">${ic(r.audio && !r.text && !r.title ? "messaggio" : "libro")}</span>`;
+  const al = M.allegatiDi(r), f1 = al.find(x => x.k === "foto"), m1 = al.find(x => x.k === "modello"), v1 = al.find(x => x.k === "video"), a1 = al.find(x => x.k === "audio");
+  const lead = f1 ? `<span class="mini"><img data-foto="${esc(f1.id)}" data-mini alt=""></span>`
+    : m1 && m1.prev ? `<span class="mini"><img data-foto="${esc(m1.prev.id)}" data-mini alt=""><span class="ic-ov">${ic("cubo", "g")}</span></span>`      // il modello 3D, senza foto, mostra la sua anteprima nello stesso spazio
+    : v1 && v1.prev ? `<span class="mini"><img data-foto="${esc(v1.prev.id)}" data-mini alt=""><span class="ic-ov">${ic("video", "g")}</span></span>`      // il video, senza foto, mostra il suo fotogramma nello stesso spazio
+    : `<span class="ic">${ic(a1 && !r.text && !r.title ? "messaggio" : "libro")}</span>`;
   const el = r.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminato</span>` : "";
   return `<div class="riga${r.deleted ? " elim" : ""}" style="${stileCol(col)}" role="button" tabindex="0" data-id="${esc(r.id)}">${lead}<div class="m"><b>${esc(M.anteprimaRicordo(r))}</b><span class="sec">${sub}</span></div><div class="dx">${chipsDi(r).map(c => `<span class="chip">${esc(c)}</span>`).join("")}${el}</div>${ic("avanti", "chev")}</div>`;
 }
@@ -136,24 +139,25 @@ function mount(el) {
 }
 
 /* ================= DETTAGLIO ================= */
-async function caricaAudio(el, v) {
-  const box = $("[data-aud]", el); let rec = null;
-  try { rec = await D.audio(v.audio.id); } catch {}
+async function caricaAudio(el, x) {
+  const box = $(`[data-aud="${x.id}"]`, el); let rec = null;
+  try { rec = await D.audio(x.id); } catch {}
   if (!el.isConnected || !box) return;
   if (!rec) { box.innerHTML = `<p class="nota">Audio non presente su questo telefono.</p>`; return; }
-  box.innerHTML = `<audio controls preload="metadata" src="${esc(indirizzoAudio(el, rec))}"></audio>${datoRiga("Durata", `${M.fmtDurata(v.audio.dur)} · ${kb(v.audio.bytes)} KB`)}`;
+  box.innerHTML = `<audio controls preload="metadata" src="${esc(indirizzoAudio(el, rec))}"></audio>${datoRiga("Durata", `${M.fmtDurata(x.dur)} · ${kb(x.bytes)} KB`)}`;
 }
 /* modello 3D di un ricordo: i due pulsanti stanno solo nella scheda del ricordo (non nell'elenco) */
 const MIME_MOD = { glb: "model/gltf-binary", ply: "application/octet-stream", zip: "application/zip" };
 const pesoMB = b => (b / 1048576).toFixed(b >= 10485760 ? 0 : 1).replace(".", ",") + " MB";
 const nomeFileMod = m => (String(m.nome || "modello").replace(/[\\/:*?"<>|]+/g, " ").trim() || "modello") + "." + m.tipo;
-async function caricaModello(el, v) {
-  const box = $("[data-mod]", el); let rec = null;
-  try { rec = await D.modello(v.model.id); } catch {}
+async function caricaModello(el, x) {
+  const box = $(`[data-mod="${x.id}"]`, el); let rec = null;
+  try { rec = await D.modello(x.id); } catch {}
   if (!el.isConnected || !box) return;
-  if (!rec) { el._modRec = null; box.innerHTML = `<p class="nota">Il modello 3D non è ancora arrivato su questo telefono (${pesoMB(v.model.bytes)}). Servono la rete e la sincronizzazione.</p>`; return; }
-  el._modRec = rec;
-  box.innerHTML = `<div class="foto-az"><button type="button" class="btn" data-az="mod-apri">${ic("cubo")}Apri il modello</button><button type="button" class="btn s" data-az="mod-scarica">${ic("scarica")}Scarica</button></div>${datoRiga("File", `${esc(rec.nome)}.${esc(rec.tipo)} · ${pesoMB(rec.bytes)}`)}`;
+  el._modRecs = el._modRecs || {};
+  if (!rec) { box.innerHTML = `<p class="nota">Il modello 3D non è ancora arrivato su questo telefono (${pesoMB(x.bytes)}). Servono la rete e la sincronizzazione.</p>`; return; }
+  el._modRecs[x.id] = rec; if (el._modRec === undefined || el._modPrimo === x.id) { el._modRec = rec; el._modPrimo = x.id; }      // l'anteprima che si gira e' solo quella del primo modello (due viste 3D insieme pesano troppo)
+  box.innerHTML = `<div class="foto-az"><button type="button" class="btn" data-az="mod-apri" data-id="${esc(x.id)}">${ic("cubo")}Apri il modello</button><button type="button" class="btn s" data-az="mod-scarica" data-id="${esc(x.id)}">${ic("scarica")}Scarica</button></div>${datoRiga("File", `${esc(rec.nome)}.${esc(rec.tipo)} · ${pesoMB(rec.bytes)}`)}`;
 }
 /* anteprima che si gira: il modello vero dentro il riquadro dell'anteprima (stanza = da dentro, oggetto = da fuori). Si ferma quando si apre lo schermo intero (due viste 3D insieme pesano troppo sull'iPhone) e riparte alla chiusura. */
 function sospendiLive(el) { if (el._live) { el._live.dispose(); el._live = null; } const h = $("[data-live]", el); if (h) h.classList.remove("on"); }
@@ -181,12 +185,13 @@ function apriDettaglio(id) {
   chiudiTutte(true);
   let corpo = `<section class="hero"><div class="kk"><span>Ricordo</span><span>${v.deleted ? "eliminato" : "versione " + v.version}</span></div><h1 class="t-ric">${esc(titoloRicordo(v))}</h1></section>`;
   if (v.text) corpo += `<h2>Testo</h2><p class="testo-r">${esc(v.text)}</p>`;
-  if (v.photo) corpo += `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`;
-  else if (!v.deleted) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
-  if (v.audio) corpo += `<h2>Audio</h2><div class="aud" data-aud><span class="sec">Carico l’audio…</span></div>`;
-  if (v.model) corpo += `<h2>Modello 3D</h2><div class="mod-live" data-live><img data-foto="${esc(v.model.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>
-    <div class="mod-az" data-mod><span class="sec">Cerco il modello…</span></div>`;
-  if (v.video) corpo += `<h2>Video</h2><div class="vid-box" data-vid><img data-foto="${esc(v.video.prev.id)}" alt="Fotogramma del video"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("video", "g")}</span></div><div class="mod-az" data-vidaz><span class="sec">Cerco il video…</span></div>`;
+  const al = M.allegatiDi(v), per = k => al.filter(x => x.k === k), tit = (k, n, i) => `<h2>${k}${n > 1 ? ` ${i + 1} di ${n}` : ""}</h2>`;
+  const fl = per("foto"); fl.forEach((x, i) => { corpo += tit("Foto", fl.length, i) + `<button type="button" class="foto-d" data-az="foto-grande" data-id="${esc(x.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(x.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`; });
+  if (!fl.length && !v.deleted) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
+  const au = per("audio"); au.forEach((x, i) => { corpo += tit("Audio", au.length, i) + `<div class="aud" data-aud="${esc(x.id)}"><span class="sec">Carico l’audio…</span></div>`; });
+  const mo = per("modello"); mo.forEach((x, i) => { corpo += tit("Modello 3D", mo.length, i) + (i === 0 ? `<div class="mod-live" data-live><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>`
+      : `<div class="mod-live"><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span></div>`) + `<div class="mod-az" data-mod="${esc(x.id)}"><span class="sec">Cerco il modello…</span></div>`; });
+  const vi = per("video"); vi.forEach((x, i) => { corpo += tit("Video", vi.length, i) + `<div class="vid-box" data-vid="${esc(x.id)}"><img data-foto="${esc(x.prev.id)}" alt="Fotogramma del video"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("video", "g")}</span></div><div class="mod-az" data-vidaz="${esc(x.id)}"><span class="sec">Cerco il video…</span></div>`; });
   corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
   corpo += `<h2>Chi l’ha scritto</h2>` + datoRiga("Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
@@ -194,9 +199,10 @@ function apriDettaglio(id) {
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questo ricordo</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questo ricordo</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => {
-    caricaMiniature(el); if (v.audio) caricaAudio(el, v); if (v.video) caricaVideo(el, v); if (v.model) {
-      caricaModello(el, v).then(() => { if (el._modRec) avviaLive(el, v, el._modRec); });
-      const mo = new MutationObserver(() => { if (!el.isConnected) { el._liveStop = true; sospendiLive(el); mo.disconnect(); } }); mo.observe(document.body, { childList: true });
+    caricaMiniature(el); au.forEach(x => caricaAudio(el, x)); vi.forEach(x => caricaVideo(el, x));
+    if (mo.length) {
+      el._modPrimo = mo[0].id; Promise.all(mo.map(x => caricaModello(el, x))).then(() => { if (el._modRecs && el._modRecs[mo[0].id]) avviaLive(el, v, el._modRecs[mo[0].id]); });
+      const obs = new MutationObserver(() => { if (!el.isConnected) { el._liveStop = true; sospendiLive(el); obs.disconnect(); } }); obs.observe(document.body, { childList: true });
     }
     el.addEventListener("change", async e => {
       if (!e.target.matches("[data-fdet]")) return; const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
@@ -209,10 +215,10 @@ function apriDettaglio(id) {
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
       try {
-        if (az === "foto-grande") apriFotoGrande(v.photo.id, titoloRicordo(v));
-        else if (az === "mod-apri") { if (!el._modRec) { toast("Il modello non è ancora su questo telefono.", true); return; } if (window.Visore3DUI) { sospendiLive(el); Visore3DUI.apriModello(el._modRec, { suChiusura: () => { if (el.isConnected) avviaLive(el, v, el._modRec); } }); } }
-        else if (az === "mod-scarica") { if (!el._modRec) return; const r = await scaricaModello(el._modRec); if (r === "scaricato") toast("Modello scaricato."); }
-        else if (az === "vid-scarica") { if (!el._vidRec) return; const r = await scaricaVideo(el._vidRec); if (r === "scaricato") toast("Video scaricato."); }
+        if (az === "foto-grande") apriFotoGrande(b.dataset.id, titoloRicordo(v));
+        else if (az === "mod-apri") { const rec = el._modRecs && el._modRecs[b.dataset.id]; if (!rec) { toast("Il modello non è ancora su questo telefono.", true); return; } if (window.Visore3DUI) { sospendiLive(el); Visore3DUI.apriModello(rec, { suChiusura: () => { if (el.isConnected && el._modRec) avviaLive(el, v, el._modRec); } }); } }
+        else if (az === "mod-scarica") { const rec = el._modRecs && el._modRecs[b.dataset.id]; if (!rec) return; const r = await scaricaModello(rec); if (r === "scaricato") toast("Modello scaricato."); }
+        else if (az === "vid-scarica") { const rec = el._vidRecs && el._vidRecs[b.dataset.id]; if (!rec) return; const r = await scaricaVideo(rec); if (r === "scaricato") toast("Video scaricato."); }
         else if (az === "modifica") { chiudi(el); paginaRicordo(v); }
         else if (az === "elimina") { if (!confirm("Eliminare questo ricordo? Resta nel registro e si può ripristinare.")) return; await D.salva(Object.assign({}, v, { deleted: true }), "elimina", me, `Eliminato «${M.anteprimaRicordo(v)}»`, []); toast("Ricordo eliminato."); chiudiTutte(); }
         else if (az === "elimina-sempre") {
@@ -259,14 +265,14 @@ function indirizzoVideo(el, rec) {
   const mo = new MutationObserver(() => { if (!el.isConnected) { try { URL.revokeObjectURL(url); } catch {} mo.disconnect(); } });
   mo.observe(document.body, { childList: true }); return url;
 }
-async function caricaVideo(el, v) {
-  const box = $("[data-vid]", el), az = $("[data-vidaz]", el); let rec = null, pf = null;
-  try { rec = await D.video(v.video.id); pf = await D.foto(v.video.prev.id); } catch {}
+async function caricaVideo(el, x) {
+  const box = $(`[data-vid="${x.id}"]`, el), az = $(`[data-vidaz="${x.id}"]`, el); let rec = null, pf = null;
+  try { rec = await D.video(x.id); pf = await D.foto(x.prev.id); } catch {}
   if (!el.isConnected || !box || !az) return;
-  if (!rec) { az.innerHTML = `<p class="nota">Il video non è ancora arrivato su questo telefono (${pesoMB(v.video.bytes)}). Servono la rete e la sincronizzazione.</p>`; return; }
-  el._vidRec = rec; const src = indirizzoVideo(el, rec);
+  if (!rec) { az.innerHTML = `<p class="nota">Il video non è ancora arrivato su questo telefono (${pesoMB(x.bytes)}). Servono la rete e la sincronizzazione.</p>`; return; }
+  el._vidRecs = el._vidRecs || {}; el._vidRecs[x.id] = rec; const src = indirizzoVideo(el, rec);
   box.classList.add("on"); box.innerHTML = `<video class="vid-p" controls playsinline preload="metadata"${pf ? ` poster="${esc(pf.data)}"` : ""} src="${esc(src)}"></video>`;
-  az.innerHTML = `<p class="nota nota-m">${esc(M.fmtDurata(v.video.dur))} · ${esc(v.video.w)} × ${esc(v.video.h)} px · ${pesoMB(v.video.bytes)}</p><div class="foto-az"><button type="button" class="btn s" data-az="vid-scarica">${ic("scarica")}Salva o condividi</button></div>`;
+  az.innerHTML = `<p class="nota nota-m">${esc(M.fmtDurata(x.dur))} · ${esc(x.w)} × ${esc(x.h)} px · ${pesoMB(x.bytes)}</p><div class="foto-az"><button type="button" class="btn s" data-az="vid-scarica" data-id="${esc(x.id)}">${ic("scarica")}Salva o condividi</button></div>`;
 }
 async function scaricaVideo(rec) {
   const est = VID ? VID.estensione(rec.mime) : "mp4", file = new File([rec.buf], "Video ricordo." + est, { type: rec.mime || "video/mp4" });
@@ -401,26 +407,28 @@ function pulisci(el) {
   if (el._a && el._a.url) { try { URL.revokeObjectURL(el._a.url); } catch {} }
 }
 
-/* ================= FORM: NUOVO RICORDO E MODIFICA (3 passi) =================
-   1 Racconto (titolo, commento) · 2 Quando e dove (data, ora, GPS) · 3 Allegati (foto, audio, video, modello 3D: da 0 a 4, uno per tipo).
-   Basta una cosa qualsiasi per poter salvare. I tre passi in alto si possono toccare per saltare. */
-const SCHEDE = [["1", "1 Racconto"], ["2", "2 Quando"], ["3", "3 Allegati"]];   // i tre passi del nuovo ricordo
-const ALLEGATI = [["f", "Foto", "immagine"], ["a", "Audio", "messaggio"], ["v", "Video", "video"], ["m", "Modello 3D", "cubo"]];   // da 0 a 4 allegati: uno per tipo
-const stato = el => ({ title: $("[data-f=titolo]", el).value.trim(), text: $("[data-f=testo]", el).value.trim(), foto: el._foto, audio: el._a.stato === "pronto" ? el._a : null, mod: el._mod, vid: el._vid });
-const haFoto = (el, s) => !!s.foto || (s.foto === undefined && !!(el._vec && el._vec.photo));
-const haAudio = (el, s) => !!s.audio || !!(el._vec && el._vec.audio);
-const haVideo = (el, s) => !!s.vid || (s.vid === undefined && !!(el._vec && el._vec.video));
-const haModello = (el, s) => !!s.mod || (s.mod === undefined && !!(el._vec && el._vec.model));
-const haContenuto = el => { const s = stato(el); return !!(s.title || s.text || s.foto || s.audio || s.mod || s.vid || el._a.stato === "registra"); };
+/* ================= FORM: NUOVO RICORDO E MODIFICA =================
+   Una sola pagina: titolo (testo breve), commento (testo lungo), sotto data e posizione GPS gia' compilate.
+   Poi i media, a piacere (nessuno, uno o tanti): «Foto», «Audio», «Video» o «Modello 3D» aprono una pagina dove si sceglie e si prepara quel media;
+   «Aggiungi al ricordo» lo mette nella lista e si torna qui, da dove si puo' ripetere quante volte si vuole. Alla fine «Salva ricordo» (anche con 0 media). */
+const TIPI = [["f", "Foto", "immagine", "foto"], ["a", "Audio", "messaggio", "audio"], ["v", "Video", "video", "video"], ["m", "Modello 3D", "cubo", "modello"]];
+const KMAP = { f: "foto", a: "audio", v: "video", m: "modello" };
+const titoloTipo = k => ({ foto: "Foto", audio: "Audio", video: "Video", modello: "Modello 3D" })[k];
+const stato = el => ({ title: $("[data-f=titolo]", el).value.trim(), text: $("[data-f=testo]", el).value.trim() });
+const haContenuto = el => { const s = stato(el); return !!(s.title || s.text || el._al.length); };
+/* el._al = lista degli allegati del ricordo: { k, id, legacy, existing, scheda, payload?, blob?, thumb?, info } */
+function daScheda(x) {
+  const info = x.k === "foto" ? `${x.w} × ${x.h} px · ${kb(x.bytes)} KB` : x.k === "audio" ? `${M.fmtDurata(x.dur)} · ${kb(x.bytes)} KB` : x.k === "video" ? `${M.fmtDurata(x.dur)} · ${x.w} × ${x.h} px · ${pesoMB(x.bytes)}` : `${esc(x.nome)}.${esc(x.tipo)} · ${pesoMB(x.bytes)}`;
+  return { k: x.k, id: x.id, legacy: !!x.legacy, existing: true, scheda: x.legacy ? null : (({ legacy, ...r }) => r)(x), thumbId: x.k === "foto" ? x.id : x.prev ? x.prev.id : null, info };
+}
 function costruisci(el, tzMin, st) {
   const s = stato(el), vec = el._vec, w = $("[data-f=quando]", el).value;
   const when = vec && w === M.msToWall(vec.when, vec.tzMin) ? vec.when : M.wallToMs(w, tzMin);     // se la data non e' stata toccata si tengono anche i secondi
   if (when == null) return { errore: "Scegli data e ora." };
-  const photo = s.foto ? { id: s.foto.id, w: s.foto.w, h: s.foto.h, bytes: s.foto.bytes } : (s.foto === undefined && vec ? vec.photo : null);
-  const audio = s.audio ? { id: s.audio.id, dur: s.audio.dur, bytes: s.audio.bytes, mime: s.audio.mime } : (vec ? vec.audio : null);
-  const model = s.mod ? { id: s.mod.id, tipo: s.mod.tipo, nome: s.mod.nome, bytes: s.mod.bytes, prev: { id: s.mod.prevId, w: s.mod.prev.w, h: s.mod.prev.h, bytes: Math.round(s.mod.prev.data.length * 0.75) } } : (s.mod === undefined && vec ? vec.model : null);
-  const video = s.vid ? { id: s.vid.id, dur: s.vid.dur, bytes: s.vid.bytes, mime: s.vid.mime, w: s.vid.w, h: s.vid.h, prev: { id: s.vid.prevId, w: s.vid.prev.w, h: s.vid.prev.h, bytes: Math.round(s.vid.prev.data.length * 0.75) } } : (s.vid === undefined && vec ? vec.video : null);
-  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, when, tzMin, pos: st.pos || null, luogo: vec ? vec.luogo : undefined }) }; }
+  const tiene = k => el._al.some(x => x.legacy && x.k === k);
+  const photo = vec && tiene("foto") ? vec.photo : null, audio = vec && tiene("audio") ? vec.audio : null, model = vec && tiene("modello") ? vec.model : null, video = vec && tiene("video") ? vec.video : null;
+  const media = el._al.filter(x => !x.legacy).map(x => x.scheda);
+  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, when, tzMin, pos: st.pos || null, luogo: vec ? vec.luogo : undefined }) }; }
   catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message }; throw e; }
 }
 function modificato(el) {
@@ -428,25 +436,23 @@ function modificato(el) {
   const r = costruisci(el, el._tz, el._st); if (!r.mem) return true;
   return M.descriviModificaRicordo(el._vec, r.mem).length > 0;
 }
-const conAl = (el, s) => ({ f: haFoto(el, s), a: haAudio(el, s) || el._a.stato === "registra", v: haVideo(el, s), m: haModello(el, s) });
-function aggiorna(el) {
-  const s = stato(el), vec = el._vec, reg = el._a.stato === "registra", sc = $("input[name=rt]:checked", el).value;
-  const cambiaScheda = el._sc !== undefined && el._sc !== sc; el._sc = sc;
-  $$("[data-sc]", el).forEach(x => { const mostra = x.dataset.sc === sc; x.hidden = !mostra; if (mostra && cambiaScheda) K.anima(x); });
-  const co = conAl(el, s), ha = { 1: !!(s.title || s.text), 2: !!(el._st && el._st.pos), 3: co.f || co.a || co.v || co.m };
-  $$("[data-seg]", el).forEach(m => { const k = m.dataset.seg; m.innerHTML = (k === "3" && reg) ? `<span class="rec-dot" role="img" aria-label="in registrazione"></span>` : ha[k] ? ic("spunta", "g") : ""; });
-  for (const [k] of ALLEGATI) { const on = !!(el._al && el._al[k]) || co[k], blk = $(`[data-al="${k}"]`, el), ch = $(`[data-az="al-${k}"]`, el); if (blk) blk.hidden = !on; if (ch) { ch.classList.toggle("on", on); ch.setAttribute("aria-pressed", String(on)); } }
-  const r = costruisci(el, el._tz, el._st), cambiato = !vec || (r.mem && M.descriviModificaRicordo(vec, r.mem).length > 0);
+const aggiorna = el => el._sub ? aggiornaSub(el) : aggiornaForm(el);
+function disegnaLista(el) {
+  const box = $("[data-al-lista]", el), n = el._al.length;
+  box.innerHTML = el._al.map((x, i) => {
+    const lead = x.thumb ? `<span class="mini"><img src="${esc(x.thumb)}" alt=""></span>` : x.thumbId ? `<span class="mini"><img data-foto="${esc(x.thumbId)}" data-mini alt=""></span>` : `<span class="ic">${ic("messaggio")}</span>`;
+    return `<div class="al-r">${lead}<div class="m"><b>${esc(titoloTipo(x.k))}</b><span class="sec">${x.info}</span></div><button type="button" class="btn t" data-az="al-togli" data-i="${i}" aria-label="Togli ${esc(titoloTipo(x.k))} ${i + 1}">Togli</button></div>`;
+  }).join("");
+  caricaMiniature(box);
+  $("[data-al-n]", el).textContent = n ? `${n} ${n === 1 ? "media aggiunto" : "media aggiunti"}. Puoi aggiungerne altri.` : "Nessun media: va bene anche così. Aggiungine quanti ne vuoi.";
+}
+function aggiornaForm(el) {
+  const vec = el._vec, r = costruisci(el, el._tz, el._st), cambiato = !vec || (r.mem && M.descriviModificaRicordo(vec, r.mem).length > 0);
   let ok = true, msg = "";
-  if (reg) { ok = false; msg = "Ferma la registrazione per poter salvare."; }
-  else if (el._vpend) { ok = false; msg = "Sto preparando il video…"; }
-  else if (el._mpend) { ok = false; msg = "Sto preparando il modello 3D…"; }
-  else if (!r.mem) { ok = false; msg = r.errore; }
+  if (!r.mem) { ok = false; msg = r.errore; }
   else if (!cambiato) { ok = false; msg = "Nessuna modifica ancora."; }
-  const ult = sc === "3"; $("[data-hint]", el).textContent = ult ? msg : "";
-  const h2 = $("[data-hint2]", el); if (h2) h2.innerHTML = reg ? `<p class="esito nt"><span>Puoi cambiare scheda: la registrazione continua. Fermala per poter salvare.</span></p>` : "";
-  const b = $("[data-p]", el); b.dataset.az = ult ? "salva" : "avanti-r"; b.textContent = ult ? (vec ? "Salva modifiche" : "Salva ricordo") : "Avanti"; b.disabled = ult ? !ok : false;
-  $("[data-az=indietro-r]", el).hidden = sc === "1";
+  $("[data-hint]", el).textContent = msg;
+  const b = $("[data-az=salva]", el); b.textContent = vec ? "Salva modifiche" : "Salva ricordo"; b.disabled = !ok;
 }
 async function salva(el) {
   const btn = $("[data-az=salva]", el); btn.disabled = true;
@@ -454,87 +460,99 @@ async function salva(el) {
     const st = el._st, vec = el._vec, r = costruisci(el, el._tz, st); if (!r.mem) { aggiorna(el); return; }
     if (!vec && !st.pos) await Promise.race([st.p, sleep(2500)]);
     const mem = r.mem; mem.pos = st.pos || null;
-    const s = stato(el), me = chi() || M.IDS[0]; let audioObj;
-    if (s.audio) audioObj = { id: s.audio.id, data: await s.audio.blob.arrayBuffer(), mime: s.audio.mime, dur: s.audio.dur };
-    const modObj = s.mod ? { id: s.mod.id, buf: s.mod.buf, tipo: s.mod.tipo, nome: s.mod.nome, prev: { id: s.mod.prevId, data: s.mod.prev.data, w: s.mod.prev.w, h: s.mod.prev.h } } : (s.mod === null && vec && vec.model ? null : undefined);
-    const vidObj = s.vid ? { id: s.vid.id, buf: s.vid.buf, mime: s.vid.mime, dur: s.vid.dur, w: s.vid.w, h: s.vid.h, prev: { id: s.vid.prevId, data: s.vid.prev.data, thumb: s.vid.prev.thumb, w: s.vid.prev.w, h: s.vid.prev.h } } : (s.vid === null && vec && vec.video ? null : undefined);
+    const me = chi() || M.IDS[0], nuovi = [];
+    for (const x of el._al.filter(y => !y.existing)) nuovi.push(x.k === "audio" ? { k: "audio", id: x.id, data: await x.blob.arrayBuffer(), mime: x.scheda.mime, dur: x.scheda.dur } : x.payload);
+    const tiene = k => el._al.some(x => x.legacy && x.k === k);
+    const piu = { nuovi, togli: vec && vec.audio && !tiene("audio") ? [vec.audio.id] : [] };
+    const modObj = vec && vec.model && !tiene("modello") ? null : undefined, vidObj = vec && vec.video && !tiene("video") ? null : undefined;
     if (!vec) {
-      const nomiEl = { titolo: "Titolo", testo: "Testo", foto: "Foto", audio: `Audio ${M.fmtDurata(mem.audio && mem.audio.dur)}`, modello: "Modello 3D", video: `Video ${M.fmtDurata(mem.video && mem.video.dur)}` };
-      await D.salva(mem, "crea", me, `Nuovo ricordo «${M.anteprimaRicordo(mem)}»`, [`Contiene: ${M.elementiRicordo(mem).map(x => nomiEl[x]).join(", ")}`], undefined, s.foto || undefined, audioObj, modObj, vidObj);
+      const cnt = {}; for (const x of M.allegatiDi(mem)) cnt[x.k] = (cnt[x.k] || 0) + 1;
+      const nm = { foto: "foto", audio: "audio", modello: "modelli 3D", video: "video" }, parti = [mem.title && "Titolo", mem.text && "Commento", ...Object.entries(cnt).map(([k, n]) => `${n} ${nm[k]}`)].filter(Boolean);
+      await D.salva(mem, "crea", me, `Nuovo ricordo «${M.anteprimaRicordo(mem)}»`, [`Contiene: ${parti.join(", ")}`], undefined, undefined, undefined, undefined, undefined, piu);
       pulisci(el); toast("Ricordo salvato."); chiudiTutte();
     } else {
       const dett = M.descriviModificaRicordo(vec, mem);
       if (!dett.length) { toast("Nessuna modifica da salvare."); pulisci(el); chiudi(el); return; }
-      await D.salva(mem, "modifica", me, `Modificato «${M.anteprimaRicordo(mem)}»`, dett, undefined, s.foto, audioObj, modObj, vidObj);
+      await D.salva(mem, "modifica", me, `Modificato «${M.anteprimaRicordo(mem)}»`, dett, undefined, undefined, undefined, modObj, vidObj, piu);
       pulisci(el); toast("Modifiche salvate."); chiudiTutte(); apriDettaglio(vec.id);
     }
   } catch (e) { console.log(e); toast("Non riesco a salvare: " + (e.message || e), true); btn.disabled = false; }
 }
-function paginaRicordo(vec) {
-  const id = vec ? vec.id : D.uuid(), tzMin = vec ? vec.tzMin : tz(), ms = vec ? vec.when : Date.now();
-  const prima = "1";
-  const tabs = SCHEDE.map(([k, l]) => `<input class="sr" type="radio" name="rt" id="rt-${k}" value="${k}"${k === prima ? " checked" : ""}><label for="rt-${k}"><span>${l}</span><em data-seg="${k}"></em></label>`).join("");
-  const html = `<div class="pg-head">${topBar(vec ? "Modifica ricordo" : "Nuovo ricordo")}<div class="tabs tabs-r" role="tablist" aria-label="I tre passi del ricordo">${tabs}</div></div>
-  <div class="forma tabf">
-    <section class="blocco" data-sc="1"><div class="campi">
-      <p class="nota nota-m">Passo 1 di 3 · Titolo e commento. Puoi lasciarli vuoti se allegherai qualcosa.</p>
-      
-      <label class="campo"><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
-      <label class="campo"><span>Testo</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label></div></section>
-    <div data-sc="2" hidden>${bloccoQuando("", tzMin, ms)}</div>
-    <section class="blocco" data-sc="3" hidden><div class="campi">
-      <p class="nota nota-m">Passo 3 di 3 · Allega quello che vuoi: foto, audio, video, modello 3D. Anche niente. Per ogni tipo c’è un solo allegato.</p>
-      <div class="al-ch" role="group" aria-label="Allegati">${ALLEGATI.map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="al-${k}" aria-pressed="false">${ic(i)}${l}</button>`).join("")}</div>
-      <div class="al-b" data-al="f" hidden><h2 class="sez al-t">Foto</h2><div class="campi">
-      <div class="foto-box" data-fbox></div>
+
+/* ---- la pagina «Aggiungi un media» (foto, audio, video o modello 3D): si prepara un solo media e lo si aggiunge al ricordo ---- */
+const BLOCCHI = {
+  f: () => `<div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mf-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="mf-cam" accept="image/*" capture="environment" data-fin>
         <label class="btn s" for="mf-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="mf-gal" accept="image/*" data-fin></div>
       <div class="foto-az" data-fcambia hidden><label class="btn s" for="mf-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
-      <p class="nota nota-m">Una foto per ricordo, ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div></div></div>
-      <div class="al-b" data-al="a" hidden><h2 class="sez al-t">Audio</h2><div class="campi"><div class="reg-box" data-reg></div><div data-amsg></div><div data-hint2></div></div></div>
-      <div class="al-b" data-al="v" hidden><h2 class="sez al-t">Video</h2><div class="campi">
-      <div class="foto-box" data-vbox></div>
+      <p class="nota nota-m">Ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div>`,
+  a: () => `<div class="reg-box" data-reg></div><div data-amsg></div>`,
+  v: () => `<div class="foto-box" data-vbox></div>
       <div class="foto-az" data-vscelte><label class="btn s" for="vv-file">${ic("video")}Scegli un video dal rullino</label></div>
       <div class="foto-az" data-vcambia hidden><label class="btn s" for="vv-file">Cambia video</label><button type="button" class="btn t" data-az="vid-togli">Togli video</button></div>
       <input class="sr" type="file" id="vv-file" accept="video/*" data-vin>
-      <p class="nota nota-m">Un video per ricordo, al massimo 2 minuti. Il telefono lo riduce prima di salvarlo (circa ${VID.mb(VID.stimaBytes(60, VID.QUALITA.leggera))} per ogni minuto in qualità Leggera). Va anche sugli altri telefoni con la sincronizzazione.</p><div data-vmsg></div></div></div>
-      <div class="al-b" data-al="m" hidden><h2 class="sez al-t">Modello 3D</h2><div class="campi">
-      <div class="foto-box" data-mbox></div>
+      <p class="nota nota-m">Al massimo 2 minuti. Il telefono lo riduce prima di salvarlo (circa ${VID.mb(VID.stimaBytes(60, VID.QUALITA.leggera))} per ogni minuto in qualità Leggera). Va anche sugli altri telefoni con la sincronizzazione.</p><div data-vmsg></div>`,
+  m: () => `<div class="foto-box" data-mbox></div>
       <div class="foto-az" data-mscelte><label class="btn s" for="mm-file">${ic("cubo")}Scegli il modello</label></div>
       <div class="foto-az" data-mcambia hidden><label class="btn s" for="mm-file">Cambia modello</label><button type="button" class="btn t" data-az="mod-togli">Togli modello</button></div>
       <input class="sr" type="file" id="mm-file" multiple data-min>
-      <p class="nota nota-m">Un modello per ricordo: un file GLB o PLY, uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15). Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div></div></div>
-    </div></section>
-  </div>
-  <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><div class="rr-b"><button type="button" class="btn t" data-az="indietro-r" hidden>Indietro</button><button type="button" class="btn" data-p data-az="avanti-r">Avanti</button></div></div>`;
-  const st = { pos: vec ? vec.pos : null, p: Promise.resolve(null) };
+      <p class="nota nota-m">Un file GLB o PLY, uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15). Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div>`
+};
+function prontoSub(el) {
+  const k = el._k;
+  if (k === "f") return !!el._foto;
+  if (k === "a") return el._a.stato === "pronto";
+  if (k === "v") return !!el._vid && !el._vpend;
+  return !!el._mod && !el._mpend;
+}
+function aggiornaSub(el) {
+  const k = el._k; let ok = prontoSub(el), msg = "";
+  if (el._a.stato === "registra") { ok = false; msg = "Ferma la registrazione per continuare."; }
+  else if (el._vpend) { ok = false; msg = "Sto preparando il video…"; }
+  else if (el._mpend) { ok = false; msg = "Sto preparando il modello 3D…"; }
+  else if (!ok) msg = k === "f" ? "Scegli o scatta una foto." : k === "a" ? "Registra un audio." : k === "v" ? "Scegli un video." : "Scegli un modello.";
+  $("[data-hint]", el).textContent = msg; $("[data-az=al-conferma]", el).disabled = !ok;
+}
+function voceDaSub(el, id) {
+  const k = el._k, f = el._foto, a = el._a, v = el._vid, m = el._mod;
+  if (k === "f") return { k: "foto", id: f.id, thumb: f.thumb || f.data, info: `${f.w} × ${f.h} px · ${kb(f.bytes)} KB`, scheda: { k: "foto", id: f.id, w: f.w, h: f.h, bytes: f.bytes }, payload: { k: "foto", id: f.id, data: f.data, thumb: f.thumb, w: f.w, h: f.h } };
+  if (k === "a") return { k: "audio", id: a.id, blob: a.blob, thumb: null, info: `${M.fmtDurata(a.dur)} · ${kb(a.bytes)} KB`, scheda: { k: "audio", id: a.id, dur: a.dur, bytes: a.bytes, mime: a.mime } };
+  if (k === "v") return { k: "video", id: v.id, thumb: v.prev.data, info: `${M.fmtDurata(v.dur)} · ${v.w} × ${v.h} px · ${pesoMB(v.bytes)}`, scheda: { k: "video", id: v.id, dur: v.dur, bytes: v.bytes, mime: v.mime, w: v.w, h: v.h, prev: { id: v.prevId, w: v.prev.w, h: v.prev.h, bytes: Math.round(v.prev.data.length * 0.75) } },
+    payload: { k: "video", id: v.id, buf: v.buf, mime: v.mime, dur: v.dur, w: v.w, h: v.h, prev: { id: v.prevId, data: v.prev.data, thumb: v.prev.thumb, w: v.prev.w, h: v.prev.h } } };
+  return { k: "modello", id: m.id, thumb: m.prev.data, info: `${esc(m.nome)}.${esc(m.tipo)} · ${pesoMB(m.bytes)}`, scheda: { k: "modello", id: m.id, tipo: m.tipo, nome: m.nome, bytes: m.bytes, prev: { id: m.prevId, w: m.prev.w, h: m.prev.h, bytes: Math.round(m.prev.data.length * 0.75) } },
+    payload: { k: "modello", id: m.id, buf: m.buf, tipo: m.tipo, nome: m.nome, prev: { id: m.prevId, data: m.prev.data, w: m.prev.w, h: m.prev.h } } };
+}
+function haLavoroSub(el) { return prontoSub(el) || el._a.stato === "registra" || !!el._vpend || !!el._mpend || !!el._vsel; }
+function paginaMedia(padre, k) {
+  const tipo = TIPI.find(t => t[0] === k), nome1 = tipo[1];
+  const html = `<div class="pg-head">${topBar("Aggiungi " + (k === "m" ? "un modello 3D" : k === "a" ? "un audio" : k === "v" ? "un video" : "una foto"))}</div>
+  <div class="forma tabf"><section class="blocco"><div class="campi">
+      <p class="nota nota-m">${nome1} per il ricordo. Quando è pronto, tocca «Aggiungi al ricordo»: potrai aggiungerne altri.</p>
+      ${BLOCCHI[k]()}</div></section></div>
+  <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="al-conferma" disabled>Aggiungi al ricordo</button></div>`;
   apri(html, el => {
-    el._id = id; el._vec = vec || null; el._tz = tzMin; el._st = st; el._foto = vec ? undefined : null; el._mod = vec ? undefined : null; el._mpend = false; el._vid = vec ? undefined : null; el._vpend = false; el._vctl = { fermo: false }; el._vq = "leggera"; el._a = { stato: "vuoto" }; el._rec = null; el._al = {};
-    if (vec && vec.audio) {
-      el._a = { stato: "esistente", dur: vec.audio.dur, bytes: vec.audio.bytes };
-      D.audio(vec.audio.id).then(rec => { if (!el.isConnected) return; if (rec) el._a.src = indirizzoAudio(el, rec); else el._a.manca = true; disegnaAudio(el); }).catch(() => { el._a.manca = true; disegnaAudio(el); });
-    }
-    el.addEventListener("click", e => {          // chiudere con qualcosa di non salvato: si chiede conferma (in fase di cattura, prima della chiusura vera)
+    el._sub = true; el._k = k; el._vec = null; el._foto = null; el._mod = null; el._mpend = false; el._vid = null; el._vpend = false; el._vctl = { fermo: false }; el._vq = "leggera"; el._a = { stato: "vuoto" }; el._rec = null;
+    const mo = new MutationObserver(() => { if (!el.isConnected) { pulisci(el); mo.disconnect(); } }); mo.observe(document.body, { childList: true });
+    el.addEventListener("click", e => {          // chiudere con un media gia' preparato: si chiede conferma
       if (!e.target.closest("[data-az=indietro]")) return;
-      if (modificato(el) && !window.confirm(vec ? "Chiudere senza salvare le modifiche?" : "Chiudere senza salvare il ricordo?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (haLavoroSub(el) && !window.confirm("Chiudere senza aggiungere questo media?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
       pulisci(el);
     }, true);
-    gestisciPos(el, !vec, st); disegnaFoto(el); disegnaAudio(el); disegnaModello(el); disegnaVideo(el); aggiorna(el);
-    el.addEventListener("input", () => aggiorna(el));
+    disegnaFoto(el); disegnaAudio(el); disegnaModello(el); disegnaVideo(el); aggiorna(el);
     el.addEventListener("change", async e => {
       const t = e.target;
       if (t.matches("[data-fin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaFoto(el, f); }
       else if (t.matches("[data-vin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaVideo(el, f); }
       else if (t.matches("[data-vq]")) { el._vq = t.value; mostraSceltaVideo(el); }
       else if (t.matches("[data-min]")) { const l = t.files ? Array.from(t.files) : []; t.value = ""; await sceltaModello(el, l); }
-      else { if (t.name === "rt") el.scrollTop = 0; aggiorna(el); }
     });
     el.addEventListener("click", async e => {
-      const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
-      const az = b.dataset.az;
-      if (az === "avanti-r" || az === "indietro-r") { const n = +$("input[name=rt]:checked", el).value + (az === "avanti-r" ? 1 : -1), r = $("#rt-" + n, el); if (r) { r.checked = true; el.scrollTop = 0; aggiorna(el); } }
-      else if (az.startsWith("al-")) { const k = az.slice(3); if (conAl(el, stato(el))[k]) { toast("Prima togli l’allegato, poi puoi nasconderlo."); return; } el._al[k] = !el._al[k]; aggiorna(el); }
-      else if (az === "salva") await salva(el);
+      const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az;
+      if (az === "al-conferma") {
+        if (!prontoSub(el) || !padre.isConnected) return;
+        const x = voceDaSub(el); padre._al.push(Object.assign({ existing: false, legacy: false }, x)); pulisci(el); chiudi(el);
+        disegnaLista(padre); aggiorna(padre); toast(k === "f" ? "Foto aggiunta al ricordo." : `${nome1} aggiunto al ricordo.`);
+      }
       else if (az === "mod-togli") { el._mn = (el._mn || 0) + 1; el._mpend = false; el._mod = null; $("[data-mmsg]", el).innerHTML = ""; disegnaModello(el); aggiorna(el); }
       else if (az === "vid-usa") await usaVideo(el, b.dataset.modo);
       else if (az === "vid-ferma") { if (el._vctl) el._vctl.fermo = true; }
@@ -546,6 +564,46 @@ function paginaRicordo(vec) {
     });
   });
 }
+function pulisci(el) {
+  if (el._vctl) el._vctl.fermo = true; el._vn = (el._vn || 0) + 1;
+  const R = el._rec;
+  if (R && !R.done) { R.done = true; clearInterval(R.timer); clearTimeout(R.tmo); document.removeEventListener("visibilitychange", R.vis); R.mr.onstop = null; try { R.mr.stop(); } catch {} try { R.stream.getTracks().forEach(t => t.stop()); } catch {} try { if (R.wl) R.wl.release(); } catch {} el._rec = null; }
+  if (el._a && el._a.url) { try { URL.revokeObjectURL(el._a.url); } catch {} }
+}
+function paginaRicordo(vec) {
+  const id = vec ? vec.id : D.uuid(), tzMin = vec ? vec.tzMin : tz(), ms = vec ? vec.when : Date.now();
+  const html = `<div class="pg-head">${topBar(vec ? "Modifica ricordo" : "Nuovo ricordo")}</div>
+  <div class="forma tabf">
+    <section class="blocco"><div class="campi">
+      <label class="campo"><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
+      <label class="campo"><span>Commento</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label></div></section>
+    ${bloccoQuando("", tzMin, ms)}
+    <section class="blocco"><h2 class="sez"><span class="ix"></span>Media</h2><div class="campi">
+      <p class="nota nota-m" data-al-n></p>
+      <div class="al-lista" data-al-lista></div>
+      <p class="nota nota-m">Aggiungi un media:</p>
+      <div class="al-ch" role="group" aria-label="Aggiungi un media">${TIPI.map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="nuovo-media" data-k="${k}">${ic(i)}${l}</button>`).join("")}</div></div></section>
+  </div>
+  <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="salva">Salva ricordo</button></div>`;
+  const st = { pos: vec ? vec.pos : null, p: Promise.resolve(null) };
+  apri(html, el => {
+    el._id = id; el._vec = vec || null; el._tz = tzMin; el._st = st; el._al = vec ? M.allegatiDi(vec).map(daScheda) : [];
+    el.addEventListener("click", e => {          // chiudere con qualcosa di non salvato: si chiede conferma (in fase di cattura, prima della chiusura vera)
+      if (!e.target.closest("[data-az=indietro]")) return;
+      if (modificato(el) && !window.confirm(vec ? "Chiudere senza salvare le modifiche?" : "Chiudere senza salvare il ricordo?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      pulisci(el);
+    }, true);
+    gestisciPos(el, !vec, st); disegnaLista(el); aggiorna(el);
+    el.addEventListener("input", () => aggiorna(el));
+    el.addEventListener("click", async e => {
+      const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
+      const az = b.dataset.az;
+      if (az === "salva") await salva(el);
+      else if (az === "nuovo-media") paginaMedia(el, b.dataset.k);
+      else if (az === "al-togli") { const i = +b.dataset.i, x = el._al[i]; if (!x) return; el._al.splice(i, 1); disegnaLista(el); aggiorna(el); toast(x.k === "foto" ? "Foto tolta dal ricordo." : `${titoloTipo(x.k)} tolto dal ricordo.`); }
+    });
+  });
+}
 
-window.DiarioUI = { mount, apriRicordo: apriDettaglio, _s: { cfg, S, render, paginaRicordo, apriDettaglio } };
+window.DiarioUI = { mount, apriRicordo: apriDettaglio, _s: { cfg, S, render, paginaRicordo, paginaMedia, apriDettaglio } };
 })();

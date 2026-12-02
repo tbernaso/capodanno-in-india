@@ -8,7 +8,7 @@
    Stati: off (non configurata) · accesso (serve l'accesso) · in-corso · ok · attesa (modifiche da inviare) · offline · errore. */
 (function (root) {
 "use strict";
-const D = root.Dati;
+const D = root.Dati, M = root.Motore;
 if (!D) return;
 const CH_SESS = "sync.sessione", CH_STATO = "sync.stato", CH_SBL = "sync.sbloccato", CH_RUOLO = "sync.ruolo", CH_RIS = "sync.riservato";
 const T_RETE = 20000, T_FILE = 90000, T_VIDEO = 300000, PAGINA = 500, SOVRAPP = 60000, MAX_SCARICHI = 6, LOTTO = 40, PERIODO = 60000, ATTESA_MOD = 2500;
@@ -97,10 +97,10 @@ const voceAttesa = () => D.voci().filter(v => sincronizzabile(v) && !uguale(sy.v
 const logAttesa = () => D.log().filter(e => !sy.log[e.id] && !(e.dopo && e.dopo.demo));
 const impAttesa = () => Object.entries(D.impTutte()).filter(([k, v]) => sy.imp[k] !== v.updatedAt);
 function mediaElenco() {
-  const out = [];
-  for (const v of D.voci()) { if (!sincronizzabile(v)) continue; if (v.photo && v.photo.id) out.push({ tipo: "foto", id: v.photo.id, v }); if (v.audio && v.audio.id) out.push({ tipo: "audio", id: v.audio.id, v }); if (v.model && v.model.prev && v.model.prev.id) out.push({ tipo: "foto", id: v.model.prev.id, v }); if (v.video && v.video.prev && v.video.prev.id) out.push({ tipo: "foto", id: v.video.prev.id, v }); }
-  for (const v of D.voci()) if (sincronizzabile(v) && v.model && v.model.id) out.push({ tipo: "modello", id: v.model.id, v });
-  for (const v of D.voci()) if (sincronizzabile(v) && v.video && v.video.id) out.push({ tipo: "video", id: v.video.id, v });      // i video (i piu' pesanti) vengono per ultimi      // i modelli (pesanti) vengono dopo tutto il resto
+  const out = [], vive = D.voci().filter(sincronizzabile), tutti = v => M.allegatiDi(v);      // v64: i campi storici (photo, audio, model, video) e la lista «media», tutti insieme
+  for (const v of vive) for (const x of tutti(v)) { if (x.k === "foto") out.push({ tipo: "foto", id: x.id, v }); else if (x.k === "audio") out.push({ tipo: "audio", id: x.id, v }); else if (x.prev && x.prev.id) out.push({ tipo: "foto", id: x.prev.id, v }); }
+  for (const v of vive) for (const x of tutti(v)) if (x.k === "modello") out.push({ tipo: "modello", id: x.id, v });      // i modelli (pesanti) vengono dopo tutto il resto
+  for (const v of vive) for (const x of tutti(v)) if (x.k === "video") out.push({ tipo: "video", id: x.id, v });         // i video (i piu' pesanti) vengono per ultimi
   return out;
 }
 const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id) && !modelliNo.has(m.id) && !videoNo.has(m.id));
@@ -174,13 +174,13 @@ async function scaricaMedia(m) {
   const f = await conToken(`/storage/v1/object/authenticated/media/${m.tipo}/${encodeURIComponent(m.id)}`, { come: "buf", timeout: m.tipo === "video" ? T_VIDEO : T_FILE });
   if (!f.ok) { if (nonTrovato(f)) return false; throw errServer(f); }
   if (m.tipo === "video") {
-    const vi = m.v.video || {};
+    const vi = M.allegatiDi(m.v).find(x => x.k === "video" && x.id === m.id) || {};
     await importa(pacchetto({ video: [{ id: m.id, buf: f.dati, mime: riga.mime || vi.mime, dur: Number(riga.dur != null ? riga.dur : vi.dur), w: riga.w || vi.w, h: riga.h || vi.h, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
   } else if (m.tipo === "modello") {
-    const mo = m.v.model || {};
+    const mo = M.allegatiDi(m.v).find(x => x.k === "modello" && x.id === m.id) || {};
     await importa(pacchetto({ modelli: [{ id: m.id, buf: f.dati, tipo: mo.tipo, nome: mo.nome, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
   } else if (m.tipo === "foto") {
-    const p = m.v.photo && m.v.photo.id === m.id ? m.v.photo : (m.v.model && m.v.model.prev && m.v.model.prev.id === m.id ? m.v.model.prev : {});
+    const p = (a => a ? (a.k === "foto" ? a : a.prev) : {})(M.allegatiDi(m.v).find(x => x.id === m.id || (x.prev && x.prev.id === m.id))) || {};
     await importa(pacchetto({ foto: [{ id: m.id, data: "data:image/jpeg;base64," + bufToB64(f.dati), thumb: null, w: riga.w || p.w, h: riga.h || p.h, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
   } else {
     await importa(pacchetto({ audio: [{ id: m.id, mime: riga.mime, dur: Number(riga.dur), bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref, b64: bufToB64(f.dati) }] }));

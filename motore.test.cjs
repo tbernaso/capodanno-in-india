@@ -124,7 +124,7 @@ test("ricordi: ognuna delle 15 combinazioni di titolo, testo, foto e audio è va
   }
 });
 test("ricordi: vuoto, solo spazi, date e fusi non validi, testi troppo lunghi", () => {
-  for (const bad of [{}, { title: "   " }, { text: "\n\t " }, { photo: {} }, { audio: null }, { photo: { id: "" } }]) assert.throws(() => M.buildMemory({ ...BASE, ...bad }), e => e.code === "EMPTY" && /almeno un titolo/.test(e.message), JSON.stringify(bad));
+  for (const bad of [{}, { title: "   " }, { text: "\n\t " }, { photo: {} }, { audio: null }, { photo: { id: "" } }]) assert.throws(() => M.buildMemory({ ...BASE, ...bad }), e => e.code === "EMPTY" && /titolo o un commento/.test(e.message), JSON.stringify(bad));
   assert.throws(() => M.buildMemory({ ...BASE, title: "x", when: "2026" }), code("BAD_WHEN")); assert.throws(() => M.buildMemory({ ...BASE, title: "x", when: 1.5 }), code("BAD_WHEN"));
   assert.throws(() => M.buildMemory({ ...BASE, title: "x", tzMin: 99999 }), code("BAD_TZ")); assert.throws(() => M.buildMemory({ ...BASE, title: "x", tzMin: undefined }), code("BAD_TZ")); assert.throws(() => M.buildMemory({ id: "", title: "x", when: 1, tzMin: 0 }), code("BAD_ID"));
   assert.throws(() => M.buildMemory({ ...BASE, title: "a".repeat(121) }), code("TITLE_LONG")); assert.equal(M.buildMemory({ ...BASE, title: "a".repeat(120) }).title.length, 120);

@@ -367,6 +367,17 @@
   /* ---------- ricordi del diario: titolo, testo, foto, audio (uno solo o tutti insieme) + sempre data, ora, fuso e posizione ---------- */
   const MAX_TITOLO = 120, MAX_TESTO = 20000;
   const fmtDurata = sec => { sec = Math.max(0, Math.round(Number(sec) || 0)); return `${Math.floor(sec / 60)}:${p2(sec % 60)}`; };
+  /* v64: un ricordo puo' avere quanti allegati si vuole. I quattro campi storici (photo, audio, model, video) restano com'erano; gli altri stanno in «media» (lista di schede con «k» = foto | audio | modello | video). */
+  const KMEDIA = ["foto", "audio", "modello", "video"];
+  function allegatiDi(r) {
+    const out = []; if (!r) return out;
+    if (r.photo && r.photo.id) out.push(Object.assign({ k: "foto", legacy: true }, r.photo));
+    if (r.audio && r.audio.id) out.push(Object.assign({ k: "audio", legacy: true }, r.audio));
+    if (r.model && r.model.id) out.push(Object.assign({ k: "modello", legacy: true }, r.model));
+    if (r.video && r.video.id) out.push(Object.assign({ k: "video", legacy: true }, r.video));
+    for (const x of (Array.isArray(r.media) ? r.media : [])) if (x && typeof x.id === "string" && x.id && KMEDIA.includes(x.k)) out.push(Object.assign({}, x));
+    return out;
+  }
   function elementiRicordo(r) {
     const e = [];
     if (r && String(r.title ?? "").trim()) e.push("titolo");
@@ -375,6 +386,7 @@
     if (r && r.audio && r.audio.id) e.push("audio");
     if (r && r.model && r.model.id) e.push("modello");
     if (r && r.video && r.video.id) e.push("video");
+    for (const x of allegatiDi(r)) if (x.k && !e.includes(x.k) && !x.legacy) e.push(x.k);
     return e;
   }
   function buildMemory(inp) {
@@ -392,19 +404,34 @@
     const vp = inp.video && inp.video.prev && inp.video.prev.id ? { id: String(inp.video.prev.id), w: inp.video.prev.w, h: inp.video.prev.h, bytes: inp.video.prev.bytes } : null;
     const video = inp.video && inp.video.id ? { id: String(inp.video.id), dur: inp.video.dur, bytes: inp.video.bytes, mime: inp.video.mime, w: inp.video.w, h: inp.video.h, prev: vp } : null;   // v63: video (file a parte, come foto e audio); l'anteprima e' una foto
     must(!video || (vp && Number.isFinite(video.dur) && video.dur >= 0 && typeof video.mime === "string" && video.mime.startsWith("video/")), "BAD_VIDEO", "Video non valido");
+    const media = [];
+    for (const x of (Array.isArray(inp.media) ? inp.media : [])) {
+      must(x && KMEDIA.includes(x.k) && typeof x.id === "string" && x.id, "BAD_MEDIA", "Allegato non valido");
+      const s = { k: x.k, id: String(x.id), bytes: x.bytes };
+      if (x.k === "foto") { s.w = x.w; s.h = x.h; }
+      else if (x.k === "audio") { must(Number.isFinite(x.dur) && x.dur >= 0 && typeof x.mime === "string" && x.mime.startsWith("audio/"), "BAD_MEDIA", "Audio non valido"); s.dur = x.dur; s.mime = x.mime; }
+      else {
+        must(x.prev && x.prev.id, "BAD_MEDIA", "Anteprima mancante"); s.prev = { id: String(x.prev.id), w: x.prev.w, h: x.prev.h, bytes: x.prev.bytes };
+        if (x.k === "modello") { must(["glb", "ply", "zip"].includes(x.tipo), "BAD_MODEL", "Modello 3D non valido"); s.tipo = x.tipo; s.nome = String(x.nome ?? "").slice(0, 40); }
+        else { must(Number.isFinite(x.dur) && x.dur >= 0 && typeof x.mime === "string" && x.mime.startsWith("video/"), "BAD_VIDEO", "Video non valido"); s.dur = x.dur; s.mime = x.mime; s.w = x.w; s.h = x.h; }
+      }
+      media.push(s);
+    }
     const r = { id: inp.id, kind: "memory", title, text, photo, audio, when: inp.when, tzMin: inp.tzMin, pos: inp.pos || null, deleted: false };
     if (model) r.model = model;
     if (video) r.video = video;
+    if (media.length) r.media = media;
     if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
-    must(elementiRicordo(r).length > 0, "EMPTY", "Aggiungi almeno un titolo, un testo, una foto, un audio, un modello o un video.");
+    must(elementiRicordo(r).length > 0, "EMPTY", "Scrivi un titolo o un commento, oppure aggiungi un media.");
     return r;
   }
   function anteprimaRicordo(r) {
     if (r.title) return r.title;
     if (r.text) { const t = r.text.replace(/\s+/g, " "); return t.length > 90 ? t.slice(0, 89) + "…" : t; }
-    if (r.audio) return `Nota vocale · ${fmtDurata(r.audio.dur)}`;
-    if (r.model && !r.photo) return "Modello 3D";
-    if (r.video && !r.photo) return `Video · ${fmtDurata(r.video.dur)}`;
+    const al = allegatiDi(r), uno = k => al.find(x => x.k === k);
+    if (uno("audio")) return `Nota vocale · ${fmtDurata(uno("audio").dur)}`;
+    if (uno("modello") && !uno("foto")) return "Modello 3D";
+    if (uno("video") && !uno("foto")) return `Video · ${fmtDurata(uno("video").dur)}`;
     return "Foto";
   }
   function descriviModificaRicordo(a, b) {
@@ -414,11 +441,15 @@
     const fa = a.photo && a.photo.id, fb = b.photo && b.photo.id;
     if (!fa && fb) out.push("Foto aggiunta"); else if (fa && !fb) out.push("Foto rimossa"); else if (fa && fb && fa !== fb) out.push("Foto sostituita");
     const aa = a.audio && a.audio.id, ab = b.audio && b.audio.id;
-    if (!aa && ab) out.push(`Audio aggiunto (${fmtDurata(b.audio.dur)})`);
+    if (!aa && ab) out.push(`Audio aggiunto (${fmtDurata(b.audio.dur)})`); else if (aa && !ab) out.push("Audio rimosso");
     const ma = a.model && a.model.id, mb = b.model && b.model.id;
     if (!ma && mb) out.push("Modello 3D aggiunto"); else if (ma && !mb) out.push("Modello 3D rimosso"); else if (ma && mb && ma !== mb) out.push("Modello 3D sostituito");
     const va = a.video && a.video.id, vb = b.video && b.video.id;
     if (!va && vb) out.push(`Video aggiunto (${fmtDurata(b.video.dur)})`); else if (va && !vb) out.push("Video rimosso"); else if (va && vb && va !== vb) out.push("Video sostituito");
+    const NM = { foto: ["Foto", "aggiunta", "rimossa"], audio: ["Audio", "aggiunto", "rimosso"], modello: ["Modello 3D", "aggiunto", "rimosso"], video: ["Video", "aggiunto", "rimosso"] };
+    const ma2 = new Map((a.media || []).map(x => [x.id, x])), mb2 = new Map((b.media || []).map(x => [x.id, x]));
+    for (const [id, x] of mb2) if (!ma2.has(id) && NM[x.k]) out.push(`${NM[x.k][0]} ${NM[x.k][1]}`);
+    for (const [id, x] of ma2) if (!mb2.has(id) && NM[x.k]) out.push(`${NM[x.k][0]} ${NM[x.k][2]}`);
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
     if (!a.pos && b.pos) out.push("Posizione aggiunta");
     else if (a.pos && !b.pos) out.push("Posizione rimossa");
@@ -432,9 +463,9 @@
   }
   function csvRicordi(ricordi) {
     return csv([["id", r => r.id], ["data_ora_locale", quando], ["fuso", r => fmtFuso(r.tzMin)], ["titolo", r => r.title], ["testo", r => r.text],
-      ["foto", r => r.photo ? "sì" : "no"], ["audio", r => r.audio ? "sì" : "no"], ["durata_audio_s", r => r.audio ? r.audio.dur : ""],
+      ["foto", r => allegatiDi(r).some(x => x.k === "foto") ? "sì" : "no"], ["audio", r => allegatiDi(r).some(x => x.k === "audio") ? "sì" : "no"], ["durata_audio_s", r => { const x = allegatiDi(r).find(y => y.k === "audio"); return x ? x.dur : ""; }],
       ["latitudine", r => r.pos ? r.pos.lat : ""], ["longitudine", r => r.pos ? r.pos.lon : ""], ["precisione_m", r => r.pos && r.pos.acc != null ? Math.round(r.pos.acc) : ""],
-      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"], ["modello_3d", r => r.model ? "sì" : "no"], ["video", r => r.video ? "sì" : "no"]],
+      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"], ["n_allegati", r => allegatiDi(r).length], ["modello_3d", r => allegatiDi(r).some(x => x.k === "modello") ? "sì" : "no"], ["video", r => allegatiDi(r).some(x => x.k === "video") ? "sì" : "no"]],
       [...ricordi].sort((a, b) => a.when - b.when));
   }
 
@@ -497,6 +528,6 @@
 
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, kitSegno, linkHotel, chiaveChiuso,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, allegatiDi, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);
