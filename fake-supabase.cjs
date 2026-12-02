@@ -55,7 +55,7 @@ function crea() {
         if (ospite || tab === "riservato") return vietato(res, false);                                  // l'ospite non scrive; il Kit non si scrive dall'app
         const rows = JSON.parse(corpo.toString()), prefer = req.headers.prefer || "", chiave = tab === "impostazioni" ? "k" : "id";
         if (tab === "documenti") for (const r of rows) if (!r.id || !r.nome || !Array.isArray(r.persone) || !r.persone.length || !["application/pdf", "image/jpeg", "image/png"].includes(r.mime) || !(r.bytes > 0 && r.bytes <= 20971520)) return json(res, 400, { code: "23514", message: "violates check constraint" });
-        if (tab === "media") for (const r of rows) if (!["foto", "audio"].concat(S.mediaVecchio ? [] : ["modello"]).includes(r.tipo)) return json(res, 400, { code: "23514", message: "new row for relation \"media\" violates check constraint \"media_tipo_check\"" });
+        if (tab === "media") for (const r of rows) if (!["foto", "audio"].concat(S.mediaVecchio ? [] : ["modello"]).concat(S.senzaVideo ? [] : ["video"]).includes(r.tipo)) return json(res, 400, { code: "23514", message: "new row for relation \"media\" violates check constraint \"media_tipo_check\"" });
         for (const r of rows) if (tab === "voci" && (!r.id || !["expense", "settlement", "memory"].includes(r.kind) || !(r.version >= 1) || S.rifiutaId.has(r.id))) return json(res, 400, { code: "23514", message: "violates check constraint" });
         for (const r of rows) {
           const old = T.get(r[chiave]);

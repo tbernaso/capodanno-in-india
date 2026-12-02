@@ -11,7 +11,7 @@
 const D = root.Dati;
 if (!D) return;
 const CH_SESS = "sync.sessione", CH_STATO = "sync.stato", CH_SBL = "sync.sbloccato", CH_RUOLO = "sync.ruolo", CH_RIS = "sync.riservato";
-const T_RETE = 20000, T_FILE = 90000, PAGINA = 500, SOVRAPP = 60000, MAX_SCARICHI = 6, LOTTO = 40, PERIODO = 60000, ATTESA_MOD = 2500;
+const T_RETE = 20000, T_FILE = 90000, T_VIDEO = 300000, PAGINA = 500, SOVRAPP = 60000, MAX_SCARICHI = 6, LOTTO = 40, PERIODO = 60000, ATTESA_MOD = 2500;
 const cfg = { url: "", anonKey: "", auto: true };
 const ls = {
   get(k) { try { const v = root.localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } },
@@ -33,7 +33,7 @@ if (sess) { ls.set(CH_RUOLO, ruoloDa(sess.access_token)); if (ls.get(CH_SBL) !==
 const sbloccato = () => !configurato() || !!sess || ls.get(CH_SBL) === true;
 const salvaSy = () => ls.set(CH_STATO, sy);
 const st = { stato: "attesa", errore: "", inCorso: false };
-const osservatori = [], rifiutate = new Set(), senzaFile = new Set(), scartati = new Set(), modelliNo = new Set();   // modelliNo: modelli 3D che il server non accetta (script SQL non eseguito, file troppo grande): non si riprova finche' l'app non si riapre
+const osservatori = [], rifiutate = new Set(), senzaFile = new Set(), scartati = new Set(), modelliNo = new Set(), videoNo = new Set();   // modelliNo: modelli 3D che il server non accetta (script SQL non eseguito, file troppo grande): non si riprova finche' l'app non si riapre
 let corsa = null, daRifare = false, mioImport = 0, avviato = false, tm = null;
 
 class ErroreRete extends Error {}
@@ -85,7 +85,7 @@ const scriviRest = (tab, righe, conflitto, modo) => conToken(`/rest/v1/${tab}?on
 function bufToB64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return root.btoa(s); }
 function dataUrlToBlob(du) { const bin = root.atob(du.slice(du.indexOf(",") + 1)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: "image/jpeg" }); }
 const indietro = s => { const t = Date.parse(String(s).replace(/(\.\d{3})\d+/, "$1")); return Number.isFinite(t) ? new Date(t - SOVRAPP).toISOString() : s; };
-const pacchetto = parti => Object.assign({ app: D.FORMATO, voci: [], log: [], impostazioni: {}, foto: [], audio: [], modelli: [] }, parti);
+const pacchetto = parti => Object.assign({ app: D.FORMATO, voci: [], log: [], impostazioni: {}, foto: [], audio: [], modelli: [], video: [] }, parti);
 async function importa(p) { mioImport++; try { return await D.importa(p); } finally { mioImport--; } }
 const giaEsiste = r => r.status === 409 || (r.dati && (String(r.dati.statusCode) === "409" || /duplicate|already exists/i.test(JSON.stringify(r.dati))));
 const nonTrovato = r => r.status === 404 || (r.dati && String(r.dati.statusCode) === "404");
@@ -98,11 +98,12 @@ const logAttesa = () => D.log().filter(e => !sy.log[e.id] && !(e.dopo && e.dopo.
 const impAttesa = () => Object.entries(D.impTutte()).filter(([k, v]) => sy.imp[k] !== v.updatedAt);
 function mediaElenco() {
   const out = [];
-  for (const v of D.voci()) { if (!sincronizzabile(v)) continue; if (v.photo && v.photo.id) out.push({ tipo: "foto", id: v.photo.id, v }); if (v.audio && v.audio.id) out.push({ tipo: "audio", id: v.audio.id, v }); if (v.model && v.model.prev && v.model.prev.id) out.push({ tipo: "foto", id: v.model.prev.id, v }); }
-  for (const v of D.voci()) if (sincronizzabile(v) && v.model && v.model.id) out.push({ tipo: "modello", id: v.model.id, v });      // i modelli (pesanti) vengono dopo tutto il resto
+  for (const v of D.voci()) { if (!sincronizzabile(v)) continue; if (v.photo && v.photo.id) out.push({ tipo: "foto", id: v.photo.id, v }); if (v.audio && v.audio.id) out.push({ tipo: "audio", id: v.audio.id, v }); if (v.model && v.model.prev && v.model.prev.id) out.push({ tipo: "foto", id: v.model.prev.id, v }); if (v.video && v.video.prev && v.video.prev.id) out.push({ tipo: "foto", id: v.video.prev.id, v }); }
+  for (const v of D.voci()) if (sincronizzabile(v) && v.model && v.model.id) out.push({ tipo: "modello", id: v.model.id, v });
+  for (const v of D.voci()) if (sincronizzabile(v) && v.video && v.video.id) out.push({ tipo: "video", id: v.video.id, v });      // i video (i piu' pesanti) vengono per ultimi      // i modelli (pesanti) vengono dopo tutto il resto
   return out;
 }
-const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id) && !modelliNo.has(m.id));
+const mediaAttesa = () => mediaElenco().filter(m => !sy.media[m.id] && !senzaFile.has(m.id) && !scartati.has(m.id) && !modelliNo.has(m.id) && !videoNo.has(m.id));
 const calcolaAttesa = () => ospite() ? 0 : voceAttesa().length + logAttesa().length + impAttesa().length + mediaAttesa().length + estensioni.reduce((n, x) => n + (x.attesa ? x.attesa() : 0), 0);
 const configurato = () => !!(cfg.url && cfg.anonKey);
 
@@ -158,10 +159,10 @@ async function scaricaRiservato() {
 async function inviaMedia(m, rec) {
   const foto = m.tipo === "foto", percorso = `${m.tipo}/${encodeURIComponent(m.id)}`;
   const mime = foto ? "image/jpeg" : m.tipo === "modello" ? "application/octet-stream" : rec.mime, corpo = foto ? dataUrlToBlob(rec.data) : new Blob([rec.buf], { type: mime });
-  const r = await conToken(`/storage/v1/object/media/${percorso}`, { metodo: "POST", headers: { "Content-Type": mime, "x-upsert": "false" }, corpo, timeout: T_FILE });
+  const r = await conToken(`/storage/v1/object/media/${percorso}`, { metodo: "POST", headers: { "Content-Type": mime, "x-upsert": "false" }, corpo, timeout: m.tipo === "video" ? T_VIDEO : T_FILE });
   if (!r.ok && !giaEsiste(r)) throw errServer(r);
   const riga = { id: m.id, tipo: m.tipo, ref: rec.ref || m.v.id, mime, bytes: rec.bytes, by: rec.by, at: rec.at };
-  if (foto) { riga.w = rec.w; riga.h = rec.h; } else if (m.tipo === "audio") riga.dur = rec.dur;
+  if (foto) { riga.w = rec.w; riga.h = rec.h; } else if (m.tipo === "audio") riga.dur = rec.dur; else if (m.tipo === "video") { riga.dur = rec.dur; riga.w = rec.w; riga.h = rec.h; }
   const r2 = await scriviRest("media", [riga], "id", "ignore-duplicates");
   if (!r2.ok) throw errServer(r2);
   sy.media[m.id] = 1; senzaFile.delete(m.id); salvaSy();
@@ -170,9 +171,12 @@ async function scaricaMedia(m) {
   const rr = await conToken(`/rest/v1/media?id=eq.${encodeURIComponent(m.id)}&select=*`, { headers: { Accept: "application/json" } });
   if (!rr.ok) throw errServer(rr);
   const riga = Array.isArray(rr.dati) ? rr.dati[0] : null; if (!riga) return false;           // l'altro telefono non l'ha ancora caricato
-  const f = await conToken(`/storage/v1/object/authenticated/media/${m.tipo}/${encodeURIComponent(m.id)}`, { come: "buf", timeout: T_FILE });
+  const f = await conToken(`/storage/v1/object/authenticated/media/${m.tipo}/${encodeURIComponent(m.id)}`, { come: "buf", timeout: m.tipo === "video" ? T_VIDEO : T_FILE });
   if (!f.ok) { if (nonTrovato(f)) return false; throw errServer(f); }
-  if (m.tipo === "modello") {
+  if (m.tipo === "video") {
+    const vi = m.v.video || {};
+    await importa(pacchetto({ video: [{ id: m.id, buf: f.dati, mime: riga.mime || vi.mime, dur: Number(riga.dur != null ? riga.dur : vi.dur), w: riga.w || vi.w, h: riga.h || vi.h, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
+  } else if (m.tipo === "modello") {
     const mo = m.v.model || {};
     await importa(pacchetto({ modelli: [{ id: m.id, buf: f.dati, tipo: mo.tipo, nome: mo.nome, bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref }] }));
   } else if (m.tipo === "foto") {
@@ -181,20 +185,20 @@ async function scaricaMedia(m) {
   } else {
     await importa(pacchetto({ audio: [{ id: m.id, mime: riga.mime, dur: Number(riga.dur), bytes: riga.bytes, at: riga.at, by: riga.by, ref: riga.ref, b64: bufToB64(f.dati) }] }));
   }
-  const ok = m.tipo === "foto" ? await D.foto(m.id) : m.tipo === "modello" ? await D.modello(m.id) : await D.audio(m.id);
+  const ok = m.tipo === "foto" ? await D.foto(m.id) : m.tipo === "modello" ? await D.modello(m.id) : m.tipo === "video" ? await D.video(m.id) : await D.audio(m.id);
   if (!ok) { scartati.add(m.id); return false; }
   sy.media[m.id] = 1; senzaFile.delete(m.id); salvaSy(); return true;
 }
 async function giroMedia() {
   let scaricati = 0;
   for (const m of mediaElenco()) {
-    if (sy.media[m.id] || scartati.has(m.id) || modelliNo.has(m.id)) continue;
-    const rec = m.tipo === "foto" ? await D.foto(m.id) : m.tipo === "modello" ? await D.modello(m.id) : await D.audio(m.id);
+    if (sy.media[m.id] || scartati.has(m.id) || modelliNo.has(m.id) || videoNo.has(m.id)) continue;
+    const rec = m.tipo === "foto" ? await D.foto(m.id) : m.tipo === "modello" ? await D.modello(m.id) : m.tipo === "video" ? await D.video(m.id) : await D.audio(m.id);
     if (rec) {
       if (ospite()) { sy.media[m.id] = 1; continue; }                                            // l'ospite non carica niente
-      if (m.tipo !== "modello") { await inviaMedia(m, rec); continue; }
+      if (m.tipo !== "modello" && m.tipo !== "video") { await inviaMedia(m, rec); continue; }
       try { await inviaMedia(m, rec); }
-      catch (e) { if (e instanceof ErroreServer && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) modelliNo.add(m.id); else throw e; }   // il server non lo vuole: non deve fermare tutto il resto
+      catch (e) { if (e instanceof ErroreServer && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) (m.tipo === "video" ? videoNo : modelliNo).add(m.id); else throw e; }   // il server non lo vuole: non deve fermare tutto il resto
       continue;
     }
     if (m.v.deleted) { senzaFile.add(m.id); continue; }
@@ -238,7 +242,7 @@ async function inviaImp() {
 /* ---------- un giro completo ---------- */
 function controllaPerdita() {          // se sul telefono ci sono meno voci di quelle date per sincronizzate, l'archivio locale e' stato svuotato: si riparte da zero
   const nSy = Object.keys(sy.voci).length;
-  if (nSy > 0 && D.voci().filter(v => !v.demo).length < nSy) { sy = vuoto(); salvaSy(); senzaFile.clear(); scartati.clear(); modelliNo.clear(); }
+  if (nSy > 0 && D.voci().filter(v => !v.demo).length < nSy) { sy = vuoto(); salvaSy(); senzaFile.clear(); scartati.clear(); modelliNo.clear(); videoNo.clear(); }
 }
 async function giro() {
   rifiutate.clear(); controllaPerdita();
@@ -270,6 +274,7 @@ function ora() {
       do { daRifare = false; await giro(); } while (daRifare && ++n < 30);
       sy.ultimaOk = Date.now(); salvaSy();
       if (rifiutate.size) fine("errore", `${rifiutate.size} ${rifiutate.size === 1 ? "modifica non è stata accettata" : "modifiche non sono state accettate"} dal server`);
+      else if (videoNo.size) fine("errore", `${videoNo.size === 1 ? "Un video non è stato accettato" : videoNo.size + " video non sono stati accettati"} dal server: controlla di aver eseguito supabase-video.sql e che il file non superi il limite di Supabase (50 MB)`);
       else if (modelliNo.size) fine("errore", `${modelliNo.size === 1 ? "Un modello 3D non è stato accettato" : modelliNo.size + " modelli 3D non sono stati accettati"} dal server: controlla di aver eseguito supabase-modelli.sql e che il file non superi il limite di Supabase`);
       else fine(calcolaAttesa() ? "attesa" : "ok");
     } catch (e) {
@@ -322,6 +327,6 @@ function configura(c) {
   if (configurato()) { st.stato = "attesa"; avviaAuto(); } else st.stato = "off";
   pubblica();
 }
-root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile, modelliNo } };
+root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile, modelliNo, videoNo } };
 if (root.SYNC_CONFIG) configura(root.SYNC_CONFIG);
 })(typeof window !== "undefined" ? window : globalThis);

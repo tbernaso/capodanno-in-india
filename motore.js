@@ -374,6 +374,7 @@
     if (r && r.photo && r.photo.id) e.push("foto");
     if (r && r.audio && r.audio.id) e.push("audio");
     if (r && r.model && r.model.id) e.push("modello");
+    if (r && r.video && r.video.id) e.push("video");
     return e;
   }
   function buildMemory(inp) {
@@ -388,10 +389,14 @@
     const mp = inp.model && inp.model.prev && inp.model.prev.id ? { id: String(inp.model.prev.id), w: inp.model.prev.w, h: inp.model.prev.h, bytes: inp.model.prev.bytes } : null;
     const model = inp.model && inp.model.id ? { id: String(inp.model.id), tipo: inp.model.tipo, nome: String(inp.model.nome ?? "").slice(0, 40), bytes: inp.model.bytes, prev: mp } : null;   // v52: modello 3D (file a parte, come foto e audio); l'anteprima e' una foto
     must(!model || (["glb", "ply", "zip"].includes(model.tipo) && mp), "BAD_MODEL", "Modello 3D non valido");
+    const vp = inp.video && inp.video.prev && inp.video.prev.id ? { id: String(inp.video.prev.id), w: inp.video.prev.w, h: inp.video.prev.h, bytes: inp.video.prev.bytes } : null;
+    const video = inp.video && inp.video.id ? { id: String(inp.video.id), dur: inp.video.dur, bytes: inp.video.bytes, mime: inp.video.mime, w: inp.video.w, h: inp.video.h, prev: vp } : null;   // v63: video (file a parte, come foto e audio); l'anteprima e' una foto
+    must(!video || (vp && Number.isFinite(video.dur) && video.dur >= 0 && typeof video.mime === "string" && video.mime.startsWith("video/")), "BAD_VIDEO", "Video non valido");
     const r = { id: inp.id, kind: "memory", title, text, photo, audio, when: inp.when, tzMin: inp.tzMin, pos: inp.pos || null, deleted: false };
     if (model) r.model = model;
+    if (video) r.video = video;
     if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
-    must(elementiRicordo(r).length > 0, "EMPTY", "Aggiungi almeno un titolo, un testo, una foto o un audio.");
+    must(elementiRicordo(r).length > 0, "EMPTY", "Aggiungi almeno un titolo, un testo, una foto, un audio, un modello o un video.");
     return r;
   }
   function anteprimaRicordo(r) {
@@ -399,6 +404,7 @@
     if (r.text) { const t = r.text.replace(/\s+/g, " "); return t.length > 90 ? t.slice(0, 89) + "…" : t; }
     if (r.audio) return `Nota vocale · ${fmtDurata(r.audio.dur)}`;
     if (r.model && !r.photo) return "Modello 3D";
+    if (r.video && !r.photo) return `Video · ${fmtDurata(r.video.dur)}`;
     return "Foto";
   }
   function descriviModificaRicordo(a, b) {
@@ -411,6 +417,8 @@
     if (!aa && ab) out.push(`Audio aggiunto (${fmtDurata(b.audio.dur)})`);
     const ma = a.model && a.model.id, mb = b.model && b.model.id;
     if (!ma && mb) out.push("Modello 3D aggiunto"); else if (ma && !mb) out.push("Modello 3D rimosso"); else if (ma && mb && ma !== mb) out.push("Modello 3D sostituito");
+    const va = a.video && a.video.id, vb = b.video && b.video.id;
+    if (!va && vb) out.push(`Video aggiunto (${fmtDurata(b.video.dur)})`); else if (va && !vb) out.push("Video rimosso"); else if (va && vb && va !== vb) out.push("Video sostituito");
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
     if (!a.pos && b.pos) out.push("Posizione aggiunta");
     else if (a.pos && !b.pos) out.push("Posizione rimossa");
@@ -426,7 +434,7 @@
     return csv([["id", r => r.id], ["data_ora_locale", quando], ["fuso", r => fmtFuso(r.tzMin)], ["titolo", r => r.title], ["testo", r => r.text],
       ["foto", r => r.photo ? "sì" : "no"], ["audio", r => r.audio ? "sì" : "no"], ["durata_audio_s", r => r.audio ? r.audio.dur : ""],
       ["latitudine", r => r.pos ? r.pos.lat : ""], ["longitudine", r => r.pos ? r.pos.lon : ""], ["precisione_m", r => r.pos && r.pos.acc != null ? Math.round(r.pos.acc) : ""],
-      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"], ["modello_3d", r => r.model ? "sì" : "no"]],
+      ["posizione_mancante", r => r.pos ? "no" : "sì"], ["luogo", r => luogoDi(r.pos)], ["scritto_da", r => nome(r.createdBy)], ["versione", r => r.version], ["eliminato", r => r.deleted ? "sì" : "no"], ["modello_3d", r => r.model ? "sì" : "no"], ["video", r => r.video ? "sì" : "no"]],
       [...ricordi].sort((a, b) => a.when - b.when));
   }
 

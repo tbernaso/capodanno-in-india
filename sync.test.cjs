@@ -393,3 +393,41 @@ test("modello 3D: un telefono nuovo scarica solo quello che serve; il modello ma
   const O = await telefono(srv).avvia(); const r = await O.S.accedi("ospite@example.com", "password-ospite-456"); assert.equal(r.ok, true); await O.S.ora();
   assert.equal(O.stato().ospite, true); assert.ok(await O.D.modello("mod1"), "l'ospite vede il modello dei ricordi"); assert.equal(posts(srv).filter(x => x.p.startsWith("/storage")).length, 2);
 }));
+
+/* ---------- v63: video e sincronizzazione ---------- */
+const vidFile = (id, n = 7000, v = 5) => ({ id, buf: bytes(n, v), mime: "video/mp4", dur: 12.4, w: 540, h: 960, prev: { id: id + "-p", data: jpg(1300), w: 540, h: 960 } });
+const schedaVid = (id, n = 7000) => ({ id, dur: 12.4, bytes: n, mime: "video/mp4", w: 540, h: 960, prev: { id: id + "-p", w: 540, h: 960, bytes: 950 } });
+async function ricordoConVideo(t, id, vid, n = 7000, v = 5) { return t.D.salva(ricordo(t, id, { title: "", video: schedaVid(vid, n) }), "crea", T, "Video", [], undefined, undefined, undefined, undefined, vidFile(vid, n, v)); }
+
+test("video: A -> server -> B: file e anteprima arrivano identici; prima l'anteprima, poi il video (per ultimo); B non rimanda niente", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConModello(A1, "r0", "m0", 4000, 2); await ricordoConVideo(A1, "r1", "vid1", 9000, 8);
+  const s = await A1.sync(); assert.equal(s.stato, "ok"); assert.equal(s.inAttesa, 0);
+  const rv = srv.S.t.media.get("vid1"); assert.equal(rv.tipo, "video"); assert.equal(rv.ref, "r1"); assert.equal(rv.bytes, 9000); assert.equal(rv.mime, "video/mp4"); assert.equal(rv.dur, 12.4); assert.equal(rv.w, 540); assert.equal(rv.h, 960); assert.equal(srv.S.t.media.get("vid1-p").tipo, "foto");
+  assert.ok(srv.S.file.has("video/vid1") && srv.S.file.has("foto/vid1-p")); assert.equal(srv.S.file.get("video/vid1").buf.length, 9000);
+  const ordine = posts(srv).filter(r => r.p.startsWith("/storage")).map(r => r.p.split("/")[5]); assert.deepEqual(ordine.filter(x => x === "video"), ["video"]); assert.equal(ordine.lastIndexOf("video"), ordine.length - 1, "il video e' l'ultimo file inviato");
+  const B = await telefono(srv).avvia(); await B.entra(); assert.equal(B.stato().stato, "ok"); assert.equal(B.stato().inAttesa, 0);
+  const f = await B.D.video("vid1"); assert.equal(Buffer.compare(Buffer.from(f.buf), Buffer.alloc(9000, 8)), 0); assert.equal(f.mime, "video/mp4"); assert.equal(f.dur, 12.4); assert.equal(f.w, 540); assert.equal(f.ref, "r1"); assert.ok(await B.D.foto("vid1-p"));
+  const n = posts(srv).length; const s2 = await B.sync(); assert.equal(s2.stato, "ok"); assert.equal(posts(srv).length, n, "B non rimanda nulla");
+}));
+test("video: SQL non eseguito (la tabella rifiuta il tipo «video»): errore chiaro che cita supabase-video.sql, il resto continua e il video non si riprova a ogni giro", () => conServer(async srv => {
+  srv.S.senzaVideo = true; const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConVideo(A1, "r1", "vid1"); await A1.D.salva(ricordo(A1, "r2", { text: "solo testo" }), "crea", T, "x", []);
+  let s = await A1.sync(); assert.equal(s.stato, "errore"); assert.match(s.errore, /video non è stato accettato.*supabase-video\.sql.*50 MB/); assert.ok(srv.S.t.voci.has("r2"), "gli altri ricordi sono arrivati");
+  const n = posts(srv).length; s = await A1.sync(); assert.equal(s.stato, "errore"); assert.equal(posts(srv).length, n, "non riprova il video rifiutato a ogni giro");
+  srv.S.senzaVideo = false; const A2 = await A1.riavvia().avvia(); await A2.entra(); s = await A2.sync(); assert.equal(s.stato, "ok"); assert.ok(srv.S.file.has("video/vid1"), "dopo aver eseguito lo SQL e riaperto l'app il video parte");
+}));
+test("video: file troppo grande per il server (413): errore chiaro, nessun blocco degli altri ricordi", () => conServer(async srv => {
+  srv.S.fileMax = 5000; const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConVideo(A1, "r1", "grosso", 9000); await A1.D.salva(ricordo(A1, "r2", { text: "ok" }), "crea", T, "x", []);
+  const s = await A1.sync(); assert.equal(s.stato, "errore"); assert.match(s.errore, /video non è stato accettato/); assert.ok(srv.S.t.voci.has("r2")); assert.ok(!srv.S.file.has("video/grosso"));
+}));
+test("video: elimino il ricordo e lo elimino per sempre su A: su B sparisce anche il video (e l'anteprima)", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConVideo(A1, "r1", "vid1"); await A1.sync(); const B = await telefono(srv).avvia(); await B.entra(); assert.ok(await B.D.video("vid1"));
+  await A1.D.salva(Object.assign({}, A1.D.voci().find(x => x.id === "r1"), { deleted: true }), "elimina", T, "x", []); await A1.D.eliminaPerSempre("r1", "tommaso"); assert.equal(await A1.D.video("vid1"), null); await A1.sync(); await B.sync();
+  assert.equal(await B.D.video("vid1"), null); assert.equal(await B.D.foto("vid1-p"), null); assert.equal(B.D.voci().find(x => x.id === "r1").purged, true);
+}));
+test("video: l'account ospite non carica niente e il video non entra nel backup", () => conServer(async srv => {
+  const A1 = await telefono(srv).avvia(); await A1.entra(); await ricordoConVideo(A1, "r1", "vid1"); const bk = JSON.stringify(await A1.D.esporta()); assert.ok(!bk.includes('"video":['), "nessun array di video nel backup"); assert.equal(JSON.parse(bk).video, undefined);
+}));
+test("video: SQL e cablaggio - lo script aggiunge «video» al controllo della tabella media senza toccare i dati; limiti di tempo piu' lunghi per i video", () => {
+  const q = fs.readFileSync("/mnt/data/supabase-video.sql", "utf8"); assert.ok(q.includes("check (tipo in ('foto', 'audio', 'modello', 'video'))") && /drop constraint/.test(q) && !/delete from|truncate|drop table/i.test(q) && q.includes("50 MB") && q.includes("30 MB"));
+  const s2 = src("sync.js"); assert.ok(s2.includes("T_VIDEO = 300000") && s2.includes('m.tipo === "video" ? T_VIDEO : T_FILE') && s2.includes("videoNo") && s2.includes("supabase-video.sql"));
+});

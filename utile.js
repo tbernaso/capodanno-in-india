@@ -63,12 +63,17 @@ function avvia() {
       : "Previsioni aggiornate il " + Met.quandoIst(d.ts) + " (ora dell’India)" + (Met.vecchia() ? ". Sono vecchie: senza rete restano queste." : ".");
     return base + (er ? " Ultimo tentativo non riuscito (" + er + ")." : "");
   }
+  const mesiTxt = cl => { const r = Math.round, m = cl.mesi || {}, p = []; if (m.dic) p.push("dicembre " + r(m.dic[0]) + "–" + r(m.dic[1]) + " °C"); if (m.gen) p.push("gennaio " + r(m.gen[0]) + "–" + r(m.gen[1]) + " °C"); return p.join(" · "); };
+  const nebbiaTxt = cl => { const g = cl.giorniNebbia || {}, p = []; if (g.dic != null) p.push("dicembre " + Math.round(g.dic)); if (g.gen != null) p.push("gennaio " + Math.round(g.gen)); return p.join(" · "); };
   function htmlCittaMeteo(c) {
-    const cl = climaDi(c), prev = Met ? Met.perCitta(c) : [];
-    const t = cl && cl.tmin != null ? `<p><b>Clima tipico:</b> ${esc(cl.tmin + "–" + cl.tmax)} °C. <span class="nota">${esc(cl.fonte)}</span></p>` : `<p class="nota">Temperature tipiche non trovate: guarda le previsioni qui sotto quando ci sono.</p>`;
+    const cl = climaDi(c), prev = Met ? Met.perCitta(c) : [], mesi = cl ? mesiTxt(cl) : "", fog = cl ? nebbiaTxt(cl) : "";
+    const t = mesi ? `<p><b>Clima tipico (minima–massima):</b> ${esc(mesi)}. <span class="nota">${esc(cl.fonte)}</span></p>`
+      : cl && cl.stima ? `<p><b>Clima stimato:</b> ${esc(cl.stima.tmin + "–" + cl.stima.tmax)} °C, copiato da ${esc(cl.stima.da)}: per ${esc(c)} non ho trovato dati. ${badge}</p>`
+      : `<p class="nota">Temperature tipiche non trovate: guarda le previsioni qui sotto quando ci sono.</p>`;
+    const f = fog ? `<p class="nota">Giorni con nebbia in media (IMD): ${esc(fog)}. Non vuol dire che i voli siano fermi tutti quei giorni: dipende da quanto è fitta.</p>` : "";
     const p = prev.length ? `<p class="lbl">Previsioni</p><ul class="ut-l">${prev.map(x => `<li><b>${esc(Met.etichettaGiorno(x.d))}</b><span>${esc(x.testo)}</span></li>`).join("")}</ul>` : `<p class="nota">Previsione non ancora disponibile per queste date.</p>`;
     return `<details class="ut-c" data-meteo-c="${esc(c)}"${c === cittaOggi() ? " open" : ""}><summary>${esc(c)}<em class="n-${esc(cl ? cl.nebbia : "bassa")}">${esc(NEBBIA[cl ? cl.nebbia : "bassa"])}</em></summary>
-      <p class="nota">${esc(cl ? cl.date : "")}</p>${t}<p>${esc(cl ? cl.nota : "")}${cl && cl.conf === "bassa" ? " " + badge : ""}</p>${p}</details>`;
+      <p class="nota">${esc(cl ? cl.date : "")}</p>${t}${f}<p>${esc(cl ? cl.nota : "")}${cl && cl.conf === "bassa" && !cl.stima ? " " + badge : ""}</p>${p}</details>`;
   }
   function htmlMeteo() {
     return `<p class="nota ut-st" data-meteo-stato>${esc(stato())}</p>

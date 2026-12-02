@@ -1,7 +1,8 @@
-/* utile-dati.js · dati PUBBLICI per la scheda «Utile»: clima (P3), tariffe, prezzi equi e truffe (P6), piano B.
+/* utile-dati.js · dati PUBBLICI per la scheda «Utile»: clima e nebbia (ricerca P3bis: medie IMD 1991-2020), tariffe, prezzi equi e truffe (P6), piano B.
    Niente numeri di volo, orari dei voli, codici o numeri di telefono: voli e contatti restano in Supabase («riservato») e nelle pagine SOS e Kit.
-   «conf: bassa» = la fonte non c'e' o non e' confermata: l'app scrive «Da verificare». Le temperature ci sono solo per Delhi (le altre citta' non le ha trovate nessuno).
-   Correzione: auto rickshaw di Delhi 36-47 INR (calcolo sulla tariffa ufficiale), non 41-63 come nella ricerca. */
+   «conf: bassa» = la fonte manca o non e' confermata: l'app scrive «Da verificare». Le medie mensili (clima.mesi) sono lette dal testo della ricerca, non scritte a mano.
+   Agra: nessun dato trovato, la stima e' copiata da Delhi (clima.stima) e l'app lo dice. Jodhpur, Udaipur e Jaipur vengono da un blog che riporta le medie IMD (fonte secondaria).
+   Correzione: auto rickshaw di Delhi 36-47 INR (calcolo sulla tariffa ufficiale), non 41-63 come nella ricerca P6. */
 (function (root) {
 "use strict";
 const UTILE_DATI = {
@@ -11,105 +12,165 @@ const UTILE_DATI = {
    "citta": "Delhi",
    "date": "26–27/12/2026 e 09/01/2027",
    "nebbia": "alta",
-   "tmin": 9,
-   "tmax": 24,
-   "nota": "Strati: maglia termica leggera, felpa o pile e giacca antivento per mattina e sera; nei pomeriggi può bastare una camicia o t-shirt a maniche lunghe. Sciarpa utile contro freddo e smog.",
-   "fonte": "Economic Times (articolo sull’inverno in corso, non una media storica)",
-   "conf": "media"
+   "mesi": {
+    "dic": [
+     8.4,
+     22.8
+    ],
+    "gen": [
+     7.5,
+     20.1
+    ]
+   },
+   "nota": "Strati caldi per mattina e sera: felpa o pile, giacca leggera imbottita o antivento, sciarpa; maglie leggere per il pomeriggio. A gennaio servono strati più caldi, soprattutto all'alba.",
+   "fonte": "IMD, stazione di Safdarjung, medie 1991–2020",
+   "conf": "alta",
+   "giorniNebbia": {
+    "dic": 19.2,
+    "gen": 21.6
+   }
   },
   {
    "citta": "Jaisalmer",
    "date": "28–30/12/2026",
    "nebbia": "bassa",
-   "tmin": null,
-   "tmax": null,
-   "nota": "Deserto: forti escursioni termiche, notti fredde e giornate generalmente miti. Portare pile/giacca calda per sera e mattina, protezione solare e occhiali da sole per il giorno.",
-   "fonte": "",
-   "conf": "bassa"
+   "mesi": {
+    "dic": [
+     11.0,
+     25.8
+    ]
+   },
+   "nota": "Giacca calda per sera e notte, soprattutto nel deserto; strati rimovibili per le ore centrali. Protezione solare e occhiali di giorno.",
+   "fonte": "IMD, Jaisalmer, medie 1991–2020",
+   "conf": "alta",
+   "giorniNebbia": {
+    "dic": 1.0
+   }
   },
   {
    "citta": "Jodhpur",
    "date": "31/12/2026–01/01/2027",
    "nebbia": "bassa",
-   "tmin": null,
-   "tmax": null,
-   "nota": "Inverno secco con notti fresche e giornate miti; strati leggeri, giacca per sera e protezione solare.",
-   "fonte": "",
-   "conf": "bassa"
+   "mesi": {
+    "dic": [
+     11.2,
+     26.9
+    ],
+    "gen": [
+     9.6,
+     24.5
+    ]
+   },
+   "nota": "Felpa o pile e giacca leggera per mattina/sera; t-shirt o camicia leggera nelle ore centrali. Sciarpa utile nelle serate di Capodanno.",
+   "fonte": "blog boutindia.com che riporta le medie IMD 1991–2020 (fonte secondaria)",
+   "conf": "media"
   },
   {
    "citta": "Udaipur",
    "date": "01–02/01/2027",
    "nebbia": "bassa",
-   "tmin": null,
-   "tmax": null,
-   "nota": "Notti fresche e giornate generalmente piacevoli; felpa o giacca leggera per mattina/sera, camicia per il pomeriggio.",
-   "fonte": "",
-   "conf": "bassa"
+   "mesi": {
+    "dic": [
+     8.8,
+     26.0
+    ],
+    "gen": [
+     7.6,
+     24.5
+    ]
+   },
+   "nota": "Strati caldi per sera e prime ore del mattino; giacca leggera imbottita o antivento. Per il lago e le visite serali serve una sciarpa.",
+   "fonte": "blog boutindia.com che riporta le medie IMD 1991–2020 (fonte secondaria)",
+   "conf": "media"
   },
   {
    "citta": "Jaipur",
    "date": "03–04/01/2027",
    "nebbia": "media",
-   "tmin": null,
-   "tmax": null,
-   "nota": "Notti fredde e mattine possibili con foschia; giacca calda per alba/sera, strati leggeri per il giorno.",
-   "fonte": "",
-   "conf": "bassa"
+   "mesi": {
+    "gen": [
+     8.4,
+     23.0
+    ]
+   },
+   "nota": "Giacca calda per mattina e sera, felpa o pile, sciarpa; strati leggeri per il pomeriggio. Possibile foschia mattutina.",
+   "fonte": "blog boutindia.com che riporta le medie IMD 1991–2020 (fonte secondaria)",
+   "conf": "media"
   },
   {
    "citta": "Agra",
    "date": "05–06/01/2027",
    "nebbia": "alta",
-   "tmin": null,
-   "tmax": null,
-   "nota": "Mattine molto fredde e possibili nebbie dense; giacca calda, sciarpa e strati; pomeriggi relativamente più miti.",
-   "fonte": "IMD (India Meteorological Department)",
-   "conf": "media"
+   "mesi": {},
+   "nota": "Strati caldi, giacca antivento, sciarpa e cappello leggero per l'alba; maglie traspiranti per il pomeriggio. Occhiali e mascherina FFP2 possono aiutare contro foschia e inquinamento.",
+   "fonte": "nessuna: stima copiata da Delhi",
+   "conf": "bassa",
+   "stima": {
+    "da": "Delhi",
+    "tmin": 8,
+    "tmax": 21
+   }
   },
   {
    "citta": "Varanasi",
    "date": "07–09/01/2027",
    "nebbia": "alta",
-   "tmin": null,
-   "tmax": null,
-   "nota": "Gennaio è il mese più freddo e umido della pianura gangetica: mattine molto fredde, nebbia frequente e possibili giornate grigie. Giacca calda, pile, sciarpa e strati; per l'alba sul Gange servono protezione dal freddo e dal vento sul fiume.",
-   "fonte": "IMD (India Meteorological Department)",
-   "conf": "media"
+   "mesi": {
+    "dic": [
+     10.2,
+     24.4
+    ],
+    "gen": [
+     8.9,
+     22.2
+    ]
+   },
+   "nota": "Giacca calda, pile e sciarpa indispensabili all'alba sul Gange; strati leggeri per mezzogiorno. Mascherina FFP2 consigliabile per foschia e inquinamento.",
+   "fonte": "IMD, Varanasi Airport, medie 1991–2020",
+   "conf": "alta",
+   "giorniNebbia": {
+    "dic": 22.1,
+    "gen": 21.9
+   }
   }
  ],
  "nebbia": {
-  "sintesi": "Tra fine dicembre e metà gennaio la nebbia fitta è un rischio concreto e ricorrente nell’India del nord, soprattutto su Delhi, Agra e Varanasi. Non c’è ogni giorno, ma negli ultimi inverni ha causato ritardi e cancellazioni di voli e ritardi di molte ore ai treni.",
-  "ore": "Il momento peggiore va dalle 22 alle 10, con il picco tra le 5 e le 9. I voli del mattino sono i più esposti; quelli del pomeriggio meno, ma possono ereditare i ritardi a catena. I treni di notte e del mattino sono particolarmente vulnerabili.",
+  "sintesi": "Tra il 25 dicembre e il 10 gennaio la nebbia fitta è un rischio concreto a Delhi, Agra e soprattutto Varanasi. Secondo le medie IMD 1991–2020, a Delhi ci sono in media 19 giorni con nebbia a dicembre e 22 a gennaio; a Varanasi 22 e 22. Non vuol dire che i voli siano fermi tutti quei giorni: dipende da quanto è fitta. Ma negli ultimi inverni ci sono stati giorni con decine o più di cento voli ritardati, cancellazioni e deviazioni, e treni in ritardo di molte ore. Può durare più giorni di fila.",
+  "ore": "Il momento peggiore va dalle 22 alle 11, con il picco tra le 5 e le 9. I voli del mattino sono i più esposti; pomeriggio e sera lo sono meno, ma possono ereditare i ritardi a catena. I treni di notte e del mattino sono particolarmente vulnerabili.",
   "episodi": [
    {
-    "data": "15.01.2024",
-    "testo": "Delhi, nebbia fitta: l’aeroporto è rimasto fermo dalle 04 alle 10, con 463 ritardi e 87 cancellazioni in partenza.",
+    "data": "19.12.2024",
+    "testo": "Nebbia densa nell'India settentrionale: circa 50 voli ritardati a Delhi e 25 treni in ritardo fino a 5-6 ore.",
+    "fonte": "newsonair.gov.in"
+   },
+   {
+    "data": "15.01.2025",
+    "testo": "Nebbia molto fitta a Delhi, visibilità all'aeroporto tra 0 e 100 m; oltre 40 treni ritardati nell'India settentrionale e ritardi aerei.",
     "fonte": "Reuters"
    },
    {
-    "data": "04.01.2025",
-    "testo": "L’IMD segnala nebbia molto fitta su Delhi e parte dell’Uttar Pradesh, con visibilità zero anche ad Agra e Varanasi, e avverte di effetti su aeroporti e ferrovie.",
-    "fonte": "IMD"
-   },
-   {
     "data": "28.12.2025",
-    "testo": "Nebbia fitta nel nord: oltre 50 treni in ritardo; Delhi e Varanasi tra gli aeroporti a rischio.",
+    "testo": "Nebbia densa al mattino: decine di treni ritardati, alcuni di 4-9 ore; ritardi di voli in più città, incluso Delhi.",
     "fonte": "DD News"
    },
    {
-    "data": "29.12.2025",
-    "testo": "Delhi: oltre 128 voli cancellati, 8 deviati e quasi 200 in ritardo; visibilità fino a 50 metri.",
-    "fonte": "The Logical Indian"
+    "data": "31.12.2025",
+    "testo": "A Delhi oltre 100 voli e 27 treni ritardati per nebbia densa.",
+    "fonte": "NDTV (pagina di argomento: fonte debole)"
    },
    {
-    "data": "17.01.2026",
-    "testo": "Delhi: nebbia fitta e ritardi a diversi voli.",
-    "fonte": "Babushahi (fonte meno autorevole)"
+    "data": "02.01.2026",
+    "testo": "Nebbia densa a Delhi: decine di voli cancellati e oltre 80 treni in ritardo.",
+    "fonte": "ETV Bharat"
+   },
+   {
+    "data": "06-18.01.2026",
+    "testo": "IMD registra nebbia densa a Delhi il 6, 8, 10, 15 e 16 gennaio e nebbia molto densa il 18 gennaio.",
+    "fonte": "IMD"
    }
   ],
-  "volo9": "Volo Varanasi → Delhi del 9 gennaio (nel pomeriggio): rischio moderato. Il pomeriggio è meno esposto del mattino, ma una nebbia al mattino a Varanasi o a Delhi può lasciare ritardi, cancellazioni o deviazioni. Controlla il volo dalla mattina.",
-  "rientro10": "Rientro Delhi → Milano del 10 gennaio: rischio da moderato ad alto se c’è un episodio di nebbia fitta. Il volo parte dopo la finestra più critica del mattino, ma un volo internazionale può essere cancellato o in ritardo se l’aeroporto è stato fermo al mattino. Arriva con largo anticipo e tieni pronto un piano B con voli successivi."
+  "volo9": "Volo Varanasi → Delhi del 9 gennaio: rischio da medio ad alto se parte al mattino o a metà mattina, da basso a medio se parte nel pomeriggio. Varanasi ha molta nebbia e Delhi può avere poca visibilità nelle prime ore. Un volo pomeridiano riduce il rischio diretto, ma può avere ritardi per la rotazione dell’aereo o per la congestione lasciata dai voli del mattino. Controlla il volo dalla mattina e tieni almeno 4–6 ore di margine prima del volo internazionale.",
+  "rientro10": "Rientro Delhi → Milano del 10 gennaio: rischio medio. L’orario è dopo la finestra più critica del mattino, ma un volo internazionale può avere ritardi a catena o cancellazioni se l’aeroporto di Delhi è stato fermo la mattina, o se il volo da Varanasi del 9 arriva tardi. La soluzione più prudente è un volo Varanasi → Delhi del primo pomeriggio del 9 e dormire a Delhi la notte del 9 (nel programma c’è già)."
  },
  "tariffe": [
   {

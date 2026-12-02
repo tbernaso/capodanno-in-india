@@ -1,7 +1,7 @@
 const test = require("node:test"); const assert = require("node:assert/strict"); const fs = require("node:fs");
 globalThis.Motore = require("/mnt/data/app/motore.js");
 const O = require("/mnt/data/app/oggi.js"), Me = require("/mnt/data/app/meteo.js"), U = require("/mnt/data/app/utile.js"), D = require("/mnt/data/app/utile-dati.js"), M = globalThis.Motore, A = "/mnt/data/app/", src = n => fs.readFileSync(A + n, "utf8");
-const P3 = JSON.parse(fs.readFileSync("/mnt/data/p3-risposta.json", "utf8")), P6 = JSON.parse(fs.readFileSync("/mnt/data/p6-risposta.json", "utf8"));
+const P3 = JSON.parse(fs.readFileSync("/mnt/data/p3bis-risposta.json", "utf8")), P6 = JSON.parse(fs.readFileSync("/mnt/data/p6-risposta.json", "utf8"));
 const ms = (y, m, d, h = 12) => Date.UTC(y, m - 1, d, h) - 330 * 60000;   // ora indiana -> UTC
 
 /* ---------- finto archivio e finto fetch ---------- */
@@ -67,14 +67,28 @@ test("meteo: quando c'e' la previsione (16 giorni dalla data indiana di oggi)", 
   assert.equal(U.testoMeteoGiorno("2027-01-06", finto({ t: "" }), oggi), "previsione dal 22/12"); assert.equal(U.testoMeteoGiorno("2026-12-10", finto({ t: "" }), oggi), "non ancora scaricato: serve la rete"); assert.equal(U.testoMeteoGiorno("2026-12-01", finto({ t: "" }), oggi), "", "giorni passati: niente");
   assert.equal(U.testoMeteoGiorno("2026-12-10", finto({ t: "Delhi 9–22 °C" }), oggi), "Delhi 9–22 °C"); assert.match(U.testoMeteoGiorno("2026-12-10", finto({ t: "Delhi 9–22 °C", d: { ts: oggi - 30 * 3600000 } }), oggi), /· salvato il 01\.12 alle/);
 });
-test("utile: i dati pubblici coincidono con P3 e P6; le temperature mancanti NON sono inventate; le fonti mancanti sono segnate", () => {
-  assert.equal(D.clima.length, 7); for (const t of P3.tappe) { const c = D.clima.find(x => x.citta === t.citta); assert.ok(c, t.citta); assert.equal(c.tmin, t.tmin_c); assert.equal(c.tmax, t.tmax_c); assert.equal(c.nebbia, t.nebbia); assert.equal(c.conf, t.confidenza); assert.equal(c.nota, t.nota_abbigliamento); }
-  assert.deepEqual(D.clima.filter(c => c.tmin !== null).map(c => c.citta), ["Delhi"]); assert.deepEqual(D.clima.filter(c => c.fonte === "").map(c => c.citta), ["Jaisalmer", "Jodhpur", "Udaipur", "Jaipur"]);
-  assert.deepEqual(D.clima.filter(c => c.nebbia === "alta").map(c => c.citta), ["Delhi", "Agra", "Varanasi"]);
-  assert.equal(D.tariffe.length, P6.tariffe.length); assert.equal(D.truffe.length, P6.truffe.length); assert.equal(D.prezzi.length, 3); assert.equal(D.pianoB.length, 3); assert.equal(D.nebbia.episodi.length, P3.nebbia_voli_treni.episodi_recenti.length);
+test("utile: clima dalla P3bis (IMD) - dicembre e gennaio coincidono con le note della ricerca; Agra e' una stima da Delhi e lo dice; tariffe, truffe e piano B come in P6", () => {
+  const cifre = s => +String(s).replace(",", "."); assert.equal(D.clima.length, 7);
+  for (const t of P3.tappe) {
+    const c = D.clima.find(x => x.citta === t.citta); assert.ok(c, t.citta); assert.equal(c.nebbia, t.nebbia); assert.equal(c.conf, t.confidenza); assert.equal(c.nota, t.nota_abbigliamento); assert.ok(c.fonte.length > 10, t.citta + ": etichetta della fonte");
+    const attesi = {}; for (const m of t.nota.matchAll(/(dicembre|gennaio)\s+([\d,]+)\/([\d,]+)/g)) attesi[m[1] === "dicembre" ? "dic" : "gen"] = [cifre(m[2]), cifre(m[3])];
+    assert.deepEqual(c.mesi, attesi, t.citta + ": medie mensili"); for (const [a, b] of Object.values(c.mesi)) assert.ok(a < b && a > 0 && b < 35, t.citta);
+    if (t.citta === "Agra") { assert.deepEqual(c.mesi, {}); assert.equal(c.stima.da, "Delhi"); assert.equal(c.stima.tmin + "/" + c.stima.tmax, t.tmin_c + "/" + t.tmax_c); assert.equal(c.conf, "bassa"); assert.match(c.fonte, /stima/); } else assert.ok(!c.stima, t.citta);
+  }
+  assert.deepEqual(D.clima.filter(c => c.conf !== "alta").map(c => c.citta), ["Jodhpur", "Udaipur", "Jaipur", "Agra"]); assert.deepEqual(D.clima.filter(c => c.nebbia === "alta").map(c => c.citta), ["Delhi", "Agra", "Varanasi"]);
+  const testi = JSON.stringify(P3);   // i giorni con nebbia nel clima devono stare nel testo della ricerca
+  for (const c of D.clima) for (const v of Object.values(c.giorniNebbia || {})) assert.ok(testi.includes(String(v).replace(".", ",")), c.citta + ": " + v);
+  assert.deepEqual(D.clima.filter(c => c.giorniNebbia).map(c => c.citta), ["Delhi", "Jaisalmer", "Varanasi"]);
+  assert.equal(D.tariffe.length, P6.tariffe.length); assert.equal(D.truffe.length, P6.truffe.length); assert.equal(D.prezzi.length, 3); assert.equal(D.pianoB.length, 3);
+  const ep = P3.nebbia_voli_treni.episodi_recenti; assert.equal(D.nebbia.episodi.length, ep.length); ep.forEach((e, i) => { assert.equal(D.nebbia.episodi[i].data, e.data.replace(/\//g, ".")); assert.equal(D.nebbia.episodi[i].testo, e.cosa); });
+  assert.match(D.nebbia.episodi[3].fonte, /debole/, "la pagina di argomento NDTV non e' un articolo");
   P6.tariffe.forEach((t, i) => { const x = D.tariffe[i]; assert.equal(x.citta, t.citta); assert.equal(x.conf, t.confidenza); if (!(t.citta === "Delhi" && t.mezzo === "Auto rickshaw")) { assert.equal(x.min, t.inr_min); assert.equal(x.max, t.inr_max); } assert.ok(x.min > 0 && x.max >= x.min); if (t.fonte === "null") assert.equal(x.fonte, ""); if (t.confidenza === "bassa") assert.equal(x.regola, "", "regola senza fonte non mostrata"); });
   for (const c of U.CITTA) { assert.equal(U.truffeDi(c).length, 3, c); assert.ok(U.tariffeDi(c).length >= 1, c); }
-  assert.equal(D.nebbia.episodi[4].fonte.includes("meno autorevole"), true);
+});
+test("utile: la scheda delle citta' mostra dicembre e gennaio arrotondati, la stima di Agra col badge, e i giorni con nebbia con la cautela", () => {
+  const u = src("utile.js"); assert.ok(u.includes('"dicembre " + r(m.dic[0])') && u.includes('"gennaio " + r(m.gen[0])') && u.includes("Clima stimato:") && u.includes("copiato da") && u.includes("Non vuol dire che i voli siano fermi tutti quei giorni"));
+  assert.ok(u.includes('cl.conf === "bassa" && !cl.stima'), "niente doppio badge su Agra"); assert.ok(!/\$\{cl\.(fonte|nota|date)\}/.test(u));
+  const d = D.clima.find(c => c.citta === "Delhi"); assert.deepEqual(d.mesi.dic.map(Math.round), [8, 23]); assert.deepEqual(d.mesi.gen.map(Math.round), [8, 20]);
 });
 test("utile: correzione dell'auto rickshaw di Delhi - la ricerca diceva 41-63 INR ma la sua stessa tariffa ufficiale (30 per 1,5 km + 11 al km) fa 36-47", () => {
   const km = k => 30 + Math.max(0, k - 1.5) * 11; assert.equal(km(2), 35.5); assert.equal(km(3), 46.5); const r = D.tariffe.find(t => t.citta === "Delhi" && t.mezzo === "Auto rickshaw"); assert.deepEqual([r.min, r.max], [Math.round(km(2)), Math.round(km(3))]); assert.equal(r.conf, "alta"); assert.match(r.regola, /tassametro/);
@@ -116,12 +130,14 @@ test("sos: il tasto SOS e' nella barra in basso (quinta voce), non piu' un pulsa
   assert.ok(!/document\.querySelectorAll\("\.nav button"\)\.forEach\(b => b\.addEventListener/.test(ap));
 });
 test("importatore: P3 con temperature mancanti e' valido (e le segnala); temperature impossibili restano un errore", () => {
-  const I = require("/mnt/data/importa-perplexity.cjs"), j = JSON.parse(fs.readFileSync("/mnt/data/p3-risposta.json", "utf8"));
+  const I = require("/mnt/data/importa-perplexity.cjs"), j = JSON.parse(fs.readFileSync("/mnt/data/p3-risposta.json", "utf8")), bis = JSON.parse(fs.readFileSync("/mnt/data/p3bis-risposta.json", "utf8"));
   const r = I.controlla(JSON.stringify(j), "P3"); assert.equal(r.ok, true); assert.ok(r.avvisi.some(a => a.includes("temperature mancanti per: Jaisalmer, Jodhpur, Udaipur, Jaipur, Agra, Varanasi")));
   const k = JSON.parse(JSON.stringify(j)); k.tappe[0].tmin_c = 40; k.tappe[0].tmax_c = 5; assert.equal(I.controlla(JSON.stringify(k), "P3").ok, false);
-  assert.equal(I.controlla(JSON.stringify(JSON.parse(fs.readFileSync("/mnt/data/p6-risposta.json", "utf8"))), "P6").ok, true);
+  assert.equal(I.controlla(JSON.stringify(JSON.parse(fs.readFileSync("/mnt/data/p6-risposta.json", "utf8"))), "P6").ok, true); const b = I.controlla(JSON.stringify(bis), "P3"); assert.equal(b.ok, true); assert.ok(!b.avvisi.some(a => a.includes("temperature mancanti")), "la P3bis ha le temperature di tutte le citta'");
 });
 test("utile: elenco «Prezzi giusti» con il margine; il testo di stato del meteo dice perche' l'ultimo aggiornamento e' fallito", () => {
   assert.match(src("app.css"), /\.ut-b>\.ut-l\{margin-left:var\(--m\);margin-right:var\(--m\)\}/);
   const u = src("utile.js"); assert.ok(u.includes("Ultimo tentativo non riuscito (") && u.includes("Met.errore()") && u.includes("const base = !d ?"));
 });
+test("utile: la nota sulle previsioni (Open-Meteo) ha il margine come il resto della scheda", () => { assert.match(src("app.css"), /\[data-meteo-sez\]>\.nota\{margin:8px var\(--m\) 0\}/); });
+test("utile: la nota sulle previsioni (Open-Meteo) ha il margine come il resto della scheda", () => { assert.match(src("app.css"), /\[data-meteo-sez\]>\.nota\{margin:8px var\(--m\) 0\}/); });

@@ -978,3 +978,13 @@ body.blocca-m{overflow:hidden}
 .nav .sos-nav .i{stroke-width:2.2}
 .ospite .nav .sos-nav{display:none}
 .ut-b>.ut-l{margin-left:var(--m);margin-right:var(--m)}
+/* v63: video nei ricordi */
+.vid-box{display:block;position:relative;width:calc(100% - 2 * var(--m));margin:8px var(--m);overflow:hidden;border-radius:var(--r-card);background:#e9e6de}
+.vid-box>img{display:block;width:100%;max-height:420px;object-fit:cover}
+.vid-box .manca-t{display:none;padding:16px}
+.vid-box .ic-ov{top:10px;left:10px}
+.vid-box.on>img,.vid-box.on .ic-ov{display:none}
+.vid-p{display:block;width:100%;max-height:70vh;background:#000}
+[data-vmsg] progress{display:block;width:calc(100% - 2 * var(--m));margin:12px var(--m) 4px;height:10px;accent-color:var(--saffron-deep)}
+[data-vmsg] .piu-b{margin-top:8px}
+[data-meteo-sez]>.nota{margin:8px var(--m) 0}

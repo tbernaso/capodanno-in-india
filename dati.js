@@ -7,10 +7,10 @@
 (function (root) {
   "use strict";
   const M = root.Motore;
-  const NOME_DB = "india-spese", VERSIONE_DB = 4;
-  const PREFIX = "data:image/jpeg;base64,", MAX_FOTO = 2 * 1024 * 1024, MAX_THUMB = 100 * 1024, MAX_AUDIO = 12 * 1024 * 1024, MAX_MODELLO = 40 * 1024 * 1024, TIPI_MOD = ["glb", "ply", "zip"];
+  const NOME_DB = "india-spese", VERSIONE_DB = 5;
+  const PREFIX = "data:image/jpeg;base64,", MAX_FOTO = 2 * 1024 * 1024, MAX_THUMB = 100 * 1024, MAX_AUDIO = 12 * 1024 * 1024, MAX_MODELLO = 40 * 1024 * 1024, TIPI_MOD = ["glb", "ply", "zip"], MAX_VIDEO = 30 * 1024 * 1024;
   let db = null, voci = [], log = [], imp = {}, persistente = true, pronto = false;
-  const fotoMem = new Map(), audioMem = new Map(), modMem = new Map();
+  const fotoMem = new Map(), audioMem = new Map(), modMem = new Map(), videoMem = new Map();
   const ascoltatori = [];
   const uuid = () => (root.crypto && crypto.randomUUID) ? crypto.randomUUID()
     : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
@@ -32,13 +32,15 @@
   }
   /* modello 3D: il file (GLB, PLY o ZIP) sta in un archivio a parte; l'anteprima e' una foto normale (prev). Nel ricordo c'e' solo la scheda. */
   const modelloValido = m => !!m && typeof m.id === "string" && m.id.length > 0 && TIPI_MOD.includes(m.tipo) && typeof m.nome === "string" && fotoValida(m.prev) && (b => !!b && b.byteLength > 0 && b.byteLength <= MAX_MODELLO)(toBuf(m.buf));
+  /* video: il file (MP4 ridotto sul telefono) sta in un archivio a parte; l'anteprima e' una foto normale (prev). Nel ricordo c'e' solo la scheda. */
+  const videoValido = x => !!x && typeof x.id === "string" && x.id.length > 0 && typeof x.mime === "string" && x.mime.startsWith("video/") && Number.isFinite(x.dur) && x.dur >= 0 && Number.isFinite(x.w) && Number.isFinite(x.h) && fotoValida(x.prev) && (b => !!b && b.byteLength > 0 && b.byteLength <= MAX_VIDEO)(toBuf(x.buf));
   function bufToB64(buf) { const u = new Uint8Array(buf); let s = ""; const CH = 0x8000; for (let i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return root.btoa(s); }
   function b64ToBuf(b64) { try { const s = root.atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; } catch { return null; } }
   function apri() {
     return new Promise((res, rej) => {
       if (!root.indexedDB) return rej(new Error("IndexedDB non disponibile"));
       const r = indexedDB.open(NOME_DB, VERSIONE_DB);
-      r.onupgradeneeded = () => { const d = r.result; for (const [n, k] of [["voci", "id"], ["log", "id"], ["meta", "k"], ["foto", "id"], ["audio", "id"], ["modelli", "id"]]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
+      r.onupgradeneeded = () => { const d = r.result; for (const [n, k] of [["voci", "id"], ["log", "id"], ["meta", "k"], ["foto", "id"], ["audio", "id"], ["modelli", "id"], ["video", "id"]]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("archivio bloccato"));
     });
   }
@@ -70,14 +72,14 @@
   }
   /* foto: undefined = invariata · null = tolta · { id, data, w, h, thumb? } = nuova
      audio: undefined = invariato · { id, data (ArrayBuffer), mime, dur } = nuovo. Un audio gia' salvato in un ricordo NON si cambia: si puo' solo aggiungere a un ricordo che non ne ha. */
-  async function salva(voce, azione, autore, riassunto, dettagli, extra, foto, audio, modello) {
+  async function salva(voce, azione, autore, riassunto, dettagli, extra, foto, audio, modello, video) {
     if (root.Sync && root.Sync.ospite && root.Sync.ospite()) throw new Error("Questo account è in sola lettura.");   // l'ospite non scrive: i dati che gli arrivano passano da importa()
     const prima = voci.find(v => v.id === voce.id) || null, adesso = Date.now(), v = clona(voce);
     if (prima && prima.purged) throw new Error("Questa voce è stata eliminata per sempre.");
     v.version = prima ? (prima.version || 1) + 1 : 1; v.updatedAt = adesso; v.updatedBy = autore;
     if (!prima) { v.createdAt = adesso; v.createdBy = autore; } else { v.createdAt = prima.createdAt; v.createdBy = prima.createdBy; }
     if (extra && extra.demo) v.demo = true;
-    let rec = null, recA = null, recM = null, recP = null, modVia = null;
+    let rec = null, recA = null, recM = null, recP = null, modVia = null, recV = null, recVP = null, vidVia = null;
     if (foto === null) v.photo = null;
     else if (foto) {
       if (!fotoValida(foto)) throw new Error("La foto non è valida o è troppo grande.");
@@ -99,11 +101,22 @@
         recP = { id: p.id, data: p.data, thumb: thumbValida(p.thumb) ? p.thumb : null, w: p.w, h: p.h, bytes: byteDi(p.data), at: adesso, by: autore, ref: v.id };
         v.model = { id: recM.id, tipo: recM.tipo, nome: recM.nome, bytes: recM.bytes, prev: { id: recP.id, w: recP.w, h: recP.h, bytes: recP.bytes } };
       } else if (!("model" in voce)) { if (prima && prima.model) v.model = clona(prima.model); else delete v.model; }
-      if (prima && prima.model && prima.model.id && (!v.model || v.model.id !== prima.model.id)) modVia = prima.model.id;     // modello tolto o sostituito: il vecchio file (pesante) non serve piu' su questo telefono
+      if (prima && prima.model && prima.model.id && (!v.model || v.model.id !== prima.model.id)) modVia = prima.model.id;
+      /* video: undefined = invariato · null = tolto · { id, buf, mime, dur, w, h, prev: { id, data, thumb?, w, h } } = nuovo */
+      if (video !== undefined && video !== null && !videoValido(video)) throw new Error("Il video non è valido o è troppo pesante.");
+      if (video === null) v.video = null;
+      else if (video) {
+        const buf = toBuf(video.buf), p = video.prev;
+        recV = { id: video.id, buf, mime: String(video.mime).slice(0, 40), dur: video.dur, w: video.w, h: video.h, bytes: buf.byteLength, at: adesso, by: autore, ref: v.id };
+        recVP = { id: p.id, data: p.data, thumb: thumbValida(p.thumb) ? p.thumb : null, w: p.w, h: p.h, bytes: byteDi(p.data), at: adesso, by: autore, ref: v.id };
+        v.video = { id: recV.id, mime: recV.mime, dur: recV.dur, w: recV.w, h: recV.h, bytes: recV.bytes, prev: { id: recVP.id, w: recVP.w, h: recVP.h, bytes: recVP.bytes } };
+      } else if (!("video" in voce)) { if (prima && prima.video) v.video = clona(prima.video); else delete v.video; }
+      if (prima && prima.video && prima.video.id && (!v.video || v.video.id !== prima.video.id)) vidVia = prima.video.id;   // video tolto o sostituito: il vecchio file (pesante) non serve piu' su questo telefono
+          // modello tolto o sostituito: il vecchio file (pesante) non serve piu' su questo telefono
     }
     const riga = nuovaRiga(v, azione, autore, riassunto, dettagli, prima, extra);
-    await scrivi(["voci", "log", "foto", "audio", "modelli"], o => { o.voci.put(v); o.log.put(riga); if (rec) o.foto.put(rec); if (recA) o.audio.put(recA); if (recM) o.modelli.put(recM); if (recP) o.foto.put(recP); if (modVia) o.modelli.delete(modVia); });
-    if (rec && !db) fotoMem.set(rec.id, rec); if (recA && !db) audioMem.set(recA.id, recA); if (!db) { if (recM) modMem.set(recM.id, recM); if (recP) fotoMem.set(recP.id, recP); if (modVia) modMem.delete(modVia); }
+    await scrivi(["voci", "log", "foto", "audio", "modelli", "video"], o => { o.voci.put(v); o.log.put(riga); if (rec) o.foto.put(rec); if (recA) o.audio.put(recA); if (recM) o.modelli.put(recM); if (recP) o.foto.put(recP); if (modVia) o.modelli.delete(modVia); if (recV) o.video.put(recV); if (recVP) o.foto.put(recVP); if (vidVia) o.video.delete(vidVia); });
+    if (rec && !db) fotoMem.set(rec.id, rec); if (recA && !db) audioMem.set(recA.id, recA); if (!db) { if (recM) modMem.set(recM.id, recM); if (recP) fotoMem.set(recP.id, recP); if (modVia) modMem.delete(modVia); if (recV) videoMem.set(recV.id, recV); if (recVP) fotoMem.set(recVP.id, recVP); if (vidVia) videoMem.delete(vidVia); }
     voci = voci.filter(x => x.id !== v.id).concat([v]); log = log.concat([riga]); avvisa(); return v;
   }
   /* Elimina per sempre: solo da una voce gia' eliminata e solo per Tommaso. La voce diventa un'impronta senza contenuto (versione molto alta, cosi' nessun telefono la riporta in vita);
@@ -115,18 +128,19 @@
     if (v.purged) return v;
     if (!v.deleted) throw new Error("Prima elimina la voce: solo dopo si può eliminare per sempre.");
     const adesso = Date.now(), t = { id: v.id, kind: v.kind, version: (v.version || 1) + 1000, updatedAt: adesso, updatedBy: autore, createdAt: v.createdAt, createdBy: v.createdBy, when: 0, tzMin: 0, deleted: true, purged: true };
-    if (v.kind === "memory") Object.assign(t, { title: "", text: "", photo: null, audio: null, model: null, pos: null });
+    if (v.kind === "memory") Object.assign(t, { title: "", text: "", photo: null, audio: null, model: null, video: null, pos: null });
     if (v.demo) t.demo = true;
-    const fotoId = v.photo && v.photo.id, audioId = v.audio && v.audio.id, modId = v.model && v.model.id, prevId = v.model && v.model.prev && v.model.prev.id, via = log.filter(e => e.ref === id).map(e => e.id);
+    const fotoId = v.photo && v.photo.id, audioId = v.audio && v.audio.id, modId = v.model && v.model.id, prevId = v.model && v.model.prev && v.model.prev.id, vidId = v.video && v.video.id, vprevId = v.video && v.video.prev && v.video.prev.id, via = log.filter(e => e.ref === id).map(e => e.id);
     const riga = { id: uuid(), at: adesso, tzMin: fusoOra(), author: autore, action: "elimina-per-sempre", kind: tipoRiga(v), ref: "", summary: v.kind === "memory" ? "Ricordo eliminato per sempre" : "Voce eliminata per sempre", dettagli: [], prima: null, dopo: null };
     if (v.demo) riga.demo = true;
-    await scrivi(["voci", "log", "foto", "audio", "modelli"], o => { o.voci.put(t); via.forEach(i => o.log.delete(i)); o.log.put(riga); if (fotoId) o.foto.delete(fotoId); if (audioId) o.audio.delete(audioId); if (modId) o.modelli.delete(modId); if (prevId) o.foto.delete(prevId); });
-    if (!db) { if (fotoId) fotoMem.delete(fotoId); if (audioId) audioMem.delete(audioId); if (modId) modMem.delete(modId); if (prevId) fotoMem.delete(prevId); }
+    await scrivi(["voci", "log", "foto", "audio", "modelli", "video"], o => { o.voci.put(t); via.forEach(i => o.log.delete(i)); o.log.put(riga); if (fotoId) o.foto.delete(fotoId); if (audioId) o.audio.delete(audioId); if (modId) o.modelli.delete(modId); if (prevId) o.foto.delete(prevId); if (vidId) o.video.delete(vidId); if (vprevId) o.foto.delete(vprevId); });
+    if (!db) { if (fotoId) fotoMem.delete(fotoId); if (audioId) audioMem.delete(audioId); if (modId) modMem.delete(modId); if (prevId) fotoMem.delete(prevId); if (vidId) videoMem.delete(vidId); if (vprevId) fotoMem.delete(vprevId); }
     voci = voci.filter(x => x.id !== id).concat([t]); log = log.filter(e => e.ref !== id).concat([riga]); avvisa(); return t;
   }
   async function foto(id) { if (!id) return null; return db ? uno("foto", id) : (fotoMem.get(id) || null); }
   async function audio(id) { if (!id) return null; return db ? uno("audio", id) : (audioMem.get(id) || null); }
   async function modello(id) { if (!id) return null; return db ? uno("modelli", id) : (modMem.get(id) || null); }
+  async function video(id) { if (!id) return null; return db ? uno("video", id) : (videoMem.get(id) || null); }
   let coda = Promise.resolve(); const inCorso = new Map();
   async function miniatura(id) {
     if (!id) return null; const rec = await foto(id); if (!rec) return null; if (rec.thumb) return rec.thumb; if (inCorso.has(id)) return inCorso.get(id);
@@ -160,6 +174,7 @@
         if (!Number.isInteger(v.tzMin) || typeof v.title !== "string" || typeof v.text !== "string") return false;
         if (v.title.length > M.MAX_TITOLO || v.text.length > M.MAX_TESTO) return false;
         if (v.audio != null && (typeof v.audio !== "object" || typeof v.audio.id !== "string")) return false;
+        if (v.video != null && (typeof v.video !== "object" || typeof v.video.id !== "string" || !v.video.prev || typeof v.video.prev.id !== "string")) return false;
         return M.elementiRicordo(v).length > 0;
       }
       if (!Number.isInteger(v.amountEUR) || v.amountEUR <= 0) return false;
@@ -173,7 +188,7 @@
     if (!obj || obj.app !== FORMATO || !Array.isArray(obj.voci) || !Array.isArray(obj.log)) throw new Error("Il file non è un backup di questa app");
     const buone = obj.voci.filter(vocePlausibile), scartate = obj.voci.length - buone.length;
     const u = M.unisci(voci, buone), purgate = new Set(u.voci.filter(v => v.purged).map(v => v.id));   // eliminate per sempre: spariscono anche foto, audio e cronologia (qui e da qualsiasi backup o sincronizzazione che le riporti)
-    const daTogliere = voci.filter(v => purgate.has(v.id) && !v.purged), fotoVia = daTogliere.flatMap(v => [v.photo && v.photo.id, v.model && v.model.prev && v.model.prev.id]).filter(Boolean), modelloVia = daTogliere.map(v => v.model && v.model.id).filter(Boolean), audioVia = daTogliere.map(v => v.audio && v.audio.id).filter(Boolean), logVia = log.filter(e => purgate.has(e.ref)).map(e => e.id);
+    const daTogliere = voci.filter(v => purgate.has(v.id) && !v.purged), fotoVia = daTogliere.flatMap(v => [v.photo && v.photo.id, v.model && v.model.prev && v.model.prev.id, v.video && v.video.prev && v.video.prev.id]).filter(Boolean), modelloVia = daTogliere.map(v => v.model && v.model.id).filter(Boolean), videoVia = daTogliere.map(v => v.video && v.video.id).filter(Boolean), audioVia = daTogliere.map(v => v.audio && v.audio.id).filter(Boolean), logVia = log.filter(e => purgate.has(e.ref)).map(e => e.id);
     const l = M.unisciLog(log.filter(e => !purgate.has(e.ref)), obj.log.filter(e => e && typeof e.id === "string" && Number.isFinite(e.at) && !purgate.has(e.ref)));
     const nuoveImp = { ...imp };
     for (const [k, v] of Object.entries(obj.impostazioni || {})) if (!nuoveImp[k] || (v.updatedAt || 0) > (nuoveImp[k].updatedAt || 0)) nuoveImp[k] = v;
@@ -197,24 +212,34 @@
       if (!ok) { modelliScartati++; continue; }
       if (!haveM.has(m.id)) { haveM.add(m.id); modelliNuovi.push({ id: m.id, buf, tipo: m.tipo, nome: String(m.nome || "").slice(0, 40), bytes: buf.byteLength, at: m.at || Date.now(), by: m.by, ref: m.ref }); }
     }
-    await scrivi(["voci", "log", "meta", "foto", "audio", "modelli"], o => { logVia.forEach(i => o.log.delete(i)); fotoVia.forEach(i => o.foto.delete(i)); audioVia.forEach(i => o.audio.delete(i)); modelloVia.forEach(i => o.modelli.delete(i)); modelliNuovi.forEach(m => o.modelli.put(m)); u.voci.forEach(v => o.voci.put(v)); l.log.forEach(e => o.log.put(e)); Object.entries(nuoveImp).forEach(([k, v]) => o.meta.put({ k, v })); fotoNuove.forEach(f => o.foto.put(f)); audioNuovi.forEach(a => o.audio.put(a)); });
-    if (!db) { fotoVia.forEach(i => fotoMem.delete(i)); audioVia.forEach(i => audioMem.delete(i)); modelloVia.forEach(i => modMem.delete(i)); modelliNuovi.forEach(m => modMem.set(m.id, m)); fotoNuove.forEach(f => fotoMem.set(f.id, f)); audioNuovi.forEach(a => audioMem.set(a.id, a)); }
+    const haveV = new Set(db ? await chiavi("video") : [...videoMem.keys()]);
+    const arrV = Array.isArray(obj.video) ? obj.video : [], videoNuovi = []; let videoScartati = 0;           // i video arrivano solo dalla sincronizzazione (mai dal backup: pesano troppo)
+    for (const x of arrV) {
+      const buf = x ? toBuf(x.buf) : null;
+      const ok = x && typeof x.id === "string" && x.id && !purgate.has(x.ref) && buf && buf.byteLength > 0 && buf.byteLength <= MAX_VIDEO && typeof x.mime === "string" && x.mime.startsWith("video/") && Number.isFinite(x.dur) && x.dur >= 0 && Number.isFinite(x.w) && Number.isFinite(x.h);
+      if (!ok) { videoScartati++; continue; }
+      if (!haveV.has(x.id)) { haveV.add(x.id); videoNuovi.push({ id: x.id, buf, mime: String(x.mime).slice(0, 40), dur: x.dur, w: x.w, h: x.h, bytes: buf.byteLength, at: x.at || Date.now(), by: x.by, ref: x.ref }); }
+    }
+    await scrivi(["voci", "log", "meta", "foto", "audio", "modelli", "video"], o => { videoVia.forEach(i => o.video.delete(i)); videoNuovi.forEach(m => o.video.put(m)); logVia.forEach(i => o.log.delete(i)); fotoVia.forEach(i => o.foto.delete(i)); audioVia.forEach(i => o.audio.delete(i)); modelloVia.forEach(i => o.modelli.delete(i)); modelliNuovi.forEach(m => o.modelli.put(m)); u.voci.forEach(v => o.voci.put(v)); l.log.forEach(e => o.log.put(e)); Object.entries(nuoveImp).forEach(([k, v]) => o.meta.put({ k, v })); fotoNuove.forEach(f => o.foto.put(f)); audioNuovi.forEach(a => o.audio.put(a)); });
+    if (!db) { videoVia.forEach(i => videoMem.delete(i)); videoNuovi.forEach(m => videoMem.set(m.id, m)); fotoVia.forEach(i => fotoMem.delete(i)); audioVia.forEach(i => audioMem.delete(i)); modelloVia.forEach(i => modMem.delete(i)); modelliNuovi.forEach(m => modMem.set(m.id, m)); fotoNuove.forEach(f => fotoMem.set(f.id, f)); audioNuovi.forEach(a => audioMem.set(a.id, a)); }
     voci = u.voci; log = l.log; imp = nuoveImp; avvisa();
     const mancanti = voci.filter(v => v.photo && v.photo.id && !v.deleted && !haveIds.has(v.photo.id)).length;
     const audioMancanti = voci.filter(v => v.audio && v.audio.id && !v.deleted && !haveA.has(v.audio.id)).length;
     const modelliMancanti = voci.filter(v => v.model && v.model.id && !v.deleted && !haveM.has(v.model.id)).length;
-    return { nuove: u.nuove, aggiornate: u.aggiornate, scartate, logNuovi: l.nuovi, foto: fotoNuove.length, fotoScartate, fotoMancanti: mancanti, audio: audioNuovi.length, audioScartati, audioMancanti, modelli: modelliNuovi.length, modelliScartati, modelliMancanti };
+    const videoMancanti = voci.filter(v => v.video && v.video.id && !v.deleted && !haveV.has(v.video.id)).length;
+    return { nuove: u.nuove, aggiornate: u.aggiornate, scartate, logNuovi: l.nuovi, foto: fotoNuove.length, fotoScartate, fotoMancanti: mancanti, audio: audioNuovi.length, audioScartati, audioMancanti, modelli: modelliNuovi.length, modelliScartati, modelliMancanti, video: videoNuovi.length, videoScartati, videoMancanti };
   }
   async function rimuoviDemo() {
     const idv = voci.filter(v => v.demo).map(v => v.id), idl = log.filter(e => e.demo).map(e => e.id);
     await scrivi(["voci", "log"], o => { idv.forEach(i => o.voci.delete(i)); idl.forEach(i => o.log.delete(i)); });
     voci = voci.filter(v => !v.demo); log = log.filter(e => !e.demo); avvisa(); return idv.length;
   }
-  async function azzera() { await scrivi(["voci", "log", "meta", "foto", "audio", "modelli"], o => { o.voci.clear(); o.log.clear(); o.meta.clear(); o.foto.clear(); o.audio.clear(); o.modelli.clear(); }); fotoMem.clear(); audioMem.clear(); modMem.clear(); voci = []; log = []; imp = {}; avvisa(); }
+  async function azzera() { await scrivi(["voci", "log", "meta", "foto", "audio", "modelli", "video"], o => { o.voci.clear(); o.log.clear(); o.meta.clear(); o.foto.clear(); o.audio.clear(); o.modelli.clear(); o.video.clear(); }); fotoMem.clear(); audioMem.clear(); modMem.clear(); videoMem.clear(); voci = []; log = []; imp = {}; avvisa(); }
+  async function contaVideo() { return db ? (await chiavi("video")).length : videoMem.size; }
   async function contaFoto() { return db ? (await chiavi("foto")).length : fotoMem.size; }
   async function contaModelli() { return db ? (await chiavi("modelli")).length : modMem.size; }
   async function contaAudio() { return db ? (await chiavi("audio")).length : audioMem.size; }
-  root.Dati = { FORMATO, impTutte: () => clona(imp), init, uuid, salva, foto, audio, modello, miniatura, contaFoto, contaAudio, contaModelli, MAX_MODELLO, impostaK, esporta, importa, rimuoviDemo, azzera, eliminaPerSempre,
+  root.Dati = { FORMATO, impTutte: () => clona(imp), init, uuid, salva, foto, audio, modello, miniatura, contaFoto, contaAudio, contaModelli, contaVideo, video, MAX_MODELLO, MAX_VIDEO, impostaK, esporta, importa, rimuoviDemo, azzera, eliminaPerSempre,
     voci: () => voci, conti: () => voci.filter(v => v.kind !== "memory" && !v.purged), ricordi: () => voci.filter(v => v.kind === "memory" && !v.purged),
     log: () => log, imp: k => imp[k] ? imp[k].valore : undefined, impInfo: k => imp[k] || null,
     onChange: f => ascoltatori.push(f), get persistente() { return persistente; }, get pronto() { return pronto; } };
