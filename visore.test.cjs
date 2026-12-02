@@ -24,7 +24,7 @@ test("visore 3D: la pagina valida il file (GLB, peso), mostra errori chiari, lib
   for (const n of [...ui.matchAll(/ic\("([a-z0-9]+)"\)/g)].map(x => x[1])) assert.ok(simboli.has(n), "manca l'icona " + n);
   for (const a of ["inquadra", "gira", "luce", "ruota", "info"]) assert.ok(ui.includes(`data-v3="${a}"`), a);
   for (const r of [/\.pagina\.pg-3d\{display:flex/, /\.v3-canvas\{[^}]*touch-action:none/, /\.v3-bar button\{[^}]*min-height:56px/]) assert.match(css, r);
-  const sp = src("spese.js"); assert.match(sp, /data-az="v3-prova"/); assert.match(sp, /data-v3-file/); assert.match(sp, /Visore3DUI\.apriFile\(lista\)/); assert.match(sp, /data-v3-file multiple/); assert.ok(!/<input[^>]*data-v3-file[^>]*accept/.test(sp), "senza accept: su iPhone nasconderebbe i file GLB");
+  const sp = src("spese.js"); assert.ok(!sp.includes('data-az="v3-prova"'), "il modello d'esempio non e' piu' un comando"); assert.match(sp, /data-v3-file/); assert.match(sp, /Visore3DUI\.apriFile\(lista\)/); assert.match(sp, /data-v3-file multiple/); assert.ok(!/<input[^>]*data-v3-file[^>]*accept/.test(sp), "senza accept: su iPhone nasconderebbe i file GLB");
 });
 
 test("visore 3D: l'avviso «Girato di 90°» sta dentro l'area del modello (non copre il titolo e il tasto di chiusura)", () => {
@@ -78,8 +78,8 @@ test("visore 3D, vista «Dentro»: punto fisso con visuale a sfera, tocco per an
   assert.ok(!/XMLHttpRequest|WebSocket/.test(js));
   for (const k of ['data-v3="fuori"', 'data-v3="dentro"', 'data-v3="giro"', 'data-joy="m"', 'data-joy="g"', "toggleGiro", "function impostaVista", "resetJoy", "apriFile(scelta, opz)"]) assert.ok(ui.includes(k), "pagina senza " + k);
   assert.match(ui, /v\.giroscopio\(\)\.then/, "il giroscopio parte direttamente dal tocco"); assert.ok(!/await[^\n]*giroscopio/.test(ui), "nessuna attesa prima di chiedere il permesso");
-  for (const r of [/\.v3-vista\{position:absolute/, /\.v3-vista button\{[^}]*min-height:44px/, /\.v3-joy\{[^}]*width:116px[^}]*touch-action:none/, /\.v3-knob\{/, /\.v3-hint\.alto\{/, /\.v3-bar button\[hidden\]\{display:none\}/]) assert.match(css, r);
-  const ix = fs.readFileSync(A + "index.html", "utf8"); assert.ok(ix.includes('id="i-telefono"'), "icona del giroscopio");
+  for (const r of [/\.v3-vista\{position:absolute/, /\.v3-vista button\{[^}]*min-height:44px/, /\.v3-joy\{[^}]*width:var\(--v3-j\)[^}]*touch-action:none/, /\.v3-knob\{/, /\.v3-hint\.alto\{/, /\.v3-bar button\[hidden\]\{display:none\}/]) assert.match(css, r);
+  const ix = fs.readFileSync(A + "index.html", "utf8"); assert.ok(ix.includes('id="i-giro"') && ui.includes('ic("giro")') && !ui.includes('ic("telefono")'), "icona del giroscopio");
 });
 
 test("v52 modelli 3D nei ricordi: scheda «Modello» nel form, anteprima nella lista (stesso spazio della foto), «Apri» e «Scarica» solo nella scheda del ricordo, mai nell'elenco", () => {
@@ -111,7 +111,7 @@ test("v55 visore «Dentro»: joystick senza scritte (icone al centro, piu' trasp
   assert.ok(ui.includes('ic("muovi")') && ui.includes('ic("guarda")') && ix.includes('id="i-muovi"') && ix.includes('id="i-guarda"'), "icone dei joystick");
   assert.ok(!/\.v3-joy span\{/.test(css), "nessuno stile per le scritte"); assert.match(css, /\.v3-joy\{[^}]*opacity:\.65/); assert.match(css, /\.v3-knob\{[^}]*background:rgba\(243,240,232,\.55\)/);
   for (const k of ["data-v3-rot", "v.altezza(", 'e.key !== "ArrowUp"', "setPointerCapture"]) assert.ok(ui.includes(k), "rotella: manca " + k);
-  assert.match(css, /\.v3-rot\{[^}]*touch-action:none/); assert.match(css, /\.v3-rot\{[^}]*width:46px/); assert.ok(js.includes("altezza"), "il motore ha altezza()");
+  assert.match(css, /\.v3-rot\{[^}]*touch-action:none/); assert.match(css, /\.v3-rot\{[^}]*left:50%/); assert.ok(js.includes("altezza"), "il motore ha altezza()");
 });
 test("v55 stanza o oggetto: il motore classifica il modello (superfici verso l'interno = stanza, si parte da dentro; altrimenti da fuori); la pagina lo usa se non c'e' una scelta esplicita", () => {
   const ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), js = fs.readFileSync(A + "visore3d.js", "utf8"), d = fs.readFileSync(A + "diario.js", "utf8");

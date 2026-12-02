@@ -172,7 +172,7 @@ test("note informative: l'avviso delle tappe e le note delle Impostazioni stanno
   assert.ok(!/\(\?<[=!]/.test(app + s), "lookbehind nelle espressioni regolari: non funziona sugli iPhone piu' vecchi");
   const j = s.indexOf("function paginaImpostazioni"), imp = s.slice(j, s.indexOf("apri(html, el => {", j));
   assert.ok(!imp.includes('class="nota nota-m"') && !imp.includes('class="avv-p"')); assert.ok((imp.match(/infoBtn\(/g) || []).length >= 5);
-  for (const k of ["Ogni modifica porta il nome", "È il cambio unico", "Serve per la stima del totale", "Serve alla previsione", "Quando c’è la rete", "I dati restano sempre su questo telefono", "Servono per provare l’app"]) assert.ok(imp.includes(k), k + ": testo perso");
+  for (const k of ["Ogni modifica porta il nome", "È il cambio unico", "Serve per la stima del totale", "Serve alla previsione", "Quando c’è la rete", "I dati restano sempre su questo telefono"]) assert.ok(imp.includes(k), k + ": testo perso");
   assert.ok(s.includes("Questo telefono non permette di salvare i dati") && /const avv = D\.persistente \? "" : `<p class="avv-p">/.test(s), "l'avviso di salvataggio non attivo deve restare visibile");
   for (const k of [".info-b{", ".modale{", ".modale-c{", ".modale-b{", "body.blocca-m{"]) assert.ok(css.includes(k), k);
   assert.match(css, /\.info-b\{[^}]*width:44px;height:44px/); assert.ok(s.includes("chiudiInfo(true); }") && s.includes('key === "Escape"') && s.includes('aria-modal') && s.includes("apriInfo(d, b)") && s.includes("modaleFuoco = da || document.activeElement"));

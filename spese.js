@@ -880,17 +880,25 @@ function paginaFiltri() {
     if (b.dataset.az === "applica") { S.filtro = { persona: $("[data-f=persona]", el).value, cat: $("[data-f=cat]", el).value }; S.limite = 30; S.tab = "spese"; chiudi(el); render(); }
   }));
 }
+/* Registro delle modifiche: testata fissa con i due filtri affiancati; ogni riga ha il titolo dell'azione, poi persona · tipo · data breve, poi i dettagli rientrati */
+const TIPO_REG = { spesa: "Spesa", rimborso: "Rimborso", ricordo: "Ricordo", impostazione: "Impostazione" };
+const quandoBreve = (ms, tzMin) => `${M.fmtGiornoBreve(M.giornoChiave(ms, tzMin))}, ${M.fmtOra(ms, tzMin)}`;
+const rigaRegistro = e => {
+  const titolo = e.summary || `${nome(e.author)} ${frase(e.action, e.kind === "ricordo")}`, det = (e.dettagli || []).filter(Boolean);
+  return `<div class="rm-r"><b class="rm-t">${esc(titolo)}</b><span class="rm-m">${esc(nome(e.author))} · ${esc(TIPO_REG[e.kind] || e.kind)} · ${esc(quandoBreve(e.at, e.tzMin))}</span>${det.map(d => `<span class="rm-d">${esc(d)}</span>`).join("")}</div>`;
+};
 function paginaRegistro() {
   const st = { p: "", t: "" }, N = 60; let lim = N;
-  const html = `${topBar("Registro delle modifiche")}<div class="forma">
-    <label class="campo sel"><span>Persona</span><select data-f="p"><option value="">Tutte</option>${M.IDS.map(p => `<option value="${p}">${esc(nome(p))}</option>`).join("")}</select></label>
-    <label class="campo sel"><span>Tipo</span><select data-f="t"><option value="">Tutti</option><option value="spesa">Spese</option><option value="rimborso">Rimborsi</option><option value="ricordo">Ricordi</option><option value="impostazione">Impostazioni</option></select></label>
-    <div data-lista></div></div>`;
+  const html = `<div class="pg-head">${topBar("Registro")}<div class="rm-f">
+      <select data-f="p" aria-label="Filtra per persona"><option value="">Chiunque</option>${M.IDS.map(p => `<option value="${p}">${esc(nome(p))}</option>`).join("")}</select>
+      <select data-f="t" aria-label="Filtra per tipo"><option value="">Ogni tipo</option><option value="spesa">Spese</option><option value="rimborso">Rimborsi</option><option value="ricordo">Ricordi</option><option value="impostazione">Impostazioni</option></select></div></div>
+    <p class="rm-c" data-conta role="status"></p><div class="rm-l" data-lista></div>`;
   apri(html, el => {
     const disegna = () => {
       const l = D.log().filter(e => (!st.p || e.author === st.p) && (!st.t || e.kind === st.t)).sort((a, b) => b.at - a.at);
-      $("[data-lista]", el).innerHTML = (l.length ? l.slice(0, lim).map(e => `<div class="cr"><b>${esc(nome(e.author))} · ${esc(e.action)} · ${esc(e.kind)}</b><span class="sec">${esc(quandoTxt(e.at, e.tzMin))}</span><span>${esc(e.summary)}</span>${(e.dettagli || []).map(d => `<span class="dt">${esc(d)}</span>`).join("")}</div>`).join("") : `<div class="vuoto"><p>Nessuna voce nel registro.</p></div>`) +
-        (l.length > lim ? `<button type="button" class="btn s piu-b" data-az="altre-r">Mostra altre ${l.length - lim}</button>` : "");
+      $("[data-conta]", el).textContent = l.length ? `${l.length} ${l.length === 1 ? "voce" : "voci"}, dalla più recente` : "";
+      $("[data-lista]", el).innerHTML = (l.length ? l.slice(0, lim).map(rigaRegistro).join("") : `<div class="vuoto"><p>Nessuna voce nel registro.</p></div>`) +
+        (l.length > lim ? `<button type="button" class="btn s piu-b" data-az="altre-r">Mostra altre ${Math.min(N, l.length - lim)}</button>` : "");
     };
     disegna();
     el.addEventListener("change", e => { if (e.target.dataset.f) { st[e.target.dataset.f] = e.target.value; lim = N; disegna(); } });
@@ -921,13 +929,9 @@ function paginaImpostazioni() {
       <button type="button" class="btn s piu-b" data-az="csv">Esporta i dati in CSV</button>
       <button type="button" class="btn s piu-b" data-az="backup">Esporta il backup completo</button>
       <label class="btn s piu-b" for="imp-file">Importa un backup</label><input class="sr" type="file" id="imp-file" accept=".json,application/json,text/plain">
-      <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix">06</span>Dati d’esempio${infoBtn("Dati d’esempio", ["Servono per provare l’app: non vengono sincronizzati e si tolgono tutti insieme."])}</h2><div class="campi">
-      <button type="button" class="btn s piu-b" data-az="demo">Inserisci spese d’esempio</button>
-      <button type="button" class="btn s piu-b" data-az="demo-ric">Inserisci ricordi d’esempio</button>
+      <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section>
-    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">07</span>Modelli 3D${infoBtn("Modelli 3D", [["Che file", "GLB (il più comodo), oppure OBJ, oppure PLY, oppure uno ZIP con dentro il modello."], ["OBJ", "Scegli insieme tutti i file della scansione: il .obj, il .mtl e le immagini (.jpg o .png). Senza le immagini il modello si vede senza colori."], ["Privacy", "Il file resta sul telefono: non viene caricato da nessuna parte."]])}</h2><div class="campi">
-      <button type="button" class="btn s piu-b" data-az="v3-prova">${ic("cubo")}Apri il modello d’esempio</button>
+    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">06</span>Modelli 3D${infoBtn("Modelli 3D", [["Che file", "GLB (il più comodo), oppure OBJ, oppure PLY, oppure uno ZIP con dentro il modello."], ["OBJ", "Scegli insieme tutti i file della scansione: il .obj, il .mtl e le immagini (.jpg o .png). Senza le immagini il modello si vede senza colori."], ["Privacy", "Il file resta sul telefono: non viene caricato da nessuna parte."]])}</h2><div class="campi">
       <label class="btn s piu-b" for="v3-file">${ic("cartella")}Apri un modello dal telefono</label><input class="sr" type="file" id="v3-file" data-v3-file multiple></div></section>` : ""}</div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {
@@ -958,9 +962,6 @@ function paginaImpostazioni() {
         if (az === "registro") paginaRegistro();
         else if (az === "csv") { const r = await condividi([["spese", M.csvSpese(D.voci().filter(v => !v.purged))], ["rimborsi", M.csvRimborsi(D.voci().filter(v => !v.purged))], ["saldi", M.csvSaldi(D.voci().filter(v => !v.purged))], ["registro", M.csvLog(D.log())], ["ricordi", M.csvRicordi(D.ricordi())]].map(([n, t]) => ({ nome: `capodanno-in-india-${n}-${data}.csv`, testo: "\ufeff" + t, tipo: "text/csv" }))); if (r !== "annullato") toast("Esportazione pronta."); }
         else if (az === "backup") { const r = await condividi([{ nome: `capodanno-in-india-backup-${chi() || "x"}-${data}.json`, testo: JSON.stringify(await D.esporta()), tipo: "application/json" }]); if (r !== "annullato") toast("Backup pronto."); }
-        else if (az === "demo") { const n = await inserisciDemo(); toast(n ? `Inserite ${n} voci d’esempio.` : "Le voci d’esempio ci sono già."); chiudi(el); }
-        else if (az === "v3-prova") { if (window.Visore3DUI) Visore3DUI.apriProva(); }
-        else if (az === "demo-ric") { const n = await inserisciRicordiDemo(); toast(n ? `Inseriti ${n} ricordi d’esempio.` : "I ricordi d’esempio ci sono già."); chiudi(el); }
         else if (az === "demo-via") { const n = await D.rimuoviDemo(); toast(`Rimossi ${n} dati d’esempio.`); chiudi(el); }
       } catch (err) { console.log(err); toast("Operazione non riuscita: " + (err.message || err), true); }
     });

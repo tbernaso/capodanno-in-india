@@ -92,7 +92,7 @@ function setup(el, o, titolo) {
   const vistaOra = () => (v && v.stato().vista) || "fuori";
   function resetJoy() { joys.forEach(j => { j.querySelector(".v3-knob").style.transform = ""; j._id = null; j.classList.remove("att"); }); if (v) { v.joy("m", 0, 0); v.joy("g", 0, 0); } }
   function uiVista(d) {
-    el.classList.toggle("dentro", d); q("[data-v3-joys]").hidden = !d; q("[data-v3-rot]").hidden = !d;
+    el.classList.toggle("dentro", d); q("[data-v3-joys]").hidden = !d; q("[data-v3-rot]").hidden = !d; q("[data-v3-zoom]").hidden = !d;
     el.querySelectorAll("[data-v3-vista] button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.v3 === "dentro") === d)));
     q("[data-v3=gira]").hidden = d; const g = q("[data-v3=giro]"); g.hidden = !d; g.setAttribute("aria-pressed", "false");
     q("[data-v3-inq]").textContent = d ? "Inizio" : "Inquadra"; hint.classList.toggle("alto", d); resetJoy();
@@ -119,6 +119,13 @@ function setup(el, o, titolo) {
   const rotFine = e => { if (e.pointerId !== rId) return; rId = null; rot.classList.remove("att"); };
   rot.addEventListener("pointerup", rotFine); rot.addEventListener("pointercancel", rotFine); rot.addEventListener("lostpointercapture", rotFine);
   rot.addEventListener("keydown", e => { if (!v || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return; e.preventDefault(); v.altezza((e.key === "ArrowUp" ? 1 : -1) * 0.04); });
+  /* rotella dell'obiettivo (sopra il joystick di destra): a sinistra grandangolo, a destra zoom; le tacche scorrono col dito */
+  const zm = q("[data-v3-zoom]"), zmT = zm.querySelector(".v3-zoom-t"); let zId = null, zX = 0, zOff = 0;
+  zm.addEventListener("pointerdown", e => { if (zId != null) return; zId = e.pointerId; zX = e.clientX; try { zm.setPointerCapture(e.pointerId); } catch {} zm.classList.add("att"); nascondiHint(); e.preventDefault(); });
+  zm.addEventListener("pointermove", e => { if (e.pointerId !== zId || !v) return; const dx = e.clientX - zX; zX = e.clientX; v.zoom(dx / (zm.clientWidth * 1.7)); /* tutta la rotella = circa un terzo del campo visivo */ zOff = (zOff + dx) % 14; zmT.style.backgroundPosition = `${zOff}px 0`; });
+  const zmFine = e => { if (e.pointerId !== zId) return; zId = null; zm.classList.remove("att"); };
+  zm.addEventListener("pointerup", zmFine); zm.addEventListener("pointercancel", zmFine); zm.addEventListener("lostpointercapture", zmFine);
+  zm.addEventListener("keydown", e => { if (!v || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return; e.preventDefault(); v.zoom((e.key === "ArrowRight" ? 1 : -1) * 0.08); });
   const abilita = on => el.querySelectorAll(".v3-bar button").forEach(b => { b.disabled = !on; });
   function mostra(tipo, testo, az) {
     stato.hidden = false; stato.className = "v3-stato " + tipo; stato.setAttribute("role", tipo === "errore" ? "alert" : "status");
@@ -173,11 +180,12 @@ function apriVisore(o) {
   const html = `${topBar(titolo)}<div class="v3-stage" data-v3-stage><div class="v3-stato" data-v3-stato role="status"></div><p class="v3-hint" data-v3-hint role="status" hidden>Trascina per girare · pizzica per ingrandire</p>
     <div class="v3-vista" data-v3-vista role="group" aria-label="Come guardare il modello" hidden><button type="button" data-v3="fuori" aria-pressed="true">Fuori</button><button type="button" data-v3="dentro" aria-pressed="false">Dentro</button></div>
     <div class="v3-joys" data-v3-joys hidden><div class="v3-joy" data-joy="m" role="application" aria-label="Joystick per muoverti nella stanza"><i class="v3-knob">${ic("muovi")}</i></div><div class="v3-joy" data-joy="g" role="application" aria-label="Joystick per guardarti intorno"><i class="v3-knob">${ic("guarda")}</i></div></div>
-    <div class="v3-rot" data-v3-rot role="application" aria-label="Altezza del punto di vista: trascina su o giu" tabindex="0" hidden>${ic("su")}<i class="v3-rot-t"></i>${ic("giu")}</div></div>
+    <div class="v3-rot" data-v3-rot role="application" aria-label="Altezza del punto di vista: trascina su o giu" tabindex="0" hidden>${ic("su")}<i class="v3-rot-t"></i>${ic("giu")}</div>
+    <div class="v3-zoom" data-v3-zoom role="application" aria-label="Obiettivo: trascina a sinistra per il grandangolo, a destra per lo zoom" tabindex="0" hidden>${ic("meno")}<i class="v3-zoom-t"></i>${ic("piu")}</div></div>
     <div class="v3-bar" role="toolbar" aria-label="Controlli del modello">
     <button type="button" data-v3="inquadra" disabled>${ic("inquadra")}<span data-v3-inq>Inquadra</span></button>
     <button type="button" data-v3="gira" aria-pressed="false" disabled>${ic("orbita")}<span>Gira</span></button>
-    <button type="button" data-v3="giro" aria-pressed="false" disabled hidden>${ic("telefono")}<span>Giroscopio</span></button>
+    <button type="button" data-v3="giro" aria-pressed="false" disabled hidden>${ic("giro")}<span>Giroscopio</span></button>
     <button type="button" data-v3="luce" aria-pressed="false" disabled>${ic("lampadina")}<span data-v3-luce>Con luce</span></button>
     <button type="button" data-v3="ruota" disabled>${ic("ruota90")}<span>Raddrizza</span></button>
     <button type="button" data-v3="info" disabled>${ic("info")}<span>Info</span></button></div>`;

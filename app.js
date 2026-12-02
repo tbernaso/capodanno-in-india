@@ -517,4 +517,23 @@ document.addEventListener("riservato", () => { if (state.sez === "piano" && stat
 requestAnimationFrame(tick);
 
 try { const o = screen.orientation; if (o && o.lock) o.lock("portrait").catch(() => {}); } catch (e) {}   // dove il sistema lo permette (Android); su iPhone il sito non puo' bloccare la rotazione
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
+/* aggiornamenti: la nuova versione si scarica da sola in sottofondo e aspetta; parte quando tocchi «Aggiorna» (o alla prossima apertura dell'app).
+   Il pulsante guarda SEMPRE la versione in attesa in quel momento (se nel frattempo ne e' arrivata una piu' nuova, parte quella). */
+let aggiornaOra = false;
+function barraAggiorna(reg) {
+  if ($(".agg-bar")) return; const el = document.createElement("div"); el.className = "agg-bar"; el.setAttribute("role", "status");
+  el.innerHTML = `<span>Aggiornamento pronto</span><button type="button">Aggiorna</button>`; document.body.appendChild(el);
+  $("button", el).addEventListener("click", () => {
+    const w = reg.waiting; if (!w) { location.reload(); return; }
+    $("button", el).disabled = true; $("span", el).textContent = "Aggiorno…"; aggiornaOra = true; w.postMessage("salta"); setTimeout(() => location.reload(), 4000);
+  });
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    const attesa = () => { if (reg.waiting && navigator.serviceWorker.controller) barraAggiorna(reg); };
+    attesa();
+    reg.addEventListener("updatefound", () => { const w = reg.installing; if (w) w.addEventListener("statechange", () => { if (w.state === "installed") attesa(); }); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (aggiornaOra) location.reload(); });
+}
