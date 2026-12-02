@@ -65,8 +65,8 @@ window.GUIDA = {
     ],
     "verifica": "orari e regole di ingresso.",
     "coord": [
-     28.6507,
-     77.2334
+     28.65083,
+     77.23306
     ],
     "precisione": "alta",
     "foto": {
@@ -137,8 +137,8 @@ window.GUIDA = {
      }
     ],
     "coord": [
-     28.6562,
-     77.241
+     28.65625,
+     77.24096
     ],
     "precisione": "alta",
     "foto": {
@@ -174,8 +174,8 @@ window.GUIDA = {
     ],
     "verifica": "regole di ingresso.",
     "coord": [
-     28.6411,
-     77.2495
+     28.6405,
+     77.24933
     ],
     "precisione": "alta"
    },
@@ -199,8 +199,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "orari e regole di ingresso.",
     "coord": [
-     28.5535,
-     77.2588
+     28.55333,
+     77.25846
     ],
     "precisione": "alta"
    },
@@ -224,8 +224,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "regole di ingresso e se prestano un copricapo.",
     "coord": [
-     28.6264,
-     77.209
+     28.6267,
+     77.2089
     ],
     "precisione": "alta"
    },
@@ -249,8 +249,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "il nome del grande viale (Rajpath nella Lonely Planet, oggi Kartavya Path).",
     "coord": [
-     28.6129,
-     77.2295
+     28.61286,
+     77.22931
     ],
     "precisione": "alta"
    },
@@ -280,8 +280,8 @@ window.GUIDA = {
     ],
     "verifica": "il nome del viale (Rajpath nella Lonely Planet, oggi Kartavya Path) e gli edifici del Parlamento, che sono cambiati dopo l’edizione della guida.",
     "coord": [
-     28.6144,
-     77.1996
+     28.6143,
+     77.19937
     ],
     "precisione": "alta"
    },
@@ -311,8 +311,8 @@ window.GUIDA = {
     ],
     "verifica": "orari; la data d’inizio: 1193 per la Lonely Planet, 1199 per il programma dell’agenzia.",
     "coord": [
-     28.5245,
-     77.1855
+     28.52436,
+     77.18525
     ],
     "precisione": "alta",
     "foto": {
@@ -363,8 +363,8 @@ window.GUIDA = {
     ],
     "verifica": "orari; la data: «metà del XVI secolo» per la Lonely Planet, 1565 per il programma dell’agenzia.",
     "coord": [
-     28.5933,
-     77.2507
+     28.59326,
+     77.2506
     ],
     "precisione": "alta",
     "foto": {
@@ -419,8 +419,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "come arrivarci e a che ora conviene.",
     "coord": [
-     28.658,
-     77.219
+     28.65838,
+     77.22004
     ],
     "precisione": "media"
    },
@@ -488,8 +488,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     28.5931,
-     77.2197
+     28.593,
+     77.22
     ],
     "precisione": "alta",
     "foto": {
@@ -520,8 +520,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "orari e ingresso.",
     "coord": [
-     28.5733,
-     77.2093
+     28.5732,
+     77.2085
     ],
     "precisione": "alta"
    }
@@ -588,8 +588,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     26.9124,
-     70.9129
+     26.91272,
+     70.9126
     ],
     "precisione": "alta",
     "foto": {
@@ -631,10 +631,10 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     26.916,
-     70.9135
+     26.91619,
+     70.91474
     ],
-    "precisione": "media",
+    "precisione": "alta",
     "foto": {
      "src": "haveli-di-jaisalmer.jpg",
      "alt": "Gli haveli",
@@ -662,10 +662,10 @@ window.GUIDA = {
     "q": "Gadisar Lake, Jaisalmer",
     "curiosita": [],
     "coord": [
-     26.9084,
-     70.9155
+     26.90789,
+     70.92134
     ],
-    "precisione": "media",
+    "precisione": "alta",
     "foto": {
      "src": "gadi-sagar.jpg",
      "alt": "Gadi Sagar",
@@ -706,8 +706,8 @@ window.GUIDA = {
     ],
     "verifica": "dove si va e a che ora si parte.",
     "coord": [
-     26.829,
-     70.508
+     26.8286,
+     70.5147
     ],
     "precisione": "media",
     "foto": {
@@ -763,8 +763,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "distanza e orari.",
     "coord": [
-     26.953,
-     70.886
+     26.9624,
+     70.88023
     ],
     "precisione": "media",
     "foto": {
@@ -871,8 +871,8 @@ window.GUIDA = {
     ],
     "verifica": "orari e se si sale a piedi o in auto.",
     "coord": [
-     26.2978,
-     73.0183
+     26.29806,
+     73.01889
     ],
     "precisione": "alta",
     "foto": {
@@ -909,8 +909,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     26.3056,
-     73.0225
+     26.30389,
+     73.02528
     ],
     "precisione": "media"
    },
@@ -981,8 +981,8 @@ window.GUIDA = {
     ],
     "verifica": "orari e regole di ingresso.",
     "coord": [
-     25.1189,
-     73.4719
+     25.11574,
+     73.47283
     ],
     "precisione": "alta"
    },
@@ -1017,8 +1017,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     24.5764,
-     73.6835
+     24.576,
+     73.68
     ],
     "precisione": "alta",
     "foto": {
@@ -1054,8 +1054,8 @@ window.GUIDA = {
      }
     ],
     "coord": [
-     24.58,
-     73.6835
+     24.57983,
+     73.68386
     ],
     "precisione": "alta"
    },
@@ -1078,10 +1078,10 @@ window.GUIDA = {
     "q": "Saheliyon Ki Bari, Udaipur",
     "curiosita": [],
     "coord": [
-     24.6,
-     73.685
+     24.60278,
+     73.68528
     ],
-    "precisione": "media",
+    "precisione": "alta",
     "foto": {
      "src": "sahelion-ki-bari.jpg",
      "alt": "Sahelion-ki-Bari",
@@ -1177,10 +1177,10 @@ window.GUIDA = {
     ],
     "verifica": "orario di inizio.",
     "coord": [
-     24.5795,
-     73.6805
+     24.57967,
+     73.68004
     ],
-    "precisione": "media",
+    "precisione": "alta",
     "foto": {
      "src": "bagore-ki-haveli.jpg",
      "alt": "Bagore Ki Haveli",
@@ -1285,10 +1285,10 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "orari e come arrivarci.",
     "coord": [
-     24.579,
-     73.679
+     24.57751,
+     73.67788
     ],
-    "precisione": "media",
+    "precisione": "alta",
     "foto": {
      "src": "ambrai-ghat.jpg",
      "alt": "Ambrai Ghat",
@@ -1317,8 +1317,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "distanza dal centro.",
     "coord": [
-     24.599,
-     73.672
+     24.6,
+     73.67
     ],
     "precisione": "zona"
    }
@@ -1382,8 +1382,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     26.9855,
-     75.8513
+     26.9859,
+     75.8507
     ],
     "precisione": "alta",
     "foto": {
@@ -1453,8 +1453,8 @@ window.GUIDA = {
     "curiosita": [],
     "verifica": "orari.",
     "coord": [
-     26.9258,
-     75.8237
+     26.9255,
+     75.8236
     ],
     "precisione": "alta",
     "foto": {
@@ -1491,8 +1491,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     26.9247,
-     75.8246
+     26.92472,
+     75.82444
     ],
     "precisione": "alta",
     "foto": {
@@ -1560,8 +1560,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     27.094,
-     77.6679
+     27.09502,
+     77.66885
     ],
     "precisione": "alta",
     "foto": {
@@ -1744,8 +1744,8 @@ window.GUIDA = {
     ],
     "verifica": "orari e come arrivarci.",
     "coord": [
-     26.919,
-     75.86
+     26.91706,
+     75.85822
     ],
     "precisione": "media",
     "foto": {
@@ -1787,10 +1787,10 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     27.1925,
-     78.0317
+     27.1888,
+     78.0258
     ],
-    "precisione": "media"
+    "precisione": "alta"
    },
    {
     "id": "l-mehtab",
@@ -1818,10 +1818,10 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     27.18,
-     78.046
+     27.17972,
+     78.04194
     ],
-    "precisione": "media",
+    "precisione": "alta",
     "foto": {
      "src": "mehtab-bagh.jpg",
      "alt": "Mehtab Bagh",
@@ -1983,8 +1983,8 @@ window.GUIDA = {
      }
     ],
     "coord": [
-     25.307,
-     83.0104
+     25.30717,
+     83.01034
     ],
     "precisione": "alta",
     "foto": {
@@ -2022,8 +2022,8 @@ window.GUIDA = {
     ],
     "verifica": "orario di inizio.",
     "coord": [
-     25.307,
-     83.0104
+     25.30717,
+     83.01034
     ],
     "precisione": "alta",
     "foto": {
@@ -2055,8 +2055,8 @@ window.GUIDA = {
     "q": "Varanasi ghats boat ride",
     "curiosita": [],
     "coord": [
-     25.307,
-     83.0104
+     25.30717,
+     83.01034
     ],
     "precisione": "zona",
     "foto": {
@@ -2086,8 +2086,8 @@ window.GUIDA = {
     "q": "Varanasi yoga",
     "curiosita": [],
     "coord": [
-     25.2883,
-     83.0058
+     25.28865,
+     83.00676
     ],
     "precisione": "media"
    },
@@ -2121,8 +2121,8 @@ window.GUIDA = {
     ],
     "verifica": "distanza dall’hotel e a che ora è più vivo.",
     "coord": [
-     25.2883,
-     83.0058
+     25.28865,
+     83.00676
     ],
     "precisione": "alta"
    },
@@ -2194,8 +2194,8 @@ window.GUIDA = {
     ],
     "verifica": "distanza, orari e tempi di viaggio.",
     "coord": [
-     25.3809,
-     83.0243
+     25.3808,
+     83.0245
     ],
     "precisione": "alta",
     "foto": {

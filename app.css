@@ -999,3 +999,17 @@ body.blocca-m{overflow:hidden}
 .al-r .ic{display:grid;place-items:center;width:56px;height:56px;border-radius:12px;background:var(--fill);flex:none;color:var(--aink)}
 .al-r .ic .i{width:26px;height:26px}
 .al-r .btn.t{flex:none;width:auto;margin:0;min-height:var(--h-tap);padding:0 8px;justify-content:center;text-decoration:underline;text-underline-offset:4px}
+
+/* v67: orari e regole dei luoghi */
+.lg-pr{margin:0 0 6px}
+.lg-pr dt{margin-top:10px;font-size:var(--t-note);font-weight:700;color:var(--sec);text-transform:uppercase;letter-spacing:.04em}
+.lg-pr dd{margin:2px 0 0;font-size:var(--t-sec);line-height:1.4;overflow-wrap:anywhere}
+.lg-pr-r{margin:10px 0 0;padding-left:20px;font-size:var(--t-sec);line-height:1.4}
+.lg-pr-f{margin:10px 0 0}
+
+/* v68: hotel nel Kit */
+.kit-ind{display:block;margin-top:6px;font-size:var(--t-sec);line-height:1.35;opacity:.85;overflow-wrap:anywhere}
+.kit-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.kit-az .kit-lk{margin-top:2px}
+.kit-au{border:0;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.kit-hg .voc-hi{white-space:normal}

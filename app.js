@@ -178,13 +178,22 @@ function mappaLuogo(l) {
   const c = l.coord, M = window.Motore, g = c && M ? M.linkMappa(c[0], c[1], M.zoomLuogo(l)) : null;
   return g ? `<a class="btn s lg-m" href="${esc(g)}">${ic("posizione")}Apri in Guru Maps</a>` : "";
 }
+/* v67: orari, chiusure, extra e regole sulle date del programma (pratico-dati.js, per ora solo Delhi) */
+function praticoHtml(l) {
+  const p = window.PRATICO && window.PRATICO[l.id]; if (!p) return "";
+  const riga = (k, v) => v ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : "";
+  const extra = p.x && p.x.length ? `<dt>Extra a pagamento</dt><dd>${p.x.map(([v, inr]) => inr ? `${esc(v)}: circa ${esc(inr)} ₹` : `${esc(v)} <small>(prezzo non trovato)</small>`).join("<br>")}</dd>` : "";
+  const avv = p.a === false ? `<p class="lg-v">${ic("avviso", "g")}<span>Nelle date del programma potrebbe non essere visitabile (o solo in parte): leggi qui sotto e chiedi alla guida.</span></p>` : "";
+  const basso = p.c === "bassa" ? `<p class="lg-v">${ic("avviso", "g")}<span>Dato poco sicuro: ricontrollalo prima di contarci.</span></p>` : "";
+  return `<p class="lbl">Orari e regole</p>${avv}<dl class="lg-pr">${riga("Orario", p.o)}${riga("Chiusura settimanale", p.cs)}${riga("Da sapere", p.cp)}${riga("Prenotare", p.p)}${riga("Momento migliore", p.m)}${extra}${riga("Nota", p.n)}</dl>${p.r && p.r.length ? `<ul class="lg-pr-r">${p.r.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}${basso}<p class="nota lg-pr-f">Ricerca del 02.12.2026 su siti ufficiali: indicativo, può cambiare.</p>`;
+}
 function luogoHtml(l) {
   const gg = (l.giorni || []).map(([id, et]) => `<button type="button" class="lg-gg" data-giorno="${esc(id)}">${esc(et)}</button>`).join("");
   const sap = (l.sapere || []).map(s => `<li>${esc(s)}</li>`).join(""), org = ORIGINE[l.origine] || "Idea", v = eVisto(l.id);
   return `<div class="luogo${v ? " visto" : ""}" id="${esc(l.id)}" data-luogo="${esc(l.id)}" data-liv="${esc(l.livello)}" data-sig="${esc(sigRicordi(l.id))}">
     <button type="button" class="lg-ck" data-visto="${esc(l.id)}" role="checkbox" aria-checked="${v}" aria-label="Visto: ${esc(l.nome)}"><i>${ic("spunta", "g")}</i></button>
     <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}<span data-ricchip>${chipRicordo(l.id)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
-    <div class="lg-c"><div class="lg-ric" data-ric>${ricordoLuogoHtml(l)}</div><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
+    <div class="lg-c"><div class="lg-ric" data-ric>${ricordoLuogoHtml(l)}</div><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${praticoHtml(l)}${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
     ${mappaLuogo(l)}
     ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details></div>`;
 }
@@ -394,6 +403,12 @@ function paginaRicordoLuogo(l) {
     disegna(); aggiorna();
   });
 }
+/* «Mostra all'autista»: schermo pieno con l'indirizzo in hindi (e la frase «portami qui»), da far leggere a chi guida */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-kit-hi]"); if (!b || !window.UIKit) return;
+  const U = UIKit, hi = String(b.dataset.kitHi || "").split("\n"), ind = b.dataset.kitInd || "";
+  U.apri(`${U.topBar("Da mostrare")}<div class="voc-g kit-hg"><p class="voc-it">${esc(b.dataset.kitNome || "")}</p><p class="voc-hi l" lang="hi">${hi.map(r => esc(r)).join("<br>")}</p><p class="voc-pr">${esc(ind)}</p></div>`);
+});
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-lr]"); if (!b || b.closest(".pagina")) return; const az = b.dataset.lr;
   if (az === "nuovo" || az === "barra") { const l = luogoDaId(az === "barra" ? (b.closest(".ric-bar") || {}).dataset.luogo : b.dataset.lid); if (l) { nascondiBarra(); paginaRicordoLuogo(l); } }
@@ -435,10 +450,16 @@ if (window.Dati) { Dati.onChange(aggiornaVisti); Dati.init().then(() => { aggior
 
 const iconaSez = id => (P.kitIcone && P.kitIcone[id]) || "info";
 const segnoVoce = (sez, t, ex) => { const s = Motore.kitSegno(iconaSez(sez), Motore.kitIcona(sez, t, ex, iconaSez(sez))); return s ? `<i class="kit-v">${ic(s)}</i>` : `<i class="kit-bar" aria-hidden="true"></i>`; };
+/* v68: hotel con indirizzo, telefono e frase da mostrare all'autista (i dati stanno in Supabase, riga «k-hotel»: qui non c'e' niente di privato) */
+const hotelHtml = ex => {
+  if (!ex || !ex.ind) return "";
+  const href = window.Sos && Sos.telHref ? Sos.telHref(ex.tel) : null, nomeH = String(ex.ind).split(",")[0];
+  return `<small class="kit-ind">${esc(ex.ind)}</small><div class="kit-az">${href ? `<a class="kit-lk" href="${esc(href)}">${ic("telefono")}Chiama</a>` : ""}${ex.hi ? `<button type="button" class="kit-lk kit-au" data-kit-hi="${esc(ex.hi)}" data-kit-nome="${esc(nomeH)}" data-kit-ind="${esc(ex.ind)}">${ic("persona")}Mostra all’autista</button>` : ""}</div>`;
+};
 const kitVoce = (sez, v) => {
   const t = v[0], d = v[1], ex = v[2] && typeof v[2] === "object" ? v[2] : {}, url = sez === "k-hotel" ? Motore.linkHotel(t, ex) : null;
   const et = ex.t ? `<em class="kit-et${ex.k === "av" ? " av" : ""}">${esc(ex.t)}</em>` : "";
-  return `<li>${segnoVoce(sez, t, ex)}<div>${et}<b>${esc(t)}</b><span>${esc(d)}</span>${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
+  return `<li>${segnoVoce(sez, t, ex)}<div>${et}<b>${esc(t)}</b><span>${esc(d)}</span>${sez === "k-hotel" ? hotelHtml(ex) : ""}${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
 };
 function kit() {
   const ris = (window.Sync && Sync.riservato) ? Sync.riservato() : {};
