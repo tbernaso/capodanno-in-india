@@ -84,7 +84,7 @@ function vai(sez) {
   document.dispatchEvent(new CustomEvent("sezione", { detail: sez }));
   scrollTo(0, 0);
 }
-document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => vai(b.dataset.sez)));
+document.querySelectorAll(".nav button[data-sez]").forEach(b => b.addEventListener("click", () => vai(b.dataset.sez)));
 
 /* ================= Piano ================= */
 const TEMA_DI = {}; P.tappe.forEach(t => TEMA_DI[t.id] = t.tema);

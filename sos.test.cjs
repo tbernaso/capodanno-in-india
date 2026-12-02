@@ -83,7 +83,7 @@ test("sos: flusso sull'archivio - la scheda si salva come impostazione «sos:<pe
 });
 test("sos: privacy e ospite - chiave fuori da «visto:», pulsante nascosto all'ospite, nessun dato personale nei file pubblici", () => {
   assert.ok(!"sos:giuditta".startsWith("visto:")); assert.ok(/impostazioni_leggi[\s\S]*k like 'visto:%'/.test(fs.readFileSync("/mnt/data/supabase-setup-v2.sql", "utf8")));
-  const js = src("sos.js"); assert.ok(js.includes("if (ospite() || !sbloccata())") && js.includes("fab.remove()")); assert.match(src("app.css"), /\.ospite \.sos-fab\{display:none\}/);
+  const js = src("sos.js"); assert.ok(js.includes("if (ospite() || !sbloccata())") && js.includes("fab.remove()") && js.includes('fab.className = "sos-nav"') && js.includes("nav.appendChild(fab)")); assert.match(src("app.css"), /\.ospite \.nav \.sos-nav\{display:none\}/);
   assert.ok(js.includes('"Scheda SOS di " + M.nome(id) + " aggiornata"') && !/summary.*(allergie|farmaci|polizza)/i.test(js.replace(/\/\*[\s\S]*?\*\//g, "")));
   for (const f of ["sos.js", "sos-dati.js"]) for (const no of ["Florence", "Fifu", "Ratan", "Karohi", "Harsoli", "Kaiser", "Taj Resort", "6E 7182", "AI2422", "AI137", "J236", "J257", "DA-INSERIRE"]) assert.ok(!src(f).includes(no), f + ": " + no);
 });

@@ -37,7 +37,7 @@ function mount(el) {
     <label class="campo"><span>Cerca</span><input data-q type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder=" " value="${esc(S.q)}"></label>
     <label class="campo sel"><span>Categoria</span><select data-cat>${opz}</select></label>
     <details class="leg-v"><summary>Come si legge la pronuncia</summary><ul>${V.LEGENDA.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>
-    <p class="nota nota-m"><a href="prova-voce.html">Prova la voce hindi del telefono (pagina temporanea)</a></p>
+    <p class="nota nota-m"><a href="prova-voce.html">Prova la voce hindi del telefono (pagina temporanea)</a><br><a href="prova-video.html">Prova la compressione dei video (pagina temporanea)</a></p>
     <div data-lista></div>`;
   lista();
   root.addEventListener("input", e => { if (e.target.matches("[data-q]")) { S.q = e.target.value; lista(); } });

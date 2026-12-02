@@ -109,8 +109,11 @@ test("meteo: quando le schermate vengono avvisate l'aggiornamento e' gia' finito
   await m.aggiorna(); assert.deepEqual(visto, [[false, true, ""]]);
   modo = "ko"; await m.aggiorna({ forza: true }); assert.equal(visto.length, 2); assert.equal(visto[1][0], false); assert.ok(visto[1][1], "le previsioni buone restano"); assert.ok(visto[1][2].length > 0);
 });
-test("utile: il messaggio in alto non finisce sotto il pulsante SOS (ma solo se il pulsante c'e')", () => {
-  assert.match(src("app.css"), /body:not\(\.ospite\) \.toast\{padding-right:calc\(var\(--h-tap\) \+ 12px\)\}/);
+test("sos: il tasto SOS e' nella barra in basso (quinta voce), non piu' un pulsante tondo che copre i comandi in alto", () => {
+  const css = src("app.css"), ap = src("app.js"), js = src("sos.js");
+  assert.ok(!/\.sos-fab|body:not\(\.ospite\) \.toast\{padding-right/.test(css) && !js.includes("sos-fab"), "il pulsante tondo e i suoi margini sono spariti");
+  assert.match(css, /\.nav \.sos-nav\{color:var\(--err\)/); assert.ok(ap.includes('.nav button[data-sez]'), "solo i pulsanti con data-sez cambiano sezione");
+  assert.ok(!/document\.querySelectorAll\("\.nav button"\)\.forEach\(b => b\.addEventListener/.test(ap));
 });
 test("importatore: P3 con temperature mancanti e' valido (e le segnala); temperature impossibili restano un errore", () => {
   const I = require("/mnt/data/importa-perplexity.cjs"), j = JSON.parse(fs.readFileSync("/mnt/data/p3-risposta.json", "utf8"));
@@ -122,4 +125,3 @@ test("utile: elenco «Prezzi giusti» con il margine; il testo di stato del mete
   assert.match(src("app.css"), /\.ut-b>\.ut-l\{margin-left:var\(--m\);margin-right:var\(--m\)\}/);
   const u = src("utile.js"); assert.ok(u.includes("Ultimo tentativo non riuscito (") && u.includes("Met.errore()") && u.includes("const base = !d ?"));
 });
-test("utile: il pulsante SOS ha un bordo bianco, cosi' si vede anche sopra un messaggio rosso", () => { assert.match(src("app.css"), /\.sos-fab\{box-shadow:0 0 0 2px #fff,/); });

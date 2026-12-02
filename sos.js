@@ -81,11 +81,12 @@ function avvia() {
   const scheda = id => normalizza(D.pronto ? D.imp(chiave(id)) : undefined);
   let fab = null, sosPag = null;
 
-  /* il pulsante c'e' solo dopo l'accesso e mai per l'ospite */
+  /* il tasto SOS sta nella barra in basso (quinta voce), solo dopo l'accesso e mai per l'ospite */
   function fabSync() {
+    const nav = doc.querySelector(".nav"); if (!nav) return;
     if (ospite() || !sbloccata()) { if (fab) { fab.remove(); fab = null; } return; }
-    if (fab) return; fab = doc.createElement("button"); fab.type = "button"; fab.className = "sos-fab"; fab.dataset.sos = "apri"; fab.textContent = "SOS";
-    fab.setAttribute("aria-label", "SOS: numeri di emergenza e scheda sanitaria"); doc.body.appendChild(fab);
+    if (fab && fab.isConnected) return; fab = doc.createElement("button"); fab.type = "button"; fab.className = "sos-nav"; fab.dataset.sos = "apri";
+    fab.setAttribute("aria-label", "SOS: numeri di emergenza e scheda sanitaria"); fab.innerHTML = ic("croce") + "SOS"; nav.appendChild(fab);
   }
   const indiceVoc = it => root.VOC ? root.VOC.VOCI.findIndex(v => v.it === it) : -1;
 

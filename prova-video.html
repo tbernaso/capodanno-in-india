@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Prova compressione video</title>
+<style>
+body{font:17px/1.4 -apple-system,Arial,sans-serif;margin:0;padding:20px;background:#F3F0E8;color:#17181A;max-width:640px;margin:auto}
+h1{font-size:26px;margin:8px 0 4px}h2{font-size:18px;margin:22px 0 6px}p{margin:8px 0}.n{color:#5F6368;font-size:14px}
+button,select,label.b{font:inherit;min-height:48px;border-radius:12px;border:1px solid #17181A;background:#fff;padding:8px 14px;display:inline-flex;align-items:center}
+button.p{background:#17181A;color:#fff}button:disabled{opacity:.45}
+pre{white-space:pre-wrap;background:#fff;padding:12px;border-radius:12px;font-size:13px;overflow-wrap:anywhere}
+progress{width:100%;height:14px}video{width:100%;border-radius:12px;background:#000;margin-top:8px}a{color:#7A5A00}.r{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.av{background:#FBF0CF;padding:10px 12px;border-radius:12px;font-size:14px}
+</style></head><body>
+<h1>Prova compressione video</h1>
+<p class="n">Pagina temporanea della v62. Serve a capire se l’iPhone riesce a ridurre un video da solo, quanto ci mette e quanto pesa dopo. Non salva e non invia niente: il video resta su questo telefono. Aprila in Safari (meglio dall’icona in Home), con la batteria carica.</p>
+<h2>1 · Cosa sa fare il telefono</h2>
+<pre id="cap">Controllo…</pre>
+<h2>2 · Scegli un video dal rullino</h2>
+<div class="r"><label class="b" for="f">Scegli un video</label><input id="f" type="file" accept="video/*" style="position:absolute;opacity:0;width:1px;height:1px"></div>
+<pre id="info">Nessun video scelto.</pre>
+<h2>3 · Comprimi</h2>
+<div class="r"><label for="q">Qualità</label><select id="q"><option value="alta">Alta (1280 px, 3 Mbit/s)</option><option value="media" selected>Media (960 px, 1,5 Mbit/s)</option><option value="bassa">Bassa (640 px, 0,8 Mbit/s)</option></select></div>
+<div class="r"><button id="go" class="p" disabled>Comprimi</button><button id="stop" disabled>Ferma</button></div>
+<p class="av">Per ora la compressione funziona «in tempo reale»: un video di 60 secondi richiede circa 60 secondi, con lo schermo acceso e questa pagina in primo piano. Se la prova va bene cerchiamo un modo più veloce.</p>
+<progress id="pr" value="0" max="1" hidden></progress><p id="st" class="n"></p>
+<div id="out"></div>
+<h2>4 · Rapporto</h2>
+<p class="n">Fai una prova con un video corto (10–20 secondi) e una con uno lungo (1–2 minuti). Poi tocca «Copia rapporto» e incollamelo in chat.</p>
+<pre id="rapporto">…</pre>
+<div class="r"><button id="copia">Copia rapporto</button></div>
+<p><a href="index.html">← Torna all’app</a></p>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), MB = n => (n / 1048576).toFixed(2) + " MB";
+const QUALITA = { alta: { larg: 1280, vbps: 3000000 }, media: { larg: 960, vbps: 1500000 }, bassa: { larg: 640, vbps: 800000 } };
+const TIPI = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+const righe = []; let scelto = null, fermo = false, ultimaProva = "";
+const log = t => { righe.push(t); $("rapporto").textContent = righe.join("\n"); };
+
+async function capacita() {
+  const r = [];
+  r.push("Browser: " + navigator.userAgent);
+  r.push("WebCodecs (VideoEncoder / VideoDecoder): " + ("VideoEncoder" in window ? "sì" : "no") + " / " + ("VideoDecoder" in window ? "sì" : "no"));
+  r.push("MediaRecorder: " + ("MediaRecorder" in window ? "sì" : "no"));
+  if ("MediaRecorder" in window) r.push("Formati registrabili: " + (TIPI.filter(t => MediaRecorder.isTypeSupported(t)).join(", ") || "nessuno"));
+  r.push("canvas.captureStream: " + (typeof HTMLCanvasElement.prototype.captureStream === "function" ? "sì" : "no") + " · video.captureStream: " + (typeof HTMLVideoElement.prototype.captureStream === "function" ? "sì" : "no") + " · requestVideoFrameCallback: " + (typeof HTMLVideoElement.prototype.requestVideoFrameCallback === "function" ? "sì" : "no"));
+  r.push("AudioContext: " + (window.AudioContext || window.webkitAudioContext ? "sì" : "no"));
+  if ("VideoEncoder" in window) { try { const c = await VideoEncoder.isConfigSupported({ codec: "avc1.42001f", width: 1280, height: 720, bitrate: 2000000 }); r.push("Codifica H.264 720p con WebCodecs: " + (c.supported ? "sì" : "no")); } catch (e) { r.push("Codifica H.264 con WebCodecs: errore " + e.message); } }
+  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); r.push("Spazio per l’app: usato " + MB(e.usage || 0) + " su circa " + MB(e.quota || 0)); } } catch {}
+  r.push("Memoria (se dichiarata): " + (navigator.deviceMemory || "non dichiarata") + " GB");
+  return r;
+}
+function scegliTipo() { return "MediaRecorder" in window ? TIPI.find(t => MediaRecorder.isTypeSupported(t)) || "" : ""; }
+
+/* ricodifica «in tempo reale»: il video si riproduce, ogni fotogramma va su un canvas ridotto e il canvas si registra a un bitrate piu' basso. progress({t, durata}) a ogni fotogramma. */
+async function comprimi(file, opz, progress) {
+  opz = Object.assign({ larg: 960, vbps: 1500000, abps: 64000, fps: 24 }, opz || {});
+  if (!("MediaRecorder" in window) || typeof HTMLCanvasElement.prototype.captureStream !== "function") throw new Error("Questo browser non sa registrare da un canvas");
+  const url = URL.createObjectURL(file), v = document.createElement("video");
+  v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.src = url;
+  try {
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("Il telefono non riesce a leggere questo video")); });
+    const W0 = v.videoWidth, H0 = v.videoHeight, durata = v.duration, sc = Math.min(1, opz.larg / Math.max(W0, H0)), W = Math.max(2, Math.round(W0 * sc / 2) * 2), H = Math.max(2, Math.round(H0 * sc / 2) * 2);
+    if (!(durata > 0) || !isFinite(durata)) throw new Error("Durata del video non leggibile");
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d"), stream = cv.captureStream(opz.fps);
+    let audio = "nessuno", ac = null;
+    try { const AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); const src = ac.createMediaElementSource(v), dest = ac.createMediaStreamDestination(); src.connect(dest); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); if (ac.state === "suspended") await ac.resume(); audio = "sì"; } catch (e) { audio = "no (" + e.message + ")"; }
+    const tipo = scegliTipo(), rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: opz.vbps, audioBitsPerSecond: opz.abps }, tipo ? { mimeType: tipo } : {})), pezzi = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) pezzi.push(e.data); };
+    const finito = new Promise(res => { rec.onstop = res; });
+    const t0 = performance.now(); let ultimoT = -1, fermoDa = t0, rotto = null;
+    rec.start(1000); await v.play();
+    await new Promise((res, rej) => {
+      const giro = () => {
+        if (fermo) { v.pause(); return res(); }
+        if (v.ended || v.currentTime >= durata - 0.05) return res();
+        cx.drawImage(v, 0, 0, W, H); if (progress) progress({ t: v.currentTime, durata });
+        if (v.currentTime !== ultimoT) { ultimoT = v.currentTime; fermoDa = performance.now(); } else if (performance.now() - fermoDa > 15000) { rotto = new Error("Il video si e' bloccato"); return res(); }
+        requestAnimationFrame(giro);
+      };
+      v.onended = () => res(); v.onerror = () => rej(new Error("Errore durante la riproduzione")); giro();
+    });
+    if (rec.state !== "inactive") rec.stop(); await finito; if (ac) try { ac.close(); } catch {}
+    if (rotto) throw rotto;
+    const ms = performance.now() - t0, blob = new Blob(pezzi, { type: rec.mimeType || tipo || "video/webm" });
+    return { blob, mime: blob.type, ms, W0, H0, W, H, durata, audio, fermato: fermo };
+  } finally { URL.revokeObjectURL(url); }
+}
+window.__prova = { comprimi, capacita, scegliTipo };
+
+async function avvia() {
+  const c = await capacita(); $("cap").textContent = c.join("\n"); righe.push(...c, "");
+  $("rapporto").textContent = righe.join("\n");
+}
+$("f").addEventListener("change", e => {
+  scelto = e.target.files && e.target.files[0] || null; $("go").disabled = !scelto; $("out").innerHTML = "";
+  if (!scelto) { $("info").textContent = "Nessun video scelto."; return; }
+  const url = URL.createObjectURL(scelto), v = document.createElement("video"); v.preload = "metadata"; v.muted = true; v.playsInline = true;
+  v.onloadedmetadata = () => { const t = scelto.name + " · " + MB(scelto.size) + " · " + (scelto.type || "tipo sconosciuto") + " · " + v.videoWidth + "×" + v.videoHeight + " · " + v.duration.toFixed(1) + " s · " + ((scelto.size * 8 / v.duration) / 1e6).toFixed(1) + " Mbit/s"; $("info").textContent = t; log("Video scelto: " + t); URL.revokeObjectURL(url); };
+  v.onerror = () => { $("info").textContent = scelto.name + " · " + MB(scelto.size) + " · " + (scelto.type || "?") + " · NON leggibile da questo browser"; log("Video scelto: " + $("info").textContent); URL.revokeObjectURL(url); };
+  v.src = url;
+});
+$("go").addEventListener("click", async () => {
+  if (!scelto) return; fermo = false; $("go").disabled = true; $("stop").disabled = false; $("out").innerHTML = ""; $("pr").hidden = false; $("pr").value = 0;
+  const q = $("q").value, nome = "Qualità " + q;
+  try {
+    $("st").textContent = "Comprimo… tieni lo schermo acceso e questa pagina aperta.";
+    const r = await comprimi(scelto, QUALITA[q], p => { $("pr").value = p.t / p.durata; $("st").textContent = "Comprimo… " + p.t.toFixed(0) + " s su " + p.durata.toFixed(0) + " s"; });
+    const secondi = r.ms / 1000, rid = (1 - r.blob.size / scelto.size) * 100;
+    const t = nome + ": " + MB(scelto.size) + " → " + MB(r.blob.size) + " (" + (rid >= 0 ? "-" : "+") + Math.abs(rid).toFixed(0) + "%) · " + r.W0 + "×" + r.H0 + " → " + r.W + "×" + r.H + " · " + r.durata.toFixed(1) + " s di video in " + secondi.toFixed(1) + " s (" + (secondi / r.durata).toFixed(2) + "× la durata) · formato " + r.mime + " · audio " + r.audio + (r.fermato ? " · FERMATO a mano" : "");
+    log("PROVA: " + t); $("st").textContent = "Fatto."; $("pr").value = 1;
+    const u = URL.createObjectURL(r.blob); $("out").innerHTML = '<p><b>Risultato:</b> ' + MB(r.blob.size) + '. Guardalo: la qualità va bene? c’è l’audio?</p><video controls playsinline src="' + u + '"></video>';
+  } catch (e) { log("PROVA FALLITA (" + nome + "): " + (e && e.message || e)); $("st").textContent = "Non è riuscita: " + (e && e.message || e); }
+  $("go").disabled = false; $("stop").disabled = true;
+});
+$("stop").addEventListener("click", () => { fermo = true; });
+$("copia").addEventListener("click", () => { const t = $("rapporto").textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $("copia").textContent = "Copiato"; }, () => { $("copia").textContent = "Seleziona il testo a mano"; }); });
+avvia();
+</script></body></html>

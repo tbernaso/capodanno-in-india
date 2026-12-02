@@ -359,7 +359,7 @@ function render() {
 }
 function azione(az, b) {
   switch (az) {
-    case "nuova-spesa": paginaSpesa(null); break;
+    case "nuova-spesa": if (window.Rapide && Rapide.scelta) Rapide.scelta(); else paginaSpesa(null); break;
     case "dsub": {
       const k = b.dataset.v; if (k === S.dsub) break; const y = scrollY; S.dsub = k;
       b.closest(".dsub").querySelectorAll(".dsub-b").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });   // la pillola cambia sul posto: la transizione dei colori parte
@@ -666,7 +666,7 @@ async function sceltaFoto(el, file) {
     m.innerHTML = ""; await disegnaFoto(el);
   } catch (e) { m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(e.message || "Non riesco a usare questa foto.")}</span></p>`; }
 }
-function paginaSpesa(vecchio) {
+function paginaSpesa(vecchio, pre) {
   const nuovo = !vecchio, me = chi() || M.IDS[0];
   const id = vecchio ? vecchio.id : D.uuid(), tzMin = vecchio ? vecchio.tzMin : tz(), ms = vecchio ? vecchio.when : Date.now();
   const inp = vecchio ? vecchio.input : null, cur = vecchio ? vecchio.currency : "INR";
@@ -678,10 +678,10 @@ function paginaSpesa(vecchio) {
     <div class="passi" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="passo-t" data-pt></p><div class="tot-fisso" data-tot></div></div>
     <div class="forma passo">
     <div data-passo="1">
-      ${bloccoImporto("01", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : "")}
+      ${bloccoImporto("01", "Quanto", cur, vecchio ? inpVal(vecchio.amountOrig) : pre ? inpVal(pre.inr) : "")}
       <section class="blocco"><h2 class="sez"><span class="ix">02</span>Cosa</h2><div class="campi">
-        <label class="campo"><span>Descrizione</span><textarea data-f="descr" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : "")}</textarea></label>
-        <label class="campo sel"><span class="req">Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
+        <label class="campo"><span>Descrizione</span><textarea data-f="descr" rows="1" placeholder=" ">${esc(vecchio ? vecchio.description : pre ? pre.descr : "")}</textarea></label>
+        <label class="campo sel"><span class="req">Categoria</span><select data-f="cat">${CATEGORIE.map(c => `<option value="${c[0]}"${(vecchio ? vecchio.category : pre ? pre.cat : "ristoranti") === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select></label></div></section>
       <section class="blocco"><h2 class="sez"><span class="ix">03</span>Foto</h2><div class="campi">
         <div class="foto-box" data-fbox></div>
         <div class="foto-az" data-fscelte>
@@ -705,6 +705,7 @@ function paginaSpesa(vecchio) {
         <p class="nota nota-m" data-nota-div hidden>Scrivi i valori che conosci: l’ultimo si compila da solo.</p></div></section>
       <div data-msg></div><div data-prev></div></div>
     <div data-passo="4" hidden>
+      ${pre ? `<button type="button" class="btn s piu-b rp-cambia" data-az="vai" data-p="1">Cambia importo, descrizione o categoria</button>` : ""}
       <section class="blocco"><h2 class="sez"><span class="ix">01</span>Riepilogo</h2><div class="riep" data-riep></div></section>
       ${bloccoQuando("02", tzMin, ms)}
       <section class="blocco"><h2 class="sez"><span class="ix">03</span>Cambia qualcosa</h2><div class="campi">
@@ -715,7 +716,7 @@ function paginaSpesa(vecchio) {
     <div class="barra-btn due"><button type="button" class="btn t" data-az="indietro-p" hidden>Indietro</button><button type="button" class="btn" data-az="avanti" disabled>Avanti</button></div>`;
   const st = { pos: vecchio ? vecchio.pos : null, p: Promise.resolve(vecchio ? vecchio.pos : null) };
   apri(html, el => {
-    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo; el._p = nuovo ? 1 : 4;
+    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo || !!pre; el._p = nuovo && !pre ? 1 : 4;   // precompilata: si parte dal riepilogo, con «Importo, descrizione, categoria» per cambiare
     el._foto = undefined; el._fotoVecchia = vecchio && vecchio.photo ? vecchio.photo : null; disegnaFoto(el);
     sincronizza(el); gestisciPos(el, nuovo, st); aggiorna(el, id);
     const g = $("[data-f=descr]", el); g.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); g.blur(); } });
@@ -739,7 +740,7 @@ function paginaSpesa(vecchio) {
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
       const az = b.dataset.az, p = el._p;
-      if (az === "vai") { el._ret = true; el._p = +b.dataset.p; el.scrollTop = 0; aggiorna(el, id); }
+      if (az === "vai") { el._ret = true; el._p = +b.dataset.p; el.scrollTop = 0; aggiorna(el, id); if (el._p === 1) { const i = $("[data-f=importo]", el); if (i) { i.focus(); i.select(); } } }
       else if (az === "foto-togli") { el._foto = null; disegnaFoto(el); $("[data-fmsg]", el).innerHTML = ""; }
       else if (az === "indietro-p") vai(Math.max(1, p - 1));
       else if (az === "avanti") { if (p < 4) vai(el._ret ? 4 : p + 1); else await salvaSpesa(el, vecchio, id, tzMin, st); }
