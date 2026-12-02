@@ -1,5 +1,5 @@
-const CODICE="india-v63",FISSO="india-fisso-1";
-/* build: c2cff64697d7 */
+const CODICE="india-v64",FISSO="india-fisso-1";
+/* build: cfea450dd771 */
 /* sw.js · l'app funziona offline. Due contenitori:
    «india-vNN» (CODICE) = pagine, script, stili e dati: si rifa' a ogni versione (circa 1,3 MB);
    «india-fisso-N» (FISSO) = foto dei luoghi, icone e modello d'esempio: non cambiano mai e NON si riscaricano con un aggiornamento (circa 5 MB). Si cambia N solo se una di queste immagini viene sostituita.

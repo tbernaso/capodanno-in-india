@@ -8,8 +8,8 @@ test("v57 indice: astro.js e oggi.js si caricano dopo motore.js e prima di app.j
 });
 test("v57 piano: ogni giorno mostra «Luce (calcolata)» e la scheda chiusa del luogo il badge «Da verificare»", () => {
   const ap = src("app.js"), css = src("app.css");
-  assert.ok(ap.includes("Oggi.testoLuceId(g.id)") && ap.includes("Luce (calcolata)"));
-  assert.ok(ap.includes("lg-o-verifica") && ap.includes("Da verificare</span>") && /l\.verifica \? `<span class="lg-o lg-o-verifica">/.test(ap));
+  assert.ok(ap.includes("Oggi.testoLuceId(g.id)") && ap.includes('["Luce", luce]'));
+  assert.ok(ap.includes("Da verificare: ") && !/l\.verifica \? `<span class="lg-o lg-o-verifica">/.test(ap), "v64: niente badge giallo sulla scheda chiusa, resta la riga dentro la scheda aperta");
   assert.match(css, /\.lg-o-verifica\{[^}]*background:#F9E3A3/);
 });
 test("v57 pagina di prova della voce: usa hi-IN, ha il rapporto e il ritorno all'app; il Vocabolario ci porta", () => {

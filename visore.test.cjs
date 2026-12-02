@@ -84,7 +84,7 @@ test("visore 3D, vista «Dentro»: punto fisso con visuale a sfera, tocco per an
 
 test("v52 modelli 3D nei ricordi: scheda «Modello» nel form, anteprima nella lista (stesso spazio della foto), «Apri» e «Scarica» solo nella scheda del ricordo, mai nell'elenco", () => {
   const d = fs.readFileSync(A + "diario.js", "utf8"), css = fs.readFileSync(A + "app.css", "utf8"), ui = fs.readFileSync(A + "visore3d-ui.js", "utf8"), sql = fs.readFileSync("/mnt/data/supabase-modelli.sql", "utf8");
-  for (const k of ['["m", "Modello"]', "async function sceltaModello", "function disegnaModello", "async function caricaModello", "async function scaricaModello", 'data-az="mod-apri"', 'data-az="mod-scarica"', "navigator.share", "r.model.prev.id"]) assert.ok(d.includes(k), "diario senza " + k);
+  for (const k of ['data-al="m"', "async function sceltaModello", "function disegnaModello", "async function caricaModello", "async function scaricaModello", 'data-az="mod-apri"', 'data-az="mod-scarica"', "navigator.share", "r.model.prev.id"]) assert.ok(d.includes(k), "diario senza " + k);
   const riga = d.slice(d.indexOf("function riga(r)"), d.indexOf("/* ================= MAPPA")); assert.ok(!riga.includes("mod-scarica") && !riga.includes("mod-apri"), "niente pulsanti nell'elenco"); assert.ok(riga.includes('class="mini"'), "l'anteprima usa lo stesso riquadro della foto");
   for (const k of ["prepara", "apriModello", "riquadro3D", "GRANDE_R"]) assert.ok(ui.includes(k), "pagina senza " + k);
   assert.match(css, /\.mod-az \.foto-az \.btn\{flex:1 1 0/); assert.match(sql, /'foto', 'audio', 'modello'/); assert.ok(!/delete from|drop table|truncate/i.test(sql));

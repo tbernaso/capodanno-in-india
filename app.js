@@ -142,10 +142,10 @@ function giorno(g) {
   const testo = g.testo.map(p => `<p>${esc(p)}</p>`).join("");
   const su = g.su ? `<div class="su"><p class="lbl">${esc(g.su.titolo)}</p><p>${esc(g.su.testo)}</p></div>` : "";
   const ved = g.vediamo.length ? `<p class="lbl">Cosa vediamo</p><ul>${g.vediamo.map(v => `<li><b>${esc(v.t)}</b><span>${esc(v.d)}</span></li>`).join("")}</ul>` : "";
-  const luce = window.Oggi ? Oggi.testoLuceId(g.id) : "", fl = g.fatti.concat(luce ? [["Luce (calcolata)", luce]] : []);
+  const luce = window.Oggi ? Oggi.testoLuceId(g.id) : "", fl = g.fatti.concat(luce ? [["Luce", luce]] : []);
   const met = window.Utile ? Utile.rigaMeteo(g.id) : "", fatti = fl.length || met ? `<dl>${fl.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}${met}</dl>` : "";
   const dd = g.dadecidere ? `<p style="margin-top:12px"><span class="pill">${esc(g.dadecidere.tag)}</span>${esc(g.dadecidere.testo)}</p>` : "";
-  return `<details class="giorno" id="${esc(g.id)}"><summary><span class="dd"><b>${esc(g.data)}</b><span>${esc(g.giorno)}</span></span>
+  return `<details class="giorno" id="${esc(g.id)}"><summary><span class="dd"><b>${esc(g.data.split(".")[0])}.<br>${esc(g.data.split(".")[1])}</b><span>${esc(g.giorno)}</span></span>
     <span><span class="tt2">${esc(g.titolo)}</span><span class="hk">${esc(g.gancio)}</span>${ch}</span><span class="ico" aria-hidden="true"></span></summary>
     <div class="gcorpo">${testo}${su}${ved}${fatti}${dd}</div></details>`;
 }
@@ -183,7 +183,7 @@ function luogoHtml(l) {
   const sap = (l.sapere || []).map(s => `<li>${esc(s)}</li>`).join(""), org = ORIGINE[l.origine] || "Idea", v = eVisto(l.id);
   return `<div class="luogo${v ? " visto" : ""}" id="${esc(l.id)}" data-luogo="${esc(l.id)}" data-liv="${esc(l.livello)}" data-sig="${esc(sigRicordi(l.id))}">
     <button type="button" class="lg-ck" data-visto="${esc(l.id)}" role="checkbox" aria-checked="${v}" aria-label="Visto: ${esc(l.nome)}"><i>${ic("spunta", "g")}</i></button>
-    <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.verifica ? `<span class="lg-o lg-o-verifica">${ic("avviso", "g")}Da verificare</span>` : ""}${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}<span data-ricchip>${chipRicordo(l.id)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
+    <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}<span data-ricchip>${chipRicordo(l.id)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
     <div class="lg-c"><div class="lg-ric" data-ric>${ricordoLuogoHtml(l)}</div><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
     ${mappaLuogo(l)}
     ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details></div>`;

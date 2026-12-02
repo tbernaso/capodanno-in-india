@@ -987,4 +987,14 @@ body.blocca-m{overflow:hidden}
 .vid-p{display:block;width:100%;max-height:70vh;background:#000}
 [data-vmsg] progress{display:block;width:calc(100% - 2 * var(--m));margin:12px var(--m) 4px;height:10px;accent-color:var(--saffron-deep)}
 [data-vmsg] .piu-b{margin-top:8px}
-[data-meteo-sez]>.nota{margin:8px var(--m) 0}
+
+/* v64: nuovo ricordo a 3 passi */
+.al-ch{display:flex;flex-wrap:wrap;gap:8px;margin:0 var(--m)}
+.al-ch .al-c{flex:1 1 calc(50% - 8px);min-width:0;justify-content:center}
+.al-ch .al-c.on{background:var(--tint);box-shadow:inset 0 0 0 2px var(--accent)}
+.al-b{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+.al-b>.al-t{margin:10px var(--m) 8px}
+.rr-b{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.rr-b .btn[hidden]{display:none!important}
+.rr-b:has(.btn.t[hidden]){grid-template-columns:minmax(0,1fr)}
+.pagina .barra-btn .rr-b .btn.t{width:auto}

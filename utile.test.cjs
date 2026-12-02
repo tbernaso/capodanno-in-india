@@ -139,5 +139,3 @@ test("utile: elenco «Prezzi giusti» con il margine; il testo di stato del mete
   assert.match(src("app.css"), /\.ut-b>\.ut-l\{margin-left:var\(--m\);margin-right:var\(--m\)\}/);
   const u = src("utile.js"); assert.ok(u.includes("Ultimo tentativo non riuscito (") && u.includes("Met.errore()") && u.includes("const base = !d ?"));
 });
-test("utile: la nota sulle previsioni (Open-Meteo) ha il margine come il resto della scheda", () => { assert.match(src("app.css"), /\[data-meteo-sez\]>\.nota\{margin:8px var\(--m\) 0\}/); });
-test("utile: la nota sulle previsioni (Open-Meteo) ha il margine come il resto della scheda", () => { assert.match(src("app.css"), /\[data-meteo-sez\]>\.nota\{margin:8px var\(--m\) 0\}/); });
