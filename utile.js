@@ -48,12 +48,15 @@ function avvia() {
   const [a, m, g] = String(D.consultato).split("-");
   const cittaOggi = () => root.Sos && root.Sos.cittaOra ? root.Sos.cittaOra(Date.now()) : null;
 
+  const piu = (t, p, et) => `<button type="button" class="info-b kit-piu" data-info="${esc(JSON.stringify({ t, p }))}" aria-haspopup="dialog">${esc(et)}</button>`;
+  const corto = (s, n) => { s = String(s || ""); if (s.length <= n) return s; const c = s.slice(0, n), p = Math.max(c.lastIndexOf(". "), c.lastIndexOf("; ")); return p > n * 0.5 ? c.slice(0, p + 1) : c.replace(/\s+\S*$/, "") + "…"; };
+  const parti = s => { const f = String(s || "").replace(/([.!?;])\s+/g, "$1\n").split("\n"), out = []; let cur = ""; for (const x of f) { if (cur && (cur + " " + x).length > 220) { out.push(cur); cur = x; } else cur = cur ? cur + " " + x : x; } if (cur) out.push(cur); return out; };
+  const sezione = (id, icona, titolo, sotto, corpo) => `<details class="ut-s" data-ut-s="${id}"><summary><i class="ut-ic">${ic(icona)}</i><span><span class="ut-t1">${esc(titolo)}</span><span class="ut-t2">${esc(sotto)}</span></span><span class="ico" aria-hidden="true"></span></summary><div class="ut-b">${corpo}</div></details>`;
   function htmlNebbia() {
-    const n = D.nebbia;
-    return `<section class="ut-b"><h3>Nebbia: il rischio vero</h3>
-      <p class="ut-av">${ic("avviso", "g")}<span>${esc(n.sintesi)}</span></p>
-      <p>${esc(n.ore)}</p><p><b>${esc(n.volo9.split(":")[0])}:</b>${esc(n.volo9.slice(n.volo9.indexOf(":") + 1))}</p><p><b>${esc(n.rientro10.split(":")[0])}:</b>${esc(n.rientro10.slice(n.rientro10.indexOf(":") + 1))}</p>
-      <details class="ut-c"><summary>Episodi degli ultimi inverni<em>${n.episodi.length}</em></summary>${n.episodi.map(e => `<p class="nota"><b>${esc(e.data)}</b> · ${esc(e.testo)} <i>(${esc(e.fonte)})</i></p>`).join("")}</details></section>`;
+    const n = D.nebbia, t9 = n.volo9.split(":")[0], t10 = n.rientro10.split(":")[0];
+    return `<p class="ut-av">${ic("avviso", "g")}<span>${esc(corto(n.sintesi, 160))} ${piu("Nebbia: il rischio vero", parti(n.sintesi).concat(parti(n.ore)), "Leggi tutto")}</span></p>
+      <div class="lg-pb">${piu(t9, parti(n.volo9.slice(n.volo9.indexOf(":") + 1).trim()), t9.length > 34 ? "Volo del 9 gennaio" : t9)}${piu(t10, parti(n.rientro10.slice(n.rientro10.indexOf(":") + 1).trim()), t10.length > 34 ? "Rientro del 10 gennaio" : t10)}</div>
+      <details class="ut-c"><summary>Episodi degli ultimi inverni<em>${n.episodi.length}</em></summary>${n.episodi.map(e => `<p class="nota"><b>${esc(e.data)}</b> · ${esc(e.testo)} <i>(${esc(e.fonte)})</i></p>`).join("")}</details>`;
   }
   function stato() {
     if (!Met) return "";
@@ -92,11 +95,11 @@ function avvia() {
         <p class="lbl">Attenzione a</p><ul class="ut-l">${r.map(x => `<li><b>${esc(x.cosa)}</b><span>${esc(x.come)}</span></li>`).join("")}</ul></details>`; }).join("")}`;
   }
   function html() {
-    return `<section class="ut"><div class="k">Utile</div><h2>Nebbia, meteo, piano B e prezzi.</h2>
-      ${htmlNebbia()}
-      <section class="ut-b"><h3>Meteo e vestiti</h3><div data-meteo-sez>${htmlMeteo()}</div></section>
-      <section class="ut-b"><h3>Se qualcosa salta</h3><p class="nota">Tre scenari. Prima di tutto chiama l’agenzia: ha prenotato lei auto, hotel e treno.</p>${htmlPianoB()}</section>
-      <section class="ut-b"><h3>Quanto costa e come non farsi fregare</h3>${htmlPrezzi()}</section>
+    return `<section class="ut"><div class="k">Utile</div><h2>Tocca una voce per aprirla.</h2>
+      ${sezione("nebbia", "avviso", "Nebbia", "il rischio vero per voli e treni", htmlNebbia())}
+      ${sezione("meteo", "sole", "Meteo e vestiti", "previsioni e clima delle 7 città", `<div data-meteo-sez>${htmlMeteo()}</div>`)}
+      ${sezione("pianob", "valigia", "Se qualcosa salta", D.pianoB.length + " scenari", `<p class="nota">Prima di tutto chiama l’agenzia: ha prenotato lei auto, hotel e treno.</p>${htmlPianoB()}`)}
+      ${sezione("prezzi", "ricevuta", "Quanto costa", "prezzi giusti e come non farsi fregare", htmlPrezzi())}
       <p class="nota ut-f">Ricerca del ${esc(g + "." + m + "." + a)} su fonti pubbliche. «Da verificare» = senza fonte o non confermato. Le tariffe sono indicative, in rupie, con l’equivalente al cambio dell’app.</p></section>`;
   }
   function disegnaMeteo() {

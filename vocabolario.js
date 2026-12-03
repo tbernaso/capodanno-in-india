@@ -53,7 +53,7 @@ function lista() {
 function mostra(i) {
   const v = V.VOCI[i];
   apri(`${topBar("Da mostrare")}<div class="voc-g" style="${stileCol(colCat(v.cat))}"><p class="voc-it">${esc(v.it)}</p><p class="voc-hi${v.hi.length > 14 ? " l" : ""}" lang="hi">${esc(v.hi)}</p><p class="voc-pr">${esc(v.pr)}</p>${v.nota ? `<p class="nota voc-nota">${esc(v.nota)}</p>` : ""}<div class="voc-az"><button type="button" class="btn" data-voc="play">${ic("audio")}Ascolta</button><button type="button" class="btn s" data-voc="lento">Più lento</button></div><p class="nota voc-nota">Puoi mostrare lo schermo a chi hai davanti. L’audio si sente anche con il telefono in silenzioso.</p></div>`, el => {
-    preparaAudio(i);
+    el.classList.add("pg-voc"); preparaAudio(i);
     el.addEventListener("click", e => { const b = e.target.closest("[data-voc]"); if (b) suona(i, b.dataset.voc === "lento", b); });
     const mo = new MutationObserver(() => { if (!el.isConnected) { fermaAudio(); mo.disconnect(); } }); mo.observe(document.body, { childList: true });
   });

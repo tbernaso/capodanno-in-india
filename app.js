@@ -117,7 +117,7 @@ function testata() {
 function tabs() {
   const t = (ospiteOra() ? [] : [["oggi", "Oggi"]]).concat([["rotta", "Rotta"], ["tappe", "Tappe"], ["luoghi", "Luoghi"]]).concat(ospiteOra() ? [] : [["utile", "Utile"], ["kit", "Il kit"]]);
   return `<div class="tabs tabs-p" role="tablist">` + t.map(([id, l]) =>
-    `<input class="sr" type="radio" name="pt" id="pt-${id}" value="${id}"${state.tab === id ? " checked" : ""}><label for="pt-${id}"><span>${l}</span></label>`).join("") + `</div>`;
+    `<input class="sr" type="radio" name="pt" id="pt-${id}" value="${id}"${state.tab === id ? " checked" : ""}><label for="pt-${id}"${id === "oggi" ? ' class="tab-oggi"' : ""}>${id === "oggi" ? ic("sole") : ""}<span>${l}</span></label>`).join("") + `</div>`;
 }
 
 function rotta() {
@@ -418,7 +418,7 @@ function paginaRicordoLuogo(l) {
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-kit-hi]"); if (!b || !window.UIKit) return;
   const U = UIKit, hi = String(b.dataset.kitHi || "").split("\n"), ind = b.dataset.kitInd || "";
-  U.apri(`${U.topBar("Da mostrare")}<div class="voc-g kit-hg"><p class="voc-it">${esc(b.dataset.kitNome || "")}</p><p class="voc-hi l" lang="hi">${hi.map(r => esc(r)).join("<br>")}</p><p class="voc-pr">${esc(ind)}</p></div>`);
+  const pg = U.apri(`${U.topBar("Da mostrare")}<div class="voc-g kit-hg"><p class="voc-it">${esc(b.dataset.kitNome || "")}</p><p class="voc-hi l" lang="hi">${hi.map(r => esc(r)).join("<br>")}</p><p class="voc-pr">${esc(ind)}</p></div>`); if (pg) pg.classList.add("pg-voc");
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-lr]"); if (!b || b.closest(".pagina")) return; const az = b.dataset.lr;
