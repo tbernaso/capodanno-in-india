@@ -1013,3 +1013,39 @@ body.blocca-m{overflow:hidden}
 .kit-az .kit-lk{margin-top:2px}
 .kit-au{border:0;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .kit-hg .voc-hi{white-space:normal}
+
+/* v70: «Leggi tutto» e schede compatte */
+.info-b.kit-piu{display:inline-flex;width:auto;height:auto;min-height:36px;padding:0 2px;margin:2px 0 0;font:inherit;font-size:15px;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.lg-pb{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.lg-pb .info-b.kit-piu{min-height:40px;padding:0 14px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink);text-decoration:none;color:var(--ink);font-size:14px}
+.kit .info-b.kit-piu{color:var(--paper)}
+.lg-pc{margin-left:6px;padding:2px 8px;border-radius:999px;background:#F9E3A3;color:#6B4A00;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0}
+.lg-v .info-b.kit-piu{display:inline;min-height:0;padding:0;font-size:inherit}
+.lg-pr dd{margin-bottom:2px}
+.tabs-p{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabs-p::-webkit-scrollbar{display:none}
+.tabs-p label{flex:none}
+/* v70: scheda «Oggi» */
+.og{padding-bottom:24px}
+.og-top{margin:0 var(--m) 14px;padding:20px 18px;border-radius:20px;background:var(--accent);color:var(--on)}
+.og-top .k{font-size:var(--t-sec);font-weight:700}
+.og-top h2{margin:6px 0 4px;font-size:30px;line-height:1.05;letter-spacing:-.04em}
+.og-big{font-size:96px;line-height:1;font-weight:700;letter-spacing:-.06em}
+.og-s{margin:4px 0 0;font-size:17px;line-height:1.35}
+.og-c{margin:0 var(--m) 12px;padding:16px;border-radius:16px;background:var(--tint)}
+.og-c h3{margin:0 0 8px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--sec)}
+.og-c p{margin:0 0 6px;font-size:17px;line-height:1.35}
+.og-ind{font-size:15px!important;color:var(--sec)}
+.og-dl{margin:0}.og-dl dt{margin-top:8px;font-size:13px;font-weight:700;color:var(--sec);text-transform:uppercase;letter-spacing:.04em}.og-dl dd{margin:2px 0 0;font-size:17px}
+.og-dom{margin:12px 0 0!important;padding-top:10px;border-top:1px solid var(--line);color:var(--sec)}
+.og-l{list-style:none;margin:0 0 10px;padding:0}.og-l li{padding:8px 0;border-top:1px solid var(--line)}.og-l li:first-child{border-top:0}
+.og-l b{display:block;font-size:17px}.og-l span{display:block;font-size:14px;color:var(--sec);line-height:1.3}
+.og-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.og-az .btn{flex:1 1 auto;min-width:0;justify-content:center}
+.og-fin{margin:6px var(--m) 0}
+.og-sos{background:var(--err);color:#fff;border:0}
+
+/* v71: audio hindi */
+.voc-az{display:flex;gap:10px;justify-content:center;margin:4px 0 2px}
+.voc-az .btn{flex:1 1 0;max-width:230px;min-width:0;justify-content:center}
+.voc-az .btn.on{background:var(--accent);color:var(--on)}

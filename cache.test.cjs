@@ -7,7 +7,7 @@ test("cache: due contenitori (codice per versione, foto e modello fissi); sempre
   assert.ok(sw.includes('"salta"') && sw.includes("skipWaiting"), "parte solo su richiesta");
   const files = JSON.parse(/const FILES=(\[.*?\]);/s.exec(sw)[1]); assert.ok(files.includes("index.html") && files.includes("visore3d.js") && files.includes("modello-prova.glb"));
   for (const f of files) if (f !== "./") assert.ok(fs.existsSync(A + f), "in cache ma non esiste: " + f);
-  const statici = files.filter(f => /\.(jpe?g|png|glb)$/i.test(f)), codice = files.filter(f => !statici.includes(f)), kb = L => L.reduce((s, f) => s + (f === "./" ? 0 : fs.statSync(A + f).size), 0) / 1048576;
+  const statici = files.filter(f => /\.(jpe?g|png|glb|mp3)$/i.test(f)), codice = files.filter(f => !statici.includes(f)), kb = L => L.reduce((s, f) => s + (f === "./" ? 0 : fs.statSync(A + f).size), 0) / 1048576;
   assert.ok(statici.length > 50 && kb(statici) > 3, "foto fisse"); assert.ok(kb(codice) < 2.5, "il codice che si riscarica a ogni versione resta leggero: " + kb(codice).toFixed(2) + " MB");
   assert.ok(sw.includes("cf.match(f)") && sw.includes("(await caches.open(k)).match(f)"), "le foto gia' scaricate non si riscaricano (nemmeno dal passaggio alla versione nuova)");
   assert.ok(sw.includes("caches.open(CODICE)") && !/caches\.match\(/.test(sw), "si risponde solo dai contenitori della propria versione");

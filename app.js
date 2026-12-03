@@ -70,7 +70,12 @@ function tick(now) {
 }
 
 /* ================= Navigazione ================= */
+/* v70: testi lunghi -> riassunto + «Leggi tutto» (apre la finestra «i» di sempre) */
+const corto = (s, n) => { s = String(s || ""); if (s.length <= n) return s; const c = s.slice(0, n), p = Math.max(c.lastIndexOf(". "), c.lastIndexOf("; ")); return p > n * 0.5 ? c.slice(0, p + 1) : c.replace(/\s+\S*$/, "") + "…"; };
+const paragrafi = s => { const fr = String(s || "").replace(/([.!?;])\s+/g, "$1\n").split("\n"), out = []; let cur = ""; for (const f of fr) { if (cur && (cur + " " + f).length > 220) { out.push(cur); cur = f; } else cur = cur ? cur + " " + f : f; } if (cur) out.push(cur); return out; };
+const piuBtn = (titolo, par, etichetta = "Leggi tutto") => `<button type="button" class="info-b kit-piu" data-info="${esc(JSON.stringify({ t: titolo, p: par }))}" aria-haspopup="dialog" aria-label="${esc(etichetta + ": " + titolo)}">${esc(etichetta)}</button>`;
 const state = { sez: "piano", tab: store.get("piano.tab", "rotta") };
+try { const OG = window.Oggi, ii = OG ? OG.info(Date.now()) : null; if (ii && ii.fase === "viaggio" && store.get("piano.oggiGiorno", "") !== ii.data) { state.tab = "oggi"; store.set("piano.tab", "oggi"); store.set("piano.oggiGiorno", ii.data); } } catch {}   // in viaggio, ogni giorno la prima volta si apre «Oggi»
 const ospiteOra = () => !!(window.Sync && Sync.ospite && Sync.ospite());   // account in sola lettura: vede solo Piano e Diario
 function vai(sez) {
   state.sez = sez;
@@ -110,7 +115,7 @@ function testata() {
     <div class="carta">${SC.hero}</div></header><dl class="stats">${stats}</dl>`;
 }
 function tabs() {
-  const t = [["rotta", "Rotta"], ["tappe", "Tappe"], ["luoghi", "Luoghi"]].concat(ospiteOra() ? [] : [["utile", "Utile"], ["kit", "Il kit"]]);
+  const t = (ospiteOra() ? [] : [["oggi", "Oggi"]]).concat([["rotta", "Rotta"], ["tappe", "Tappe"], ["luoghi", "Luoghi"]]).concat(ospiteOra() ? [] : [["utile", "Utile"], ["kit", "Il kit"]]);
   return `<div class="tabs tabs-p" role="tablist">` + t.map(([id, l]) =>
     `<input class="sr" type="radio" name="pt" id="pt-${id}" value="${id}"${state.tab === id ? " checked" : ""}><label for="pt-${id}"><span>${l}</span></label>`).join("") + `</div>`;
 }
@@ -181,11 +186,17 @@ function mappaLuogo(l) {
 /* v67: orari, chiusure, extra e regole sulle date del programma (pratico-dati.js, per ora solo Delhi) */
 function praticoHtml(l) {
   const p = window.PRATICO && window.PRATICO[l.id]; if (!p) return "";
-  const riga = (k, v) => v ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : "";
-  const extra = p.x && p.x.length ? `<dt>Extra a pagamento</dt><dd>${p.x.map(([v, inr]) => inr ? `${esc(v)}: circa ${esc(inr)} ₹` : `${esc(v)} <small>(prezzo non trovato)</small>`).join("<br>")}</dd>` : "";
-  const avv = p.a === false ? `<p class="lg-v">${ic("avviso", "g")}<span>Nelle date del programma potrebbe non essere visitabile (o solo in parte): leggi qui sotto e chiedi alla guida.</span></p>` : "";
-  const basso = p.c === "bassa" ? `<p class="lg-v">${ic("avviso", "g")}<span>Dato poco sicuro: ricontrollalo prima di contarci.</span></p>` : "";
-  return `<p class="lbl">Orari e regole</p>${avv}<dl class="lg-pr">${riga("Orario", p.o)}${riga("Chiusura settimanale", p.cs)}${riga("Da sapere", p.cp)}${riga("Prenotare", p.p)}${riga("Momento migliore", p.m)}${extra}${riga("Nota", p.n)}</dl>${p.r && p.r.length ? `<ul class="lg-pr-r">${p.r.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}${basso}<p class="nota lg-pr-f">Ricerca del 02.12.2026 su siti ufficiali: indicativo, può cambiare.</p>`;
+  const riga = (k, v) => v ? `<dt>${esc(k)}</dt><dd>${esc(corto(v, 90))}${v.length > 90 ? " " + piuBtn(k, paragrafi(v), "Leggi") : ""}</dd>` : "";
+  const extraP = (p.x || []).map(([v, inr]) => [v, inr ? `circa ${inr} ₹` : "prezzo non trovato"]);
+  const bott = [
+    p.r && p.r.length ? piuBtn("Regole · " + l.nome, p.r, `Regole (${p.r.length})`) : "",
+    extraP.length ? piuBtn("Extra a pagamento · " + l.nome, extraP.map(x => [x[0], x[1]]).concat([["Prima di accettare", "concorda il prezzo e cosa comprende."]]), `Extra a pagamento (${extraP.length})`) : "",
+    p.cp || p.n ? piuBtn("Avvisi e note · " + l.nome, [p.cp && ["Da sapere", p.cp], p.n && ["Nota della ricerca", p.n]].filter(Boolean), "Avvisi e note") : ""
+  ].filter(Boolean).join("");
+  const dett = [p.o && ["Orario", p.o], p.cs && ["Chiusura", p.cs], p.cp && ["Da sapere", p.cp], p.n && ["Nota", p.n]].filter(Boolean);
+  const avv = p.a === false ? `<p class="lg-v">${ic("avviso", "g")}<span>Nelle date del programma potrebbe non essere visitabile. ${piuBtn("Potrebbe non essere visitabile", dett.length ? dett : ["Chiedi alla guida."], "Dettagli")}</span></p>` : "";
+  const basso = p.c === "bassa" ? `<span class="lg-pc">Dato poco sicuro</span>` : "";
+  return `<p class="lbl">Orari e regole ${basso}</p>${avv}<dl class="lg-pr">${riga("Orario", p.o)}${riga("Chiusura", p.cs)}${riga("Prenotare", p.p)}${riga("Momento migliore", p.m)}</dl>${bott ? `<div class="lg-pb">${bott}</div>` : ""}<p class="nota lg-pr-f">Ricerca del 02.12.2026: indicativo, può cambiare.</p>`;
 }
 function luogoHtml(l) {
   const gg = (l.giorni || []).map(([id, et]) => `<button type="button" class="lg-gg" data-giorno="${esc(id)}">${esc(et)}</button>`).join("");
@@ -195,7 +206,7 @@ function luogoHtml(l) {
     <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}<span data-ricchip>${chipRicordo(l.id)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
     <div class="lg-c"><div class="lg-ric" data-ric>${ricordoLuogoHtml(l)}</div><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${praticoHtml(l)}${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
     ${mappaLuogo(l)}
-    ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica)}</span></p>` : ""}</div></details></div>`;
+    ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica.length > 70 ? corto(l.verifica, 60) : l.verifica)}${l.verifica.length > 70 ? " " + piuBtn("Da verificare", paragrafi(l.verifica), "Leggi") : ""}</span></p>` : ""}</div></details></div>`;
 }
 const LG_ETI = { delhi: "Delhi", jaisalmer: "Jaisalmer", jodhpur: "Jodhpur · Udaipur", jaipur: "Jaipur · Agra", varanasi: "Varanasi" };
 const tappaLuoghi = () => { const s = store.get("piano.luogo", ""); return P.tappe.some(t => t.id === s) ? s : P.tappe[0].id; };
@@ -458,8 +469,8 @@ const hotelHtml = ex => {
 };
 const kitVoce = (sez, v) => {
   const t = v[0], d = v[1], ex = v[2] && typeof v[2] === "object" ? v[2] : {}, url = sez === "k-hotel" ? Motore.linkHotel(t, ex) : null;
-  const et = ex.t ? `<em class="kit-et${ex.k === "av" ? " av" : ""}">${esc(ex.t)}</em>` : "";
-  return `<li>${segnoVoce(sez, t, ex)}<div>${et}<b>${esc(t)}</b><span>${esc(d)}</span>${sez === "k-hotel" ? hotelHtml(ex) : ""}${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
+  const lungo = typeof d === "string" && d.length > 150, et = ex.t ? `<em class="kit-et${ex.k === "av" ? " av" : ""}">${esc(ex.t)}</em>` : "";
+  return `<li>${segnoVoce(sez, t, ex)}<div>${et}<b>${esc(t)}</b><span>${esc(lungo ? corto(d, 130) : d)}</span>${lungo ? piuBtn(t, paragrafi(d)) : ""}${sez === "k-hotel" ? hotelHtml(ex) : ""}${url ? `<a class="kit-lk" href="${esc(url)}" target="_blank" rel="noopener">${ic("posizione")}Apri su Google Maps</a>` : ""}</div></li>`;
 };
 function kit() {
   const ris = (window.Sync && Sync.riservato) ? Sync.riservato() : {};
@@ -474,7 +485,7 @@ function kit() {
     const r = k.pubblico ? k : ris[k.id], ok = !!(r && Array.isArray(r.voci)), titolo = (ok && r.titolo) || k.titolo, n = ok ? r.voci.length : 0;
     const valore = ok ? (r.valore || `${n} ${n === 1 ? "voce" : "voci"}`) : "", nota = ok ? r.nota : null;
     const voci = ok ? r.voci : [["Non ancora scaricato", "Si scarica da solo quando c’è la rete e resta poi sul telefono, anche senza rete.", { i: "scarica" }]];
-    const corpo = `<ul>${voci.map(v => kitVoce(k.id, v)).join("")}</ul>` + (nota ? `<p class="nt">${esc(nota)}</p>` : "");
+    const corpo = `<ul>${voci.map(v => kitVoce(k.id, v)).join("")}</ul>` + (nota ? (nota.length > 170 ? `<p class="nt">${esc(corto(nota, 120))} ${piuBtn("Note e avvisi", paragrafi(nota))}</p>` : `<p class="nt">${esc(nota)}</p>`) : "");
     return `<details class="kit-i" id="${esc(k.id)}" data-k="${esc(k.id)}">${testa(k.id, titolo, valore ? `<span class="kval">${esc(valore)}</span>` : "")}<div class="kit-c">${corpo}</div></details>`;
   };
   const ordine = [...P.kit].sort((a, b) => (b.id === "k-aperti") - (a.id === "k-aperti"));
@@ -491,7 +502,7 @@ function renderPiano() {
   v.querySelectorAll("input[name=pt]").forEach(r => r.addEventListener("change", () => { state.tab = r.value; store.set("piano.tab", r.value); trz($("#pc"), aggiornaContenuto); }));
   agganciaContenuto(); avviaScene();
 }
-function contenuto() { return state.tab === "rotta" ? rotta() : state.tab === "tappe" ? tappe() : state.tab === "luoghi" ? luoghi() : state.tab === "utile" ? (window.Utile ? Utile.html() : "") : kit(); }
+function contenuto() { return state.tab === "oggi" ? (window.OggiUI ? OggiUI.html() : "") : state.tab === "rotta" ? rotta() : state.tab === "tappe" ? tappe() : state.tab === "luoghi" ? luoghi() : state.tab === "utile" ? (window.Utile ? Utile.html() : "") : kit(); }
 function aggiornaContenuto() { $("#pc").innerHTML = contenuto(); agganciaContenuto(); avviaScene(); }
 function agganciaContenuto() {
   const pc = $("#pc");
@@ -531,11 +542,13 @@ let _osp = null;
 function applicaRuolo() {
   const o = ospiteOra(); if (o === _osp) return; _osp = o;
   document.body.classList.toggle("ospite", o);
-  if (o) { if (state.tab === "kit" || state.tab === "utile") { state.tab = "rotta"; store.set("piano.tab", "rotta"); } if (state.sez === "spese" || state.sez === "vocabolario") vai("piano"); }
+  if (o) { if (state.tab === "kit" || state.tab === "utile" || state.tab === "oggi") { state.tab = "rotta"; store.set("piano.tab", "rotta"); } if (state.sez === "spese" || state.sez === "vocabolario") vai("piano"); }
   renderPiano();
 }
 if (window.Sync) { Sync.onStato(applicaRuolo); applicaRuolo(); }
-document.addEventListener("riservato", () => { if (state.sez === "piano" && state.tab === "kit") aggiornaContenuto(); });
+document.addEventListener("riservato", () => { if (state.sez === "piano" && (state.tab === "kit" || state.tab === "oggi")) aggiornaContenuto(); });
+document.addEventListener("piano-tab", e => { state.tab = e.detail; store.set("piano.tab", e.detail); if (state.sez !== "piano") vai("piano"); renderPiano(); });
+document.addEventListener("piano-giorno", e => { if (state.sez !== "piano") vai("piano"); vaiAGiorno(e.detail); });
 requestAnimationFrame(tick);
 
 try { const o = screen.orientation; if (o && o.lock) o.lock("portrait").catch(() => {}); } catch (e) {}   // dove il sistema lo permette (Android); su iPhone il sito non puo' bloccare la rotazione
