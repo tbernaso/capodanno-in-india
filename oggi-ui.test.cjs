@@ -45,3 +45,10 @@ test("v72 tab «Oggi» in evidenza (pillola con icona) e scheda delle parole a p
   assert.ok(ap.includes('pg.classList.add("pg-voc")') && src("vocabolario.js").includes('classList.add("pg-voc")') && css.includes(".pagina.pg-voc .voc-hi{"));
   const u = src("utile.js"); assert.ok(u.includes('class="ut-s"') && u.includes('sezione("nebbia"') && u.includes('sezione("prezzi"'));
 });
+
+test("v73 meteo: la card della citta' mostra minima-massima anche chiusa; «Oggi» usa il clima di solito finche' mancano le previsioni; «Rischio alto» senza maiuscola in mezzo", () => {
+  const u = src("utile.js"), css = src("app.css"), oo = src("oggi-ui.js");
+  for (const k of ["function tempVisita", 'class="ut-c mc"', "mc-t", "mc-g", "mc-x", "Cosa mettere"]) assert.ok(u.includes(k), k);
+  assert.ok(oo.includes("function climaGiorno") && oo.includes('"Temperature"') && /previsione dal\|non ancora/.test(oo));
+  assert.ok(css.includes(".mc-x b::first-letter") && !/\.mc-x b\{[^}]*capitalize/.test(css));
+});

@@ -86,8 +86,8 @@ test("utile: clima dalla P3bis (IMD) - dicembre e gennaio coincidono con le note
   for (const c of U.CITTA) { assert.equal(U.truffeDi(c).length, 3, c); assert.ok(U.tariffeDi(c).length >= 1, c); }
 });
 test("utile: la scheda delle citta' mostra dicembre e gennaio arrotondati, la stima di Agra col badge, e i giorni con nebbia con la cautela", () => {
-  const u = src("utile.js"); assert.ok(u.includes('"dicembre " + r(m.dic[0])') && u.includes('"gennaio " + r(m.gen[0])') && u.includes("Clima stimato:") && u.includes("copiato da") && u.includes("Non vuol dire che i voli siano fermi tutti quei giorni"));
-  assert.ok(u.includes('cl.conf === "bassa" && !cl.stima'), "niente doppio badge su Agra"); assert.ok(!/\$\{cl\.(fonte|nota|date)\}/.test(u));
+  const u = src("utile.js"); assert.ok(u.includes("NOME_MESE") && u.includes("r0(v[0])") && u.includes("Stima, non un dato") && u.includes("valori copiati da") && u.includes("non vuol dire voli fermi"), "v73: la card mostra i due mesi, la stima di Agra con la sua etichetta e la cautela sulla nebbia");
+  assert.ok(u.includes('cl.conf === "bassa" && !cl.stima'), "niente doppio badge su Agra"); assert.ok(u.includes("function tempVisita") && u.includes("mc-t"), "v73: minima-massima anche a card chiusa"); assert.ok(!/\$\{cl\.(fonte|nota|date)\}/.test(u));
   const d = D.clima.find(c => c.citta === "Delhi"); assert.deepEqual(d.mesi.dic.map(Math.round), [8, 23]); assert.deepEqual(d.mesi.gen.map(Math.round), [8, 20]);
 });
 test("utile: correzione dell'auto rickshaw di Delhi - la ricerca diceva 41-63 INR ma la sua stessa tariffa ufficiale (30 per 1,5 km + 11 al km) fa 36-47", () => {

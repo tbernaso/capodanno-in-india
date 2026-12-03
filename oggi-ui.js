@@ -28,6 +28,12 @@ function voliDi(ris, d) {
   return r.voci.filter(v => Array.isArray(v) && typeof v[0] === "string" && re.test(v[0]) && /aereo/.test(JSON.stringify(v[2] || {})))
     .map(v => { const parti = v[0].split(" · "); return { titolo: v[0], tipo: parti[0], rotta: parti.length > 2 ? parti.slice(2).join(" · ") : v[0], righe: String(v[1] || "").split("\n").map(x => x.trim()).filter(Boolean), conferma: !!(v[2] && v[2].k === "cf") }; });
 }
+/* minima e massima «di solito» del mese per la citta' di oggi (clima tipico, utile-dati.js): serve finche' non ci sono le previsioni vere */
+function climaGiorno(citta, data) {
+  const U = root.Utile; if (!U || !U.climaDi || !citta || !data) return "";
+  const cl = U.climaDi(citta); if (!cl) return ""; const k = data.slice(5, 7) === "12" ? "dic" : data.slice(5, 7) === "01" ? "gen" : null, v = k && cl.mesi && cl.mesi[k];
+  if (v) return "di solito " + Math.round(v[0]) + "–" + Math.round(v[1]) + " °C"; if (cl.stima) return "stima ~" + cl.stima.tmin + "–" + cl.stima.tmax + " °C"; return "";
+}
 function modello(ms, ris, imp) {
   const i = O.info(ms), out = { fase: i.fase, data: i.data, n: i.n, di: i.di };
   if (i.fase === "prima") {
@@ -65,7 +71,8 @@ function html(ms) {
   }
   if (m.fase === "dopo") return `<section class="og"><div class="og-top"><div class="k">Viaggio concluso</div><div class="og-big">Casa</div><p class="og-s">Grazie di averlo fatto insieme.</p></div><div class="og-fin"><button type="button" class="og-t" data-og="ricordo">${ic("piu")}<span>Aggiungi un ricordo</span></button></div></section>`;
   const mt = root.Utile && Utile.rigaMeteo && m.id ? /data-meteo="([^"]*)">([^<]*)</.exec(Utile.rigaMeteo(m.id)) : null;
-  const chips = [m.citta && chip("posizione", "Dove", esc(m.citta)), m.mov && chip(ICONA_MOV[m.movTipo] || "aereo", "Oggi", esc(m.mov)), m.luce && chip("sole", "Luce", esc(m.luce.replace("alba ", "alba ").replace(" · ", " · ")), true), mt && chip("goccia", "Meteo", `<span data-meteo="${mt[1]}">${mt[2]}</span>`, true)].filter(Boolean).join("");
+  const clima = mt && /^(previsione dal|non ancora)/.test(mt[2]) ? climaGiorno(m.citta, m.data) : "";
+  const chips = [m.citta && chip("posizione", "Dove", esc(m.citta)), m.mov && chip(ICONA_MOV[m.movTipo] || "aereo", "Oggi", esc(m.mov)), m.luce && chip("sole", "Luce", esc(m.luce.replace("alba ", "alba ").replace(" · ", " · ")), true), clima ? chip("goccia", "Temperature", esc(clima), true) : mt && chip("goccia", "Meteo", `<span data-meteo="${mt[1]}">${mt[2]}</span>`, true)].filter(Boolean).join("");
   let voli = "";
   if (m.voli.length) voli = `<div class="og-c"><h3>${ic("aereo")}Volo di oggi</h3>${m.voli.map(v => `<p class="og-vt">${esc(v.rotta)}</p>${v.conferma ? `<p class="og-cf">${ic("avviso", "g")}Compagnia e numero da confermare con l’agenzia</p>` : ""}<ul class="og-vl">${v.righe.slice(0, 3).map(r => `<li>${esc(r)}</li>`).join("")}</ul>${v.righe.length > 3 ? piu(v.titolo, v.righe, "Tutti i dettagli") : ""}`).join("")}</div>`;
   let notte = "";

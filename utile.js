@@ -68,20 +68,29 @@ function avvia() {
   }
   const mesiTxt = cl => { const r = Math.round, m = cl.mesi || {}, p = []; if (m.dic) p.push("dicembre " + r(m.dic[0]) + "–" + r(m.dic[1]) + " °C"); if (m.gen) p.push("gennaio " + r(m.gen[0]) + "–" + r(m.gen[1]) + " °C"); return p.join(" · "); };
   const nebbiaTxt = cl => { const g = cl.giorniNebbia || {}, p = []; if (g.dic != null) p.push("dicembre " + Math.round(g.dic)); if (g.gen != null) p.push("gennaio " + Math.round(g.gen)); return p.join(" · "); };
+  /* minima e massima «di solito» per i mesi in cui si e' in quella citta' (dic/gen dalle date della visita); se non ci sono dati: la stima copiata da un'altra citta' */
+  const mesiVisita = cl => { const d = String(cl.date || ""), p = []; if (/\/12\//.test(d)) p.push("dic"); if (/\/01\//.test(d)) p.push("gen"); return p; };
+  function tempVisita(cl) {
+    const m = cl.mesi || {}, usati = mesiVisita(cl).filter(k => m[k]), lista = usati.length ? usati : Object.keys(m).filter(k => m[k]);
+    if (!lista.length) return cl.stima ? { min: cl.stima.tmin, max: cl.stima.tmax, stima: true } : null;
+    return { min: Math.min(...lista.map(k => m[k][0])), max: Math.max(...lista.map(k => m[k][1])), stima: false };
+  }
+  const r0 = Math.round, NOME_MESE = { dic: "Dicembre", gen: "Gennaio" };
   function htmlCittaMeteo(c) {
-    const cl = climaDi(c), prev = Met ? Met.perCitta(c) : [], mesi = cl ? mesiTxt(cl) : "", fog = cl ? nebbiaTxt(cl) : "";
-    const t = mesi ? `<p><b>Clima tipico (minima–massima):</b> ${esc(mesi)}. <span class="nota">${esc(cl.fonte)}</span></p>`
-      : cl && cl.stima ? `<p><b>Clima stimato:</b> ${esc(cl.stima.tmin + "–" + cl.stima.tmax)} °C, copiato da ${esc(cl.stima.da)}: per ${esc(c)} non ho trovato dati. ${badge}</p>`
-      : `<p class="nota">Temperature tipiche non trovate: guarda le previsioni qui sotto quando ci sono.</p>`;
-    const f = fog ? `<p class="nota">Giorni con nebbia in media (IMD): ${esc(fog)}. Non vuol dire che i voli siano fermi tutti quei giorni: dipende da quanto è fitta.</p>` : "";
-    const p = prev.length ? `<p class="lbl">Previsioni</p><ul class="ut-l">${prev.map(x => `<li><b>${esc(Met.etichettaGiorno(x.d))}</b><span>${esc(x.testo)}</span></li>`).join("")}</ul>` : `<p class="nota">Previsione non ancora disponibile per queste date.</p>`;
-    return `<details class="ut-c" data-meteo-c="${esc(c)}"${c === cittaOggi() ? " open" : ""}><summary>${esc(c)}<em class="n-${esc(cl ? cl.nebbia : "bassa")}">${esc(NEBBIA[cl ? cl.nebbia : "bassa"])}</em></summary>
-      <p class="nota">${esc(cl ? cl.date : "")}</p>${t}${f}<p>${esc(cl ? cl.nota : "")}${cl && cl.conf === "bassa" && !cl.stima ? " " + badge : ""}</p>${p}</details>`;
+    const cl = climaDi(c), prev = Met ? Met.perCitta(c) : [], tv = cl ? tempVisita(cl) : null, g = cl && cl.giorniNebbia || {}, m = cl && cl.mesi || {};
+    const temp = tv ? `<span class="mc-t"><b>${tv.stima ? "~" : ""}${r0(tv.min)}–${r0(tv.max)}°</b><small>${tv.stima ? "stimato" : "di solito"}</small></span>` : `<span class="mc-t"><small>dati non trovati</small></span>`;
+    const tiles = [["dic", m.dic], ["gen", m.gen]].filter(x => x[1]).map(([k, v]) => `<div class="mc-x"><small>${NOME_MESE[k]}</small><b>${r0(v[0])}–${r0(v[1])} °C</b></div>`).join("")
+      + (cl && cl.stima && !Object.keys(m).length ? `<div class="mc-x mc-w"><small>Stima, non un dato</small><b>${esc(cl.stima.tmin + "–" + cl.stima.tmax)} °C</b><span>Per ${esc(c)} non ho trovato dati: valori copiati da ${esc(cl.stima.da)}. ${badge}</span></div>` : "");
+    const fog = [g.dic != null && "dicembre " + Math.round(g.dic), g.gen != null && "gennaio " + Math.round(g.gen)].filter(Boolean).join(" · ");
+    const nebbia = `<div class="mc-x mc-w"><small>Nebbia</small><b>${esc(NEBBIA[cl ? cl.nebbia : "bassa"].replace("nebbia: ", ""))}</b>${fog ? `<span>Giorni nebbiosi in media: ${esc(fog)}</span>` : ""}</div>`;
+    const p = prev.length ? `<p class="mc-h">${ic("calendario")}Previsioni</p><ul class="mc-p">${prev.map(x => `<li><b>${esc(Met.etichettaGiorno(x.d))}</b><span>${esc(x.testo)}</span></li>`).join("")}</ul>` : `<p class="mc-no">Previsioni non ancora disponibili: compaiono circa 15 giorni prima.</p>`;
+    return `<details class="ut-c mc" data-meteo-c="${esc(c)}"${c === cittaOggi() ? " open" : ""}><summary><span class="mc-n"><b>${esc(c)}</b><small>${esc(cl ? cl.date : "")}</small><em class="n-${esc(cl ? cl.nebbia : "bassa")}">${esc(NEBBIA[cl ? cl.nebbia : "bassa"])}</em></span>${temp}<span class="ico" aria-hidden="true"></span></summary>
+      <div class="mc-b"><div class="mc-g">${tiles}${nebbia}</div><p class="mc-h">${ic("valigia")}Cosa mettere</p><p class="mc-v">${esc(cl ? cl.nota : "")}${cl && cl.conf === "bassa" && !cl.stima ? " " + badge : ""}</p>${p}<p class="mc-f">Fonte: ${esc(cl ? (cl.fonte || "—") : "—")}</p></div></details>`;
   }
   function htmlMeteo() {
     return `<p class="nota ut-st" data-meteo-stato>${esc(stato())}</p>
       <button type="button" class="btn s piu-b" data-ut="meteo">${ic("aggiorna")}Aggiorna ora</button>${CITTA.map(htmlCittaMeteo).join("")}
-      <p class="nota">Previsioni: Open-Meteo.com. Coprono circa 16 giorni; per le date più lontane c’è solo il clima tipico.</p>`;
+      <p class="nota">Previsioni: Open-Meteo.com. Coprono circa 16 giorni; per le date più lontane c’è solo il clima tipico. «Giorni nebbiosi» non vuol dire voli fermi: conta quanto è fitta.</p>`;
   }
   function htmlPianoB() {
     return D.pianoB.map(p => `<details class="ut-c"><summary>${esc(p.titolo)}</summary><ol class="ut-o">${p.passi.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
