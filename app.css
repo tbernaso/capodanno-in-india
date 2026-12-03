@@ -1131,3 +1131,22 @@ body.blocca-m{overflow:hidden}
 .mc-p li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.3}
 .mc-p li:first-child{border-top:0}
 .mc-no,.mc-f{margin:12px 0 0!important;font-size:13px!important;line-height:1.3;color:var(--sec)}
+
+/* v75: foto a 360° */
+.al-ch .al-c:last-child:nth-child(odd){grid-column:1/-1}
+.sf-prev{position:relative;display:block;width:calc(100% - 2 * var(--m));margin:8px var(--m);padding:0;aspect-ratio:2/1;overflow:hidden;border:0;border-radius:var(--r-card);background:#222;cursor:pointer}
+.sf-prev img{display:block;width:100%;height:100%;object-fit:cover}
+.sf-badge{position:absolute;left:10px;top:10px;padding:6px 12px;border-radius:999px;background:rgba(23,24,26,.78);color:#fff;font-size:15px;font-weight:700}
+.sf-ent{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.sf-ent .i{width:18px;height:18px}
+.pagina.pg-sf{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column;background:#111}
+.pg-sf .top{background:var(--bg)}
+.sf-pg{position:relative;flex:1 1 auto;min-height:0;display:flex}
+.sf-host{flex:1 1 auto;min-height:0;position:relative;background:#222;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}
+.sf-host .sf-cv{display:block;width:100%;height:100%;touch-action:none}
+.sf-msg{position:absolute;left:0;right:0;top:40%;margin:0;text-align:center;color:#fff;font-size:17px;pointer-events:none}
+.sf-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:999px;background:rgba(23,24,26,.75);color:#fff;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none}
+.sf-az{position:absolute;left:var(--m);right:var(--m);bottom:calc(var(--safe-bottom) + 14px);display:flex;gap:10px}
+.sf-az .btn{flex:1 1 0;min-width:0;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.sf-az .btn.t{background:#fff;color:var(--ink)}
+.sf-az .btn.on{background:var(--accent);color:var(--on)}

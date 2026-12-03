@@ -408,7 +408,7 @@
     for (const x of (Array.isArray(inp.media) ? inp.media : [])) {
       must(x && KMEDIA.includes(x.k) && typeof x.id === "string" && x.id, "BAD_MEDIA", "Allegato non valido");
       const s = { k: x.k, id: String(x.id), bytes: x.bytes };
-      if (x.k === "foto") { s.w = x.w; s.h = x.h; }
+      if (x.k === "foto") { s.w = x.w; s.h = x.h; if (x.sfera === true) s.sfera = true; }   // v75: sfera = foto a 360° (si guarda da dentro)
       else if (x.k === "audio") { must(Number.isFinite(x.dur) && x.dur >= 0 && typeof x.mime === "string" && x.mime.startsWith("audio/"), "BAD_MEDIA", "Audio non valido"); s.dur = x.dur; s.mime = x.mime; }
       else {
         must(x.prev && x.prev.id, "BAD_MEDIA", "Anteprima mancante"); s.prev = { id: String(x.prev.id), w: x.prev.w, h: x.prev.h, bytes: x.prev.bytes };
@@ -432,7 +432,7 @@
     if (uno("audio")) return `Nota vocale · ${fmtDurata(uno("audio").dur)}`;
     if (uno("modello") && !uno("foto")) return "Modello 3D";
     if (uno("video") && !uno("foto")) return `Video · ${fmtDurata(uno("video").dur)}`;
-    return "Foto";
+    const f0 = uno("foto"); return f0 && f0.sfera ? "Foto 360°" : "Foto";
   }
   function descriviModificaRicordo(a, b) {
     const out = [], q = v => `${giornoChiave(v.when, v.tzMin)} ${fmtOra(v.when, v.tzMin)}`;
@@ -448,8 +448,9 @@
     if (!va && vb) out.push(`Video aggiunto (${fmtDurata(b.video.dur)})`); else if (va && !vb) out.push("Video rimosso"); else if (va && vb && va !== vb) out.push("Video sostituito");
     const NM = { foto: ["Foto", "aggiunta", "rimossa"], audio: ["Audio", "aggiunto", "rimosso"], modello: ["Modello 3D", "aggiunto", "rimosso"], video: ["Video", "aggiunto", "rimosso"] };
     const ma2 = new Map((a.media || []).map(x => [x.id, x])), mb2 = new Map((b.media || []).map(x => [x.id, x]));
-    for (const [id, x] of mb2) if (!ma2.has(id) && NM[x.k]) out.push(`${NM[x.k][0]} ${NM[x.k][1]}`);
-    for (const [id, x] of ma2) if (!mb2.has(id) && NM[x.k]) out.push(`${NM[x.k][0]} ${NM[x.k][2]}`);
+    const NP = ["Foto 360°", "aggiunta", "rimossa"], nm = x => x.k === "foto" && x.sfera ? NP : NM[x.k];
+    for (const [id, x] of mb2) if (!ma2.has(id) && nm(x)) out.push(`${nm(x)[0]} ${nm(x)[1]}`);
+    for (const [id, x] of ma2) if (!mb2.has(id) && nm(x)) out.push(`${nm(x)[0]} ${nm(x)[2]}`);
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
     if (!a.pos && b.pos) out.push("Posizione aggiunta");
     else if (a.pos && !b.pos) out.push("Posizione rimossa");
