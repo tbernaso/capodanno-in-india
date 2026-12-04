@@ -251,6 +251,17 @@
     return vic.filter(x => x.stesso === smin).map(x => x.id);
   }
   const luogoDiRicordo = (r, luoghi) => luoghiDiRicordo(r, luoghi)[0] || null;
+  /* per il menu «Luogo» del ricordo: tutti i luoghi della guida dal piu' vicino al punto GPS (a pari distanza, entro 25 m, prima quello che nel programma cade in quel giorno).
+     «vicino» = dentro il raggio del luogo: sono i candidati, il primo si sceglie da solo. Senza GPS: prima i luoghi del programma in quel giorno, poi gli altri nell'ordine della guida. */
+  function luoghiPerPosizione(r, luoghi) {
+    const p = r && r.pos, ok = !!(p && Number.isFinite(p.lat) && Number.isFinite(p.lon)), g = r && Number.isFinite(r.when) ? giornoGuida({ when: r.when, tzMin: r.tzMin || 0 }) : null, acc = ok ? Math.min(Number(p.acc) || 0, 150) : 0;
+    const out = (luoghi || []).filter(l => l && l.id && Array.isArray(l.coord) && !NON_AUTOMATICI.includes(l.id)).map((l, i) => {
+      const d = ok ? distKm(p.lat, p.lon, l.coord[0], l.coord[1]) * 1000 : null;
+      return { id: l.id, nome: l.nome, d, i, vicino: ok && d - acc <= raggioLuogo(l), stesso: g && (l.giorni || []).some(x => x[0] === g) ? 0 : 1 };
+    });
+    const k = x => ok ? [Math.floor(x.d / 25), x.stesso, x.d, x.i] : [x.stesso, x.i];
+    return out.sort((a, b) => { const ka = k(a), kb = k(b); for (let j = 0; j < ka.length; j++) if (ka[j] !== kb[j]) return ka[j] - kb[j]; return 0; });
+  }
   /* l'immagine che rappresenta un ricordo: la prima foto normale; poi la foto a 360°; poi il fotogramma del video; poi l'anteprima del modello 3D */
   function immagineRicordo(r) {
     const al = allegatiDi(r), f = al.find(x => x.k === "foto" && !x.sfera) || al.find(x => x.k === "foto"), v = al.find(x => x.k === "video" && x.prev), mo = al.find(x => x.k === "modello" && x.prev);
@@ -441,7 +452,7 @@
     const audio = inp.audio && inp.audio.id ? { id: String(inp.audio.id), dur: inp.audio.dur, bytes: inp.audio.bytes, mime: inp.audio.mime } : null;
     const mp = inp.model && inp.model.prev && inp.model.prev.id ? { id: String(inp.model.prev.id), w: inp.model.prev.w, h: inp.model.prev.h, bytes: inp.model.prev.bytes } : null;
     const model = inp.model && inp.model.id ? { id: String(inp.model.id), tipo: inp.model.tipo, nome: String(inp.model.nome ?? "").slice(0, 40), bytes: inp.model.bytes, prev: mp } : null;   // v52: modello 3D (file a parte, come foto e audio); l'anteprima e' una foto
-    must(!model || (["glb", "ply", "zip"].includes(model.tipo) && mp), "BAD_MODEL", "Modello 3D non valido");
+    must(!model || (["glb", "ply", "spz", "zip"].includes(model.tipo) && mp), "BAD_MODEL", "Modello 3D non valido");
     const vp = inp.video && inp.video.prev && inp.video.prev.id ? { id: String(inp.video.prev.id), w: inp.video.prev.w, h: inp.video.prev.h, bytes: inp.video.prev.bytes } : null;
     const video = inp.video && inp.video.id ? { id: String(inp.video.id), dur: inp.video.dur, bytes: inp.video.bytes, mime: inp.video.mime, w: inp.video.w, h: inp.video.h, prev: vp } : null;   // v63: video (file a parte, come foto e audio); l'anteprima e' una foto
     must(!video || (vp && Number.isFinite(video.dur) && video.dur >= 0 && typeof video.mime === "string" && video.mime.startsWith("video/")), "BAD_VIDEO", "Video non valido");
@@ -453,7 +464,7 @@
       else if (x.k === "audio") { must(Number.isFinite(x.dur) && x.dur >= 0 && typeof x.mime === "string" && x.mime.startsWith("audio/"), "BAD_MEDIA", "Audio non valido"); s.dur = x.dur; s.mime = x.mime; }
       else {
         must(x.prev && x.prev.id, "BAD_MEDIA", "Anteprima mancante"); s.prev = { id: String(x.prev.id), w: x.prev.w, h: x.prev.h, bytes: x.prev.bytes };
-        if (x.k === "modello") { must(["glb", "ply", "zip"].includes(x.tipo), "BAD_MODEL", "Modello 3D non valido"); s.tipo = x.tipo; s.nome = String(x.nome ?? "").slice(0, 40); }
+        if (x.k === "modello") { must(["glb", "ply", "spz", "zip"].includes(x.tipo), "BAD_MODEL", "Modello 3D non valido"); s.tipo = x.tipo; s.nome = String(x.nome ?? "").slice(0, 40); }
         else { must(Number.isFinite(x.dur) && x.dur >= 0 && typeof x.mime === "string" && x.mime.startsWith("video/"), "BAD_VIDEO", "Video non valido"); s.dur = x.dur; s.mime = x.mime; s.w = x.w; s.h = x.h; }
       }
       media.push(s);
@@ -492,6 +503,7 @@
     const NP = ["Foto 360°", "aggiunta", "rimossa"], nm = x => x.k === "foto" && x.sfera ? NP : NM[x.k];
     for (const [id, x] of mb2) if (!ma2.has(id) && nm(x)) out.push(`${nm(x)[0]} ${nm(x)[1]}`);
     for (const [id, x] of ma2) if (!mb2.has(id) && nm(x)) out.push(`${nm(x)[0]} ${nm(x)[2]}`);
+    if ((a.luogo || "") !== (b.luogo || "")) out.push("Luogo modificato");
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
     if (!a.pos && b.pos) out.push("Posizione aggiunta");
     else if (a.pos && !b.pos) out.push("Posizione rimossa");
@@ -570,6 +582,6 @@
 
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, kitSegno, linkHotel, chiaveChiuso,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, allegatiDi, luogoDiRicordo, luoghiDiRicordo, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, allegatiDi, luogoDiRicordo, luoghiDiRicordo, luoghiPerPosizione, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

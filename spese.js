@@ -933,7 +933,7 @@ function paginaImpostazioni() {
       <label class="btn s piu-b" for="imp-file">Importa un backup</label><input class="sr" type="file" id="imp-file" accept=".json,application/json,text/plain">
       <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section>
-    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">06</span>Modelli 3D${infoBtn("Modelli 3D", [["Che file", "GLB (il più comodo), oppure OBJ, oppure PLY, oppure uno ZIP con dentro il modello."], ["OBJ", "Scegli insieme tutti i file della scansione: il .obj, il .mtl e le immagini (.jpg o .png). Senza le immagini il modello si vede senza colori."], ["Privacy", "Il file resta sul telefono: non viene caricato da nessuna parte."]])}</h2><div class="campi">
+    ${window.Visore3DUI ? `<section class="blocco"><h2 class="sez"><span class="ix">06</span>Modelli 3D${infoBtn("Modelli 3D", [["Che file", "GLB (il più comodo), oppure SPZ (le scene di Scaniverse), oppure OBJ, oppure PLY, oppure uno ZIP con dentro il modello."], ["OBJ", "Scegli insieme tutti i file della scansione: il .obj, il .mtl e le immagini (.jpg o .png). Senza le immagini il modello si vede senza colori."], ["Privacy", "Il file resta sul telefono: non viene caricato da nessuna parte."]])}</h2><div class="campi">
       <label class="btn s piu-b" for="v3-file">${ic("cartella")}Apri un modello dal telefono</label><input class="sr" type="file" id="v3-file" data-v3-file multiple></div></section>` : ""}</div>`;
   apri(html, el => {
     el.addEventListener("change", async e => {

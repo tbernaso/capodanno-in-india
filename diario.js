@@ -8,6 +8,8 @@ const M = window.Motore, D = window.Dati, K = window.UIKit;
 if (!K) return;
 const { luogoTxt, luogoSpan, conta, PAL, colDi, stileCol, $, $$, esc, ic, apri, chiudi, chiudiTutte, topBar, toast, posizione, chi, datoRiga, sleep, tz, bloccoQuando, statoPos, gestisciPos, clickComune, apriFotoGrande, caricaMiniature, cronologiaHtml, posHtml, quandoTxt } = K;
 const nome = M.nome;
+const LUOGHI = () => Object.values(window.GUIDA || {}).flatMap(g => g.luoghi);
+const fmtDist = x => x < 15 ? "qui" : x < 1000 ? Math.round(x / 10) * 10 + " m" : x < 100000 ? (x / 1000).toFixed(1).replace(".", ",") + " km" : Math.round(x / 10000) * 10 + " km";
 const cfg = { maxReg: 600, bitrate: 64000, maxBytes: 12 * 1024 * 1024 };   // 10 minuti al massimo, circa 0,5 MB al minuto
 const MIMES = ["audio/mp4", "audio/aac", "audio/webm;codecs=opus", "audio/webm"];
 function mimeScelto() { try { return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "") : ""; } catch { return ""; } }
@@ -147,7 +149,7 @@ async function caricaAudio(el, x) {
   box.innerHTML = `<audio controls preload="metadata" src="${esc(indirizzoAudio(el, rec))}"></audio>${datoRiga("Durata", `${M.fmtDurata(x.dur)} · ${kb(x.bytes)} KB`)}`;
 }
 /* modello 3D di un ricordo: i due pulsanti stanno solo nella scheda del ricordo (non nell'elenco) */
-const MIME_MOD = { glb: "model/gltf-binary", ply: "application/octet-stream", zip: "application/zip" };
+const MIME_MOD = { glb: "model/gltf-binary", ply: "application/octet-stream", spz: "application/octet-stream", zip: "application/zip" };
 const pesoMB = b => (b / 1048576).toFixed(b >= 10485760 ? 0 : 1).replace(".", ",") + " MB";
 const nomeFileMod = m => (String(m.nome || "modello").replace(/[\\/:*?"<>|]+/g, " ").trim() || "modello") + "." + m.tipo;
 async function caricaModello(el, x) {
@@ -180,8 +182,9 @@ async function scaricaModello(rec) {
   const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return "scaricato";
 }
 const luogoGuidaRiga = v => {
-  const L = Object.values(window.GUIDA || {}).flatMap(g => g.luoghi), id = M.luogoDiRicordo(v, L), l = id && L.find(x => x.id === id);
-  if (l) return datoRiga(v.luogo ? "Dal luogo" : "Luogo (dal GPS)", esc(l.nome));
+  const L = LUOGHI(), id = M.luogoDiRicordo(v, L), l = id && L.find(x => x.id === id);
+  if (v.luogo === "none") return datoRiga("Luogo", "nessuno (scelto da te)");
+  if (l) return datoRiga(v.luogo ? "Luogo" : "Luogo (dal GPS)", esc(l.nome));
   return v.pos || v.deleted ? "" : datoRiga("Luogo", "non associato: manca la posizione");
 };
 function apriDettaglio(id) {
@@ -385,7 +388,7 @@ async function sceltaModello(el, files) {
   try {
     const o = await Visore3DUI.prepara(files); if (!el.isConnected || n !== el._mn) return;
     el._mod = { id: D.uuid(), prevId: D.uuid(), buf: o.buf, tipo: o.tipo, nome: o.nome, bytes: o.bytes, prev: o.prev, vera: o.vera };
-    mm.innerHTML = o.info && o.info.mancano && o.info.mancano.length ? `<p class="avv-p">${ic("avviso", "g")}<span>Mancano ${o.info.mancano.length === 1 ? "un’immagine" : o.info.mancano.length + " immagini"}: il modello si vedrà senza i suoi colori. Scegli insieme anche le immagini.</span></p>` : "";
+    mm.innerHTML = (o.alleggerito ? `<p class="esito nt"><span>Scena alleggerita da ${pesoMB(o.alleggerito.da)} a ${pesoMB(o.alleggerito.a)}${o.alleggerito.macchie < o.alleggerito.di ? ` (tenute ${Math.round(o.alleggerito.macchie / o.alleggerito.di * 100)} macchie su 100)` : ""}: si vede quasi uguale e pesa meno.</span></p>` : "") + (o.info && o.info.mancano && o.info.mancano.length ? `<p class="avv-p">${ic("avviso", "g")}<span>Mancano ${o.info.mancano.length === 1 ? "un’immagine" : o.info.mancano.length + " immagini"}: il modello si vedrà senza i suoi colori. Scegli insieme anche le immagini.</span></p>` : "");
   } catch (e) { if (!el.isConnected || n !== el._mn) return; mm.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(Visore3DUI.testo(e) || "Non riesco a usare questo modello.")}</span></p>`; }
   finally { if (n === el._mn) { el._mpend = false; if (el.isConnected) { disegnaModello(el); aggiorna(el); } } }
 }
@@ -470,7 +473,10 @@ function costruisci(el, tzMin, st) {
   const tiene = k => el._al.some(x => x.legacy && x.k === k);
   const photo = vec && tiene("foto") ? vec.photo : null, audio = vec && tiene("audio") ? vec.audio : null, model = vec && tiene("modello") ? vec.model : null, video = vec && tiene("video") ? vec.video : null;
   const media = el._al.filter(x => !x.legacy).map(x => x.scheda);
-  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, when, tzMin, pos: st.pos || null, luogo: vec ? vec.luogo : undefined }) }; }
+  /* luogo: se l'hai scelto tu, vale la tua scelta («none» = nessun luogo); se non l'hai toccato, in un ricordo nuovo vale quello proposto, in uno vecchio resta com'era */
+  const sl = $("[data-f=luogo]", el); let luogo;
+  if (sl) { if (el._luogoTocco) luogo = sl.value || "none"; else if (!vec) luogo = sl.value || undefined; else luogo = vec.luogo; } else luogo = vec ? vec.luogo : undefined;
+  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, when, tzMin, pos: st.pos || null, luogo }) }; }
   catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message }; throw e; }
 }
 function modificato(el) {
@@ -479,6 +485,28 @@ function modificato(el) {
   return M.descriviModificaRicordo(el._vec, r.mem).length > 0;
 }
 const aggiorna = el => el._sub ? aggiornaSub(el) : aggiornaForm(el);
+/* il menu «Luogo»: tutti i luoghi della guida dal piu' vicino al GPS (con la distanza); quello giusto si sceglie da solo, ma puoi cambiarlo. Si ricalcola quando arriva il GPS o cambi data e ora. */
+function aggiornaLuogo(el) {
+  const sel = $("[data-f=luogo]", el), nota = $("[data-luogo-n]", el); if (!sel || !nota) return;
+  if (el._luogoTocco && document.activeElement === sel) return;      // non toccare il menu mentre lo stai usando
+  const vec = el._vec, st = el._st, w = $("[data-f=quando]", el).value, when = vec && w === M.msToWall(vec.when, vec.tzMin) ? vec.when : M.wallToMs(w, el._tz);
+  const lista = M.luoghiPerPosizione({ pos: st.pos, when: Number.isFinite(when) ? when : Date.now(), tzMin: el._tz }, LUOGHI());
+  const conPos = !!(st.pos && st.pos.lat != null), vic = lista.filter(x => x.vicino), altri = lista.filter(x => !x.vicino);
+  let voluto; if (el._luogoTocco) voluto = sel.value; else if (vec && vec.luogo) voluto = vec.luogo === "none" ? "" : vec.luogo; else voluto = vic.length ? vic[0].id : "";
+  if (voluto && !lista.some(x => x.id === voluto)) voluto = "";
+  const opt = x => `<option value="${esc(x.id)}"${x.id === voluto ? " selected" : ""}>${esc(x.nome)}${x.d != null ? " · " + fmtDist(x.d) : ""}</option>`, grp = (et, a) => a.length ? `<optgroup label="${esc(et)}">${a.map(opt).join("")}</optgroup>` : "";
+  let corpo;
+  if (conPos) corpo = vic.length ? grp("Qui vicino", vic) + grp("Altri luoghi, dal più vicino", altri) : grp("Luoghi, dal più vicino", altri);
+  else { const og = lista.filter(x => x.stesso === 0), ra = lista.filter(x => x.stesso !== 0); corpo = grp(og.length ? "Nel programma di quel giorno" : "Luoghi", og) + grp(og.length ? "Altri luoghi" : "", ra); }
+  sel.innerHTML = `<option value=""${voluto === "" ? " selected" : ""}>Nessun luogo</option>` + corpo; sel.value = voluto;
+  let t;
+  if (el._luogoTocco) t = sel.value ? "" : "Questo ricordo non comparirà in nessun luogo.";
+  else if (vec && vec.luogo) t = "Luogo già scelto per questo ricordo.";
+  else if (!conPos) t = "Senza posizione GPS non posso scegliere da solo: scegli tu il luogo, se vuoi.";
+  else if (!vic.length) t = "Nessun luogo della guida qui vicino: se vuoi, scegline uno tu.";
+  else { const pari = vic.filter(x => x.d <= vic[0].d + 25); t = pari.length > 1 ? `Qui ci sono ${pari.length} luoghi quasi nello stesso punto (${pari.map(x => "«" + x.nome + "»").join(", ")}): ho scelto «${vic[0].nome}» in base al giorno. Controlla.` : `Scelto in base alla posizione: «${vic[0].nome}», ${vic[0].d < 15 ? "proprio qui" : "a " + fmtDist(vic[0].d)}. Puoi cambiarlo.`; }
+  nota.textContent = t;
+}
 function disegnaLista(el) {
   const box = $("[data-al-lista]", el), n = el._al.length;
   box.innerHTML = el._al.map((x, i) => {
@@ -500,8 +528,8 @@ async function salva(el) {
   const btn = $("[data-az=salva]", el); btn.disabled = true;
   try {
     const st = el._st, vec = el._vec, r = costruisci(el, el._tz, st); if (!r.mem) { aggiorna(el); return; }
-    if (!vec && !st.pos) await Promise.race([st.p, sleep(2500)]);
-    const mem = r.mem; mem.pos = st.pos || null;
+    if (!vec && !st.pos) { await Promise.race([st.p, sleep(2500)]); aggiornaLuogo(el); }
+    const mem = costruisci(el, el._tz, st).mem || r.mem; mem.pos = st.pos || null;
     const me = chi() || M.IDS[0], nuovi = [];
     for (const x of el._al.filter(y => !y.existing)) nuovi.push(x.k === "audio" ? { k: "audio", id: x.id, data: await x.blob.arrayBuffer(), mime: x.scheda.mime, dur: x.scheda.dur } : x.payload);
     const tiene = k => el._al.some(x => x.legacy && x.k === k);
@@ -542,7 +570,7 @@ const BLOCCHI = {
       <div class="foto-az" data-mscelte><label class="btn s" for="mm-file">${ic("cubo")}Scegli il modello</label></div>
       <div class="foto-az" data-mcambia hidden><label class="btn s" for="mm-file">Cambia modello</label><button type="button" class="btn t" data-az="mod-togli">Togli modello</button></div>
       <input class="sr" type="file" id="mm-file" multiple data-min>
-      <p class="nota nota-m">Un file GLB o PLY, uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15). Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div>`
+      <p class="nota nota-m">Un file GLB, PLY o SPZ (le scene di Scaniverse), uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15): le scene SPZ troppo pesanti le alleggerisco io. Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div>`
 };
 function prontoSub(el) {
   const k = el._k;
@@ -625,6 +653,9 @@ function paginaRicordo(vec) {
       <label class="campo"><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
       <label class="campo"><span>Commento</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label></div></section>
     ${bloccoQuando("", tzMin, ms)}
+    <section class="blocco"><h2 class="sez"><span class="ix"></span>Luogo della guida</h2><div class="campi">
+      <label class="campo sel"><span>Luogo</span><select data-f="luogo" aria-describedby="luogo-n"></select></label>
+      <p class="nota nota-m" id="luogo-n" data-luogo-n role="status"></p></div></section>
     <section class="blocco"><h2 class="sez"><span class="ix"></span>Media</h2><div class="campi">
       <p class="nota nota-m" data-al-n></p>
       <div class="al-lista" data-al-lista></div>
@@ -640,10 +671,13 @@ function paginaRicordo(vec) {
       if (modificato(el) && !window.confirm(vec ? "Chiudere senza salvare le modifiche?" : "Chiudere senza salvare il ricordo?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
       pulisci(el);
     }, true);
-    gestisciPos(el, !vec, st); disegnaLista(el); aggiorna(el);
-    el.addEventListener("input", () => aggiorna(el));
+    gestisciPos(el, !vec, st); disegnaLista(el); aggiornaLuogo(el); aggiorna(el);
+    if (!vec) st.p.then(() => { aggiornaLuogo(el); aggiorna(el); });
+    el.addEventListener("input", e => { if (e.target.matches("[data-f=quando]")) aggiornaLuogo(el); aggiorna(el); });
+    el.addEventListener("change", e => { if (e.target.matches("[data-f=luogo]")) { el._luogoTocco = true; aggiornaLuogo(el); aggiorna(el); } else if (e.target.matches("[data-f=quando]")) { aggiornaLuogo(el); aggiorna(el); } });
     el.addEventListener("click", async e => {
-      const b = e.target.closest("[data-az]"); if (!b || clickComune(el, b)) return;
+      const b = e.target.closest("[data-az]"); if (!b) return;
+      if (clickComune(el, b)) { if (b.dataset.az === "pos-riprova") st.p.then(() => { aggiornaLuogo(el); aggiorna(el); }); return; }
       const az = b.dataset.az;
       if (az === "salva") await salva(el);
       else if (az === "nuovo-media") paginaMedia(el, b.dataset.k);
