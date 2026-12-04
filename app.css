@@ -1150,3 +1150,9 @@ body.blocca-m{overflow:hidden}
 .sf-az .btn{flex:1 1 0;min-width:0;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .sf-az .btn.t{background:#fff;color:var(--ink)}
 .sf-az .btn.on{background:var(--accent);color:var(--on)}
+
+/* v76: copertina del luogo */
+.lg-cop{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:8px 0 0;padding:0 14px;border:0;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.lg-cop .g{width:16px;height:16px}
+.lg-cop.on{background:var(--accent);box-shadow:none;color:var(--on);cursor:default}
+.lg-vuoto{margin:8px 0 0}

@@ -272,9 +272,8 @@ test("luoghi: carosello dei ricordi nella scheda (si scorre col dito, puntini su
   for (const k of ["function caroselloHtml", "function diapositivaHtml", "function attivaVicine", "function vaiACar", "function altezzaCar", "data-foto-l", "ArrowRight", "ArrowLeft", "aria-roledescription", 'class="lg-pt"', 'class="lg-apri"']) assert.ok(app.includes(k), "manca " + k);
   for (const no of ['data-lr="prec"', 'data-lr="succ"', "lg-fr", "lg-ct", "lg-cn", "Apri il ricordo nel Diario</button>"]) assert.ok(!app.includes(no) && !css.includes(no), "c'e' ancora " + no);
   const j = app.indexOf("function ricordoLuogoHtml"), r = app.slice(j, app.indexOf("\n}\n", j));
-  assert.ok(r.includes("!lista.some(r => r.photo)") && r.includes("l.foto.src"), "la foto della guida si vede solo senza foto nostre"); assert.ok(!r.includes("figcaption"));
-  assert.ok(r.includes("Aggiungi un altro ricordo") && r.includes("!ospiteOra()"), "aggiungere un altro ricordo, non per l'ospite");
-  assert.ok(app.includes("ricordiDi(id).some(r => r.createdBy === chiSono())"), "l'invito dopo la spunta si fa solo a chi non ha ancora un suo ricordo");
+  assert.ok(r.includes("!dl.nImm") && r.includes("l.foto.src"), "la foto della guida si vede solo senza foto nostre"); assert.ok(!r.includes("figcaption"));
+  assert.ok(!app.includes("paginaRicordoLuogo") && !app.includes("mostraBarra") && !app.includes('data-lr="nuovo"'), "v76: niente piu' ricordo manuale dal luogo: i ricordi arrivano da soli dal GPS");
   for (const re of [/\.lg-car\{[^}]*scroll-snap-type:x mandatory/, /\.lg-sl\{[^}]*flex:0 0 100%/, /\.lg-apri\{[^}]*width:44px;height:44px[^}]*border-radius:50%/, /\.lg-apri\{[^}]*top:10px;right:10px/, /\.lg-pt\{[^}]*position:absolute/, /\.lg-car\{[^}]*align-items:flex-start/, /prefers-reduced-motion:reduce\)\{\.lg-car\{transition:none\}/]) assert.match(css, re);
   assert.ok(!/<img[^>]*data-foto="\$\{esc\(r\.photo\.id\)\}"[^>]*lg-sl/.test(app), "le foto del carosello non partono tutte insieme");
 });

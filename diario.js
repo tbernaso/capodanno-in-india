@@ -179,7 +179,11 @@ async function scaricaModello(rec) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return "ok"; } catch (e) { if (e && e.name === "AbortError") return "annullato"; } }
   const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return "scaricato";
 }
-const luogoGuidaRiga = v => { const l = v.luogo ? Object.values(window.GUIDA || {}).flatMap(g => g.luoghi).find(x => x.id === v.luogo) : null; return l ? datoRiga("Dal luogo", esc(l.nome)) : ""; };
+const luogoGuidaRiga = v => {
+  const L = Object.values(window.GUIDA || {}).flatMap(g => g.luoghi), id = M.luogoDiRicordo(v, L), l = id && L.find(x => x.id === id);
+  if (l) return datoRiga(v.luogo ? "Dal luogo" : "Luogo (dal GPS)", esc(l.nome));
+  return v.pos || v.deleted ? "" : datoRiga("Luogo", "non associato: manca la posizione");
+};
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
   chiudiTutte(true);

@@ -1,5 +1,5 @@
-const CODICE="india-v75",FISSO="india-fisso-1";
-/* build: 39b21fe23d9e */
+const CODICE="india-v76",FISSO="india-fisso-1";
+/* build: 2737dc1f1302 */
 /* sw.js · l'app funziona offline. Due contenitori:
    «india-vNN» (CODICE) = pagine, script, stili e dati: si rifa' a ogni versione (circa 1,3 MB);
    «india-fisso-N» (FISSO) = foto dei luoghi, icone, modello d'esempio e voci hindi (hi-NNN.mp3, 192 file, circa 2,7 MB): non cambiano mai e NON si riscaricano con un aggiornamento (circa 5 MB). Si cambia N solo se una di queste immagini o voci viene sostituita (es. se si rigenerano gli audio hindi).

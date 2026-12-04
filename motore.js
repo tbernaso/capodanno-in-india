@@ -228,6 +228,47 @@
     if (bd <= lontanoKm) return `a ${bd < 100 ? Math.round(bd) : Math.round(bd / 10) * 10} km da ${best}`;
     return "Fuori itinerario";
   }
+  /* v76: i ricordi vanno da soli sui luoghi della guida, in base al GPS. Ogni luogo ha un raggio (m): piccolo per i punti precisi, piu' largo per forti, laghi e deserto.
+     Se un ricordo cade nel raggio di piu' luoghi vince il piu' vicino; a parita' (entro 25 m: ghat, aarti e barca sono sullo stesso punto) vince quello che nel programma cade nello stesso giorno. */
+  const RAGGIO_BASE = { alta: 150, media: 250, zona: 500 };
+  const RAGGIO_LUOGO = { "l-deserto": 6000, "l-pichola": 1500, "l-fateh": 800, "l-kuldhara": 800, "l-amber": 600, "l-sarnath": 600, "l-parlamento": 600, "l-taj": 500, "l-fatehpur": 500, "l-forterosso": 500, "l-agrafort": 500, "l-badabagh": 500, "l-lodhi": 500, "l-galtaji": 500, "l-gadi": 500, "l-ranakpur": 500, "l-mehran": 400, "l-jsforte": 400, "l-haveli": 400, "l-humayun": 400, "l-indiagate": 400, "l-rajghat": 400, "l-mehtab": 400, "l-qutub": 300, "l-udcity": 300, "l-citypalace": 300 };
+  const NON_AUTOMATICI = ["l-jsliberoo"];      // «Il giorno libero» non e' un posto: non raccoglie ricordi
+  const raggioLuogo = l => RAGGIO_LUOGO[l && l.id] || RAGGIO_BASE[l && l.precisione] || 250;
+  const giornoGuida = r => { const k = giornoChiave(r.when, r.tzMin); return "day-" + k.slice(8, 10) + k.slice(5, 7); };
+  /* tutti i luoghi a cui il ricordo appartiene: di solito uno; piu' di uno solo se i punti coincidono (entro 25 m) e il programma non li distingue (es. «I ghat», «Ganga Aarti» e il giro in barca sono sullo stesso punto) */
+  function luoghiDiRicordo(r, luoghi) {
+    if (!r || r.deleted || r.purged || !Array.isArray(luoghi)) return [];
+    if (r.luogo) return luoghi.some(l => l.id === r.luogo) ? [r.luogo] : [];      // ricordi vecchi, creati dalla scheda del luogo: restano dove sono
+    const p = r.pos; if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return [];
+    const g = giornoGuida(r), acc = Math.min(Number(p.acc) || 0, 150), c = [];
+    for (const l of luoghi) {
+      if (!l || !Array.isArray(l.coord) || NON_AUTOMATICI.includes(l.id)) continue;
+      const d = distKm(p.lat, p.lon, l.coord[0], l.coord[1]) * 1000; if (d - acc > raggioLuogo(l)) continue;
+      c.push({ id: l.id, d, stesso: (l.giorni || []).some(x => x[0] === g) ? 0 : 1 });
+    }
+    if (!c.length) return [];
+    const dmin = Math.min(...c.map(x => x.d)), vic = c.filter(x => x.d <= dmin + 25), smin = Math.min(...vic.map(x => x.stesso));
+    return vic.filter(x => x.stesso === smin).map(x => x.id);
+  }
+  const luogoDiRicordo = (r, luoghi) => luoghiDiRicordo(r, luoghi)[0] || null;
+  /* l'immagine che rappresenta un ricordo: la prima foto normale; poi la foto a 360°; poi il fotogramma del video; poi l'anteprima del modello 3D */
+  function immagineRicordo(r) {
+    const al = allegatiDi(r), f = al.find(x => x.k === "foto" && !x.sfera) || al.find(x => x.k === "foto"), v = al.find(x => x.k === "video" && x.prev), mo = al.find(x => x.k === "modello" && x.prev);
+    if (f) return { id: f.id, tipo: f.sfera ? "sfera" : "foto" }; if (v) return { id: v.prev.id, tipo: "video" }; if (mo) return { id: mo.prev.id, tipo: "modello" }; return null;
+  }
+  const haContenutoLuogo = r => !!(r && (String(r.text || "").trim() || immagineRicordo(r)));
+  function ricordiPerLuogo(ricordi, luoghi) {
+    const mappa = new Map();
+    for (const r of ricordi || []) { if (!r || r.kind !== "memory") continue; for (const id of luoghiDiRicordo(r, luoghi)) { if (!mappa.has(id)) mappa.set(id, []); mappa.get(id).push(r); } }
+    for (const l of mappa.values()) l.sort((a, b) => a.when - b.when);
+    return mappa;
+  }
+  /* la copertina e' il ricordo scelto (se ancora li' e con un'immagine), altrimenti il primo con un'immagine. La lista va per data e ora, con la copertina per prima. */
+  function copertinaDi(lista, scelto) { const c = (lista || []).find(r => r.id === scelto && immagineRicordo(r)) || (lista || []).find(r => immagineRicordo(r)); return c ? c.id : null; }
+  function ordinaConCopertina(lista, scelto) {
+    const base = [...(lista || [])].sort((a, b) => a.when - b.when), c = copertinaDi(base, scelto); if (!c) return base;
+    return [base.find(r => r.id === c), ...base.filter(r => r.id !== c)];
+  }
   const somma = a => a.reduce((x, y) => x + y, 0);
   const CATEGORIE_FISSE = ["tour", "voli"];   // costi fissi: contano nel totale e nella previsione, ma non nella media al giorno
   const BUDGET_GIORNO = 4500;   // previsione iniziale: 45 € al giorno per tutti e tre (modificabile nelle Impostazioni)
@@ -529,6 +570,6 @@
 
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, kitSegno, linkHotel, chiaveChiuso,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, allegatiDi, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, allegatiDi, luogoDiRicordo, luoghiDiRicordo, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);
