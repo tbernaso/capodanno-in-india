@@ -181,14 +181,14 @@ test("note informative: l'avviso delle tappe e le note delle Impostazioni stanno
 test("voli (Kit riservato): dati giusti nello script SQL, niente di tutto questo nei file pubblici dell'app", () => {
   const q = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), js = [...q.matchAll(/\$j\$(.*?)\$j\$/gs)].map(m => JSON.parse(m[1]));
   assert.equal(js.length, 2); const [v, r] = js, tutto = JSON.stringify(js);
-  assert.equal(v.id, "k-voli"); assert.equal(r.id, "k-voli-regole"); assert.match(q, /'DA-INSERIRE'::text as azal.*ai_int.*ai_rie/);
+  assert.equal(v.id, "k-voli"); assert.equal(r.id, "k-voli-regole"); assert.match(q, /'DA-INSERIRE'::text as azal.*ig_jsa.*ig_jai.*ai_rie/);
   const ic = new Set(["aereo","letto","treno","auto","valigia","casa","spunta","chiudi","euro","documento","info","campana","persona","persone","edificio","avviso","messaggio","camera","lucchetto","tazza","croce","sacchetto","ricevuta","calendario","carta","modifica","etichetta","stella","aiuto","telefono","link","posizione","scarica"]);
   for (const x of [...v.voci, ...r.voci]) { assert.ok(x[0] && x[1] && ic.has(x[2].i), x[0]); if (x[2].t) assert.ok(["cf", "av"].includes(x[2].k), x[0]); }
   const d = k => v.voci.find(x => x[0].includes(k))[1];
   assert.match(d("Milano → Baku"), /J236[\s\S]*Malpensa T1 10:45 → Baku T1 18:25/); assert.match(d("Baku → Nuova Delhi"), /J257[\s\S]*Baku T1 21:30 → Delhi T3 03:15/);
   assert.match(d("Varanasi → Delhi"), /AI2422[\s\S]*Varanasi \(terminal unico\) 18:00 → Delhi T3 19:35/); assert.match(d("Delhi → Milano"), /AI137[\s\S]*Delhi T3 → Malpensa T1[\s\S]*13:25 o 13:45[\s\S]*19:15 o 19:25/);
   assert.equal(v.voci.filter(x => x[2].t === "Da confermare").length, 0, "tutti i voli hanno ormai orari e numeri"); assert.ok(!/booked by self/i.test(tutto));
-  assert.match(d("Codici"), /§AZAL§/); assert.ok(q.includes("§AZAL§") && q.includes("§AI_INT§") && q.includes("§AI_RIE§"));
+  assert.match(d("Codici"), /§AZAL§/); assert.ok(q.includes("§AZAL§") && q.includes("§IG_JSA§") && q.includes("§IG_JAI§") && q.includes("§AI_RIE§") && !q.includes("§AI_INT§"));
   for (const f of fs.readdirSync("/mnt/data/app").filter(f => /\.(js|html|json|webmanifest|css)$/.test(f))) { const s = fs.readFileSync("/mnt/data/app/" + f, "utf8"); for (const no of ["J236", "J257", "AI2422", "AI137", "Azerbaijan", "Heydar", "IndiGo", "7182"]) assert.ok(!s.includes(no), f + " contiene " + no); }
   assert.ok(!/k-voli'/.test(fs.readFileSync("/mnt/data/supabase-kit.sql", "utf8")));
   assert.ok(P.kit.some(k => k.id === "k-voli-regole") && P.kitIcone["k-voli-regole"] === "documento");

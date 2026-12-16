@@ -517,7 +517,7 @@ const UTILE_DATI = {
     "Se non c’è, guarda i treni Varanasi–Delhi (Vande Bharat, Shatabdi, Rajdhani: circa 8–12 ore, da verificare). Si prenota su IRCTC; per i turisti stranieri esiste la «Foreign Tourist Quota» (serve il passaporto; la ricerca indica un sovrapprezzo e commissioni, da verificare).",
     "L’auto con autista (12–16 ore o più) è l’ultima scelta.",
     "Avvisa l’hotel di Delhi del ritardo.",
-    "Il rientro internazionale è il giorno dopo: chiedi subito alla compagnia cosa succede. Se le due prenotazioni sono separate (controlla in Kit → Voli), la compagnia NON vi protegge sul volo di rientro."
+    "Il rientro internazionale è il giorno dopo: chiedi subito alla compagnia cosa succede. Il volo di Varanasi e quello per Milano sono nella stessa prenotazione (la trovi in Kit → Voli): se il primo salta o ritarda, al banco della compagnia chiedi subito di essere riprotetti anche sul rientro, e chiedi per iscritto cosa fanno per hotel e bagaglio."
    ],
    "costi": "Treno: tariffa normale più il sovrapprezzo per i turisti (da verificare). Auto privata: da chiedere all’agenzia; non ho una tariffa affidabile.",
    "fonte": "irctc.co.in",

@@ -103,7 +103,7 @@ test("utile: prezzi in rupie con l'equivalente in euro al cambio dell'app", () =
 test("utile: nessun dato privato (voli, orari, telefoni, codici, hotel) nei file pubblici nuovi, e il piano B manda a Kit e SOS", () => {
   for (const f of ["utile-dati.js", "utile.js", "meteo.js"]) { const s = src(f); for (const no of ["Florence", "Fifu", "Ratan", "Karohi", "Harsoli", "Kaiser", "Taj Resort", "6E 7182", "AI2422", "AI137", "J236", "J257", "DA-INSERIRE", "+91", "+39", "wa.me", "18:00", "13:45", "19:35", "03:15"]) assert.ok(!s.includes(no), f + ": " + no); }
   const b = D.pianoB.map(p => p.passi.join(" ")).join(" "); assert.ok(b.includes("Kit → Voli") && b.includes("Scheda SOS") && b.includes("agenzia"));
-  assert.ok(D.pianoB[0].passi.at(-1).includes("NON vi protegge"), "avviso sulle prenotazioni separate"); assert.ok(!/AI\d{3,4}|6E ?\d{3,4}/.test(JSON.stringify(D)));
+  assert.ok(D.pianoB[0].passi.at(-1).includes("stessa prenotazione") && D.pianoB[0].passi.at(-1).includes("riprotetti"), "avviso: stessa prenotazione, chiedere la riprotezione"); assert.ok(!/AI\d{3,4}|6E ?\d{3,4}/.test(JSON.stringify(D)));
 });
 test("utile: scheda e riga meteo cablate; l'ospite non le vede; script nell'ordine giusto; in cache; testi dall'utente solo da esc()", () => {
   const ap = src("app.js"), ix = src("index.html"), p = n => ix.indexOf('<script src="' + n + '"></script>'); assert.ok(p("sos.js") > -1 && p("utile-dati.js") > p("sos.js") && p("meteo.js") > p("utile-dati.js") && p("utile.js") > p("meteo.js") && p("diario.js") > p("utile.js") && p("app.js") > p("utile.js"));
