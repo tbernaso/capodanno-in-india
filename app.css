@@ -1156,3 +1156,29 @@ body.blocca-m{overflow:hidden}
 .lg-cop .g{width:16px;height:16px}
 .lg-cop.on{background:var(--accent);box-shadow:none;color:var(--on);cursor:default}
 .lg-vuoto{margin:8px 0 0}
+
+
+/* ===== v79: Spese · riquadri che si aprono (dati principali in vista, dettagli sotto), margine sopra i filtri ===== */
+#v-spese .barra-filtri{margin-top:18px}
+.acc{margin:0 var(--m);border-bottom:1px solid var(--line)}
+.acc>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:var(--h-tap);padding:6px 0;cursor:pointer;font-weight:700;-webkit-tap-highlight-color:transparent}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::after{content:"+";flex:none;width:24px;text-align:center;font-size:24px;line-height:1;font-weight:400}
+.acc[open]>summary::after{content:"–"}
+.acc>summary:focus-visible{outline:2px solid var(--aink);outline-offset:-2px;border-radius:6px}
+.acc-t{flex:1;min-width:0}
+.acc-v{flex:none;max-width:55%;text-align:right;font-weight:400;font-size:var(--t-sec);color:var(--sec);overflow-wrap:anywhere}
+.acc-c{padding:0 0 12px}
+.acc .dato{margin-left:0;margin-right:0}
+.acc .dato:last-child{border-bottom:0}
+.acc .cron .cr{margin-left:0;margin-right:0}
+.acc .piu-b{margin-left:0;margin-right:0;width:100%}
+.acc-p{margin:4px 0 8px}
+.acc-h{margin:16px 0 0;font-weight:700}
+.accs{margin-top:20px;border-top:1px solid var(--line)}
+.hero .acc{margin:0;border-bottom:0}
+.acc-hero>summary{padding:0;min-height:48px}
+.acc-hero>summary .acc-t{font-weight:400;color:var(--sec)}
+.acc-hero .acc-v{color:var(--saffron-deep);font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.acc-hero .acc-v b{font-weight:700}
+.dsez>.acc{margin:0 16px}

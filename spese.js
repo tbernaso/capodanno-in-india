@@ -91,6 +91,10 @@ function chiudi(el, subito) {
 function chiudiTutte(subito) { [...pagine].forEach(p => chiudi(p, subito)); chiudiInfo(true); }
 const topBar = (titolo, chiudibile = true) => `<div class="top">${chiudibile ? `<button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi">${ic("chiudi")}</button>` : `<span></span>`}<span class="marchio"><span>${esc(titolo)}</span></span><span class="vc"></span></div>`;
 const datoRiga = (k, v) => `<div class="dato"><span>${k}</span><b>${v}</b></div>`;
+/* riquadro che si apre e si chiude (<details>): in vista restano i dati principali, i dettagli stanno sotto. Lo stato (aperto/chiuso) si ricorda per chiave, perche' la pagina si ridisegna a ogni modifica. titolo e valore sono gia' HTML sicuro. */
+const ACC = {};
+document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches("details[data-acc]")) ACC[d.dataset.acc] = d.open; }, true);
+const accordion = (chiave, titolo, valore, corpo, cl = "") => `<details class="acc${cl ? " " + cl : ""}" data-acc="${esc(chiave)}"${ACC[chiave] ? " open" : ""}><summary><span class="acc-t">${titolo}</span>${valore ? `<span class="acc-v">${valore}</span>` : ""}</summary><div class="acc-c">${corpo}</div></details>`;
 
 /* ---- Posizione: lettura continua solo mentre si e' nel Diario (la avvia e la ferma app.js) ---- */
 const FRESCO_MS = 15000;   // una lettura piu' recente di cosi' si usa subito, senza chiederne un'altra
@@ -214,9 +218,9 @@ function tabSaldi(voci) {
   let h = `<h2>Saldi</h2>`;
   for (const id of M.IDS) {
     const b = bal[id], pp = st.perPersona[id], et = b > 0 ? "deve ricevere" : b < 0 ? "deve dare" : "è in pari", rimb = b - (pp.pagato - pp.dovuto);
-    const par = [["Ha pagato", eurInr(pp.pagato)], ["Spese sostenute", eurInr(pp.dovuto)]];
+    const par = [["Ha pagato", eurInr(pp.pagato)], ["A suo carico", eurInr(pp.dovuto)]];
     if (rimb) par.push(["Rimborsi già registrati", segno(rimb)]);
-    par.push(["Saldo", b ? `${et} ${eurInr(b)}` : "è in pari"], `Le spese sostenute sono la parte di ${nome(id)} in ogni spesa di gruppo, comprese quelle pagate da altri.`);
+    par.push(["Saldo", b ? `${et} ${eurInr(b)}` : "è in pari"], `«A suo carico» è la parte di ${nome(id)} in ogni spesa di gruppo, comprese quelle pagate da altri.`);
     h += `<div class="dato saldo"><span>${esc(nome(id))}<small class="sec bl">${et}</small></span><b><span class="v-eur">${esc(b ? M.fmtSegno(b) : M.fmtEUR(0))}</span></b>${infoBtn("Saldo di " + nome(id), par)}</div>`;
   }
   h += `<h2>Per pareggiare</h2>`;
@@ -283,8 +287,8 @@ function colonne(serie, media) {
 function pagatoDovuto(st) {
   const ps = M.IDS.map(id => ({ id, ...st.perPersona[id] })), max = Math.max(1, ...ps.map(p => Math.max(p.pagato, p.dovuto)));
   const riga = (cl, et, v) => `<div class="pd"><span class="pdl">${et}</span><div class="bb ${cl}"><i style="width:${Math.max(v ? 2 : 0, Math.round(v / max * 100))}%"></i></div><span class="pdv">${dopIn(v, rup(v), true)}</span></div>`;
-  return ps.map(p => `<div class="bar"><b class="pdn">${esc(nome(p.id))}</b>${riga("p", "Ha pagato", p.pagato)}${riga("d", "Spese sostenute", p.dovuto)}</div>`).join("") +
-    `<p class="nota nota-m"><span class="sw sw-p"></span> pagato · <span class="sw sw-d"></span> spese sostenute</p>`;
+  return ps.map(p => `<div class="bar"><b class="pdn">${esc(nome(p.id))}</b>${riga("p", "Ha pagato", p.pagato)}${riga("d", "A suo carico", p.dovuto)}</div>`).join("") +
+    `<p class="nota nota-m"><span class="sw sw-p"></span> pagato · <span class="sw sw-d"></span> a suo carico (la sua parte di ogni spesa, anche se l’ha pagata un altro)</p>`;
 }
 // due categorie di un tutto -> barra divisa
 function barraDivisa(inrEur, totale) {
@@ -305,13 +309,13 @@ function dashSez(voci, st, sel) {
   const etMedia = st.base === "media" ? "Media al giorno (reale)" : "Budget medio al giorno (stima)";
   const T = M.aTesta, dp = v => dop(v, rup(v), true);
   if (sel === "sintesi") {
-    let h = sez("In sintesi", datoRiga("Spesa a persona", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) +
-      datoRiga("Prevista a fine viaggio (a persona)", dp(T(st.stima))) + (st.tourTotale > 0 ? datoRiga("Tour ancora da pagare (a persona)", st.tourResto > 0 ? dp(T(st.tourResto)) : "Tutto pagato") : "") + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)) +
-      (st.tourTotale > 0 ? "" : `<p class="nota nota-m">La previsione non comprende la parte di tour ancora da pagare: scrivi il prezzo del tour in Impostazioni.</p>`));
+    const altri = (st.tourTotale > 0 ? datoRiga("Tour ancora da pagare (a persona)", st.tourResto > 0 ? dp(T(st.tourResto)) : "Tutto pagato") : "") + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)) +
+      (st.tourTotale > 0 ? "" : `<p class="nota nota-m">La previsione non comprende la parte di tour ancora da pagare: scrivi il prezzo del tour in Impostazioni.</p>`);
+    let h = sez("In sintesi", datoRiga("Spesa a persona", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) + datoRiga("Prevista a fine viaggio (a persona)", dp(T(st.stima))) + accordion("sint", "Altri dati", "", altri));
     if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie (a persona)", `${dopIn(T(st.inr.eur), T(st.inr.orig), false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
     return h + sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
   }
-  if (sel === "pers") return sez("Pagato e spese sostenute", pagatoDovuto(st));
+  if (sel === "pers") return sez("Pagato e a carico di ciascuno", pagatoDovuto(st));
   const g = datiGrafico(voci), chi = S.pers ? nome(S.pers) : "A persona";
   if (sel === "cat") return g.cat.length ? sez(`Per categoria · ${esc(chi)}`, ciambella(g.cat, g.totale, S.pers ? "speso" : "a persona")) + sez(`Per luogo · ${esc(chi)}`, barre(g.luogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR))
     : sez(`Per categoria · ${esc(chi)}`, `<div class="vuoto"><p>Nessuna spesa a carico di ${esc(chi)}.</p></div>`);
@@ -347,7 +351,8 @@ function render() {
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
       <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>spesa a persona</small></div>
-      <p class="prev"><span>Prevista a fine viaggio (a persona)</span><b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b></p><p class="sec hero-s">${esc(baseTxt)}</p>${st.tourResto > 0 ? `<p class="sec hero-s">Compreso il tour ancora da pagare: ${esc(M.fmtEUR(M.aTesta(st.tourResto)))} (a persona)</p>` : ""}${st.numSpese ? `<p class="hero-s"><span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span> <span class="sec">al cambio attuale</span></p>` : ""}</section>
+      ${accordion("hero", "Prevista a fine viaggio", `<b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b>`, `<p class="acc-p sec">Previsione per persona ${esc(baseTxt)}.</p>${st.tourResto > 0 ? `<p class="acc-p sec">Compreso il tour ancora da pagare: ${esc(M.fmtEUR(M.aTesta(st.tourResto)))} (a persona).</p>` : ""}${st.numSpese ? datoRiga("In rupie, al cambio attuale", `<span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span>`) : ""}`, "acc-hero")}
+      </section>
       <div data-rapide></div>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
@@ -836,12 +841,12 @@ function apriDettaglio(id) {
   else {
     corpo += datoRiga("Descrizione", esc(v.description || "—")) + datoRiga("Categoria", esc(catLabel(v.category)));
     corpo += `<h2>Chi ha pagato</h2>` + coppie(v).payers.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
-    corpo += `<h2>Come si divide <span class="sec">(${esc((MODI.find(m => m[0] === v.mode) || [0, v.mode])[1].toLowerCase())})</span></h2>` + coppie(v).shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join("");
   }
   corpo += v.photo ? `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto della spesa «${esc(titoloVoce(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>` : (s ? "" : `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`);
-  corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v);
-  corpo += `<h2>Chi l’ha inserita</h2>` + datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
-  corpo += cronologiaHtml(id);
+  const modo = s ? "" : (MODI.find(m => m[0] === v.mode) || [0, v.mode])[1].toLowerCase();
+  corpo += `<div class="accs">` + (s ? "" : accordion(`d:${id}:div`, "Come si divide", esc(modo), coppie(v).shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join(""))) +
+    accordion(`d:${id}:qd`, "Quando e dove", esc(M.fmtGiornoBreve(M.giornoChiave(v.when, v.tzMin))), datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v)) +
+    accordion(`d:${id}:ins`, "Inserimento e modifiche", esc(nome(v.createdBy)), datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "") + cronologiaHtml(id).replace("<h2>Cronologia</h2>", `<p class="acc-h">Cronologia</p>`)) + `</div>`;
   const html = `${topBar(s ? "Rimborso" : "Spesa")}<div class="corpo-d">${corpo}
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questa voce</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questa voce</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;

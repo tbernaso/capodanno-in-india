@@ -242,10 +242,11 @@ test("documenti (riga e finestra): una riga = un documento che si apre al tocco;
   for (const az of ["apri", "condividi", "modifica", "elimina"]) assert.ok(m.includes(`data-doc-mo="${az}"`), az); assert.match(m, /Escape|tastiMenu/); assert.match(m, /e\.target === el/);
 });
 
-test("spese: «Doveva» non c'e' piu': si dice «Spese sostenute»; la legenda della torta ha nome e percentuale su due righe; i bottoni della dashboard non vanno a capo", () => {
+test("spese: «Doveva» non c'e' piu': si dice «A suo carico»; la legenda della torta ha nome e percentuale su due righe; i bottoni della dashboard non vanno a capo", () => {
   const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), css = fs.readFileSync("/mnt/data/app/app.css", "utf8");
   assert.ok(!/doveva/i.test(s), "c'e' ancora «doveva»"); assert.ok(!/sw-d"><\/span> dovuto/.test(s), "legenda con «dovuto»");
-  for (const si of ['riga("d", "Spese sostenute"', '<span class="sw sw-d"></span> spese sostenute', '"Pagato e spese sostenute"', '["Spese sostenute"']) assert.ok(s.includes(si), "manca: " + si);
+  for (const si of ['riga("d", "A suo carico"', '<span class="sw sw-d"></span> a suo carico', '"Pagato e a carico di ciascuno"', '["A suo carico"']) assert.ok(s.includes(si), "manca: " + si);
+  assert.ok(!/spese sostenute/i.test(s), "c'e' ancora «spese sostenute»: si dice «a suo carico»");
   assert.match(css, /\.leg small\.bl\{display:block/); assert.match(css, /\.dsub-b\{white-space:nowrap/); assert.match(css, /\.pd\{grid-template-columns:118px/);
 });
 
@@ -258,11 +259,11 @@ test("torta: ogni fetta e ogni riga della legenda si tocca (seleziona/deselezion
   for (const r of [/\.donut\[data-sel\] \.seg\{opacity:\.28\}/, /\.donut\[data-sel\] \.seg\.sel\{opacity:1;stroke-width:7\.6\}/, /\.dsez\.tsel>\.leg:not\(\.sel\)\{opacity:\.55\}/, /\.dsez>\.leg\.sel\{background:var\(--fill\)[^}]*margin-left:6px;margin-right:6px;padding-left:10px;padding-right:10px/]) assert.match(css, r);
 });
 
-test("saldi: riga corta (nome, deve dare/ricevere, importo in euro) con tasto «i»; i dettagli (ha pagato, spese sostenute, rimborsi, rupie) stanno nella finestra; «Doveva» non c'e'", () => {
+test("saldi: riga corta (nome, deve dare/ricevere, importo in euro) con tasto «i»; i dettagli (ha pagato, a suo carico, rimborsi, rupie) stanno nella finestra; «Doveva» non c'e'", () => {
   const s = fs.readFileSync("/mnt/data/app/spese.js", "utf8"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8"), t = s.slice(s.indexOf("function tabSaldi"), s.indexOf("function barre"));
   assert.match(t, /class="dato saldo"><span>\$\{esc\(nome\(id\)\)\}<small class="sec bl">\$\{et\}<\/small><\/span><b>/); assert.match(t, /infoBtn\("Saldo di " \+ nome\(id\), par\)/);
-  const riga = t.slice(t.indexOf('class="dato saldo"'), t.indexOf("infoBtn(")); assert.ok(!/ha pagato|spese sostenute|dopSegno|v-inr/i.test(riga), "troppi dati nella riga");
-  for (const x of ['["Ha pagato"', '["Spese sostenute"', '["Rimborsi già registrati"', '["Saldo"', "≈ "]) assert.ok(t.includes(x), "manca nella finestra: " + x);
+  const riga = t.slice(t.indexOf('class="dato saldo"'), t.indexOf("infoBtn(")); assert.ok(!/ha pagato|a suo carico|dopSegno|v-inr/i.test(riga), "troppi dati nella riga");
+  for (const x of ['["Ha pagato"', '["A suo carico"', '["Rimborsi già registrati"', '["Saldo"', "≈ "]) assert.ok(t.includes(x), "manca nella finestra: " + x);
   assert.ok(t.indexOf("<h2>Saldi</h2>") < t.indexOf("<h2>Per pareggiare</h2>") && t.indexOf("<h2>Per pareggiare</h2>") < t.indexOf("nuovo-rimborso"));
   assert.match(css, /\.dato\.saldo\{display:flex/); assert.ok(!/doveva/i.test(t));
 });
