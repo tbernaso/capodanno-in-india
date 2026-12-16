@@ -61,7 +61,7 @@ test("rapide: cablaggio - «Aggiungi spesa» apre prima la scelta; il modulo acc
   assert.ok(sp.includes("function paginaSpesa(vecchio, pre) {") && sp.includes("pre ? inpVal(pre.inr) : \"\"") && sp.includes("pre ? pre.descr : \"\"") && sp.includes("pre ? pre.cat : \"ristoranti\""));
   assert.ok(sp.includes("el._ret = !nuovo || !!pre;") && sp.includes("el._p = nuovo && !pre ? 1 : 4;"), "precompilata: parte dal riepilogo e «Fatto» torna al riepilogo");
   assert.ok(sp.includes('case "nuova-spesa": if (window.Rapide && Rapide.scelta) Rapide.scelta(); else paginaSpesa(null); break;'), "senza rapide.js «Aggiungi spesa» funziona come prima");
-  assert.ok(sp.includes("<div data-rapide></div>") && sp.includes("Rapide.disegna(root)") && /window\.UIKit = \{ CATEGORIE, budget, tourTot, cambio, titoloVoce, catLabel,/.test(sp));
+  assert.ok(sp.includes("<div data-rapide hidden></div>") && sp.includes("Rapide.disegna(root)") && /window\.UIKit = \{ CATEGORIE, budget, tourTot, cambio, titoloVoce, catLabel,/.test(sp));
   const r = src("rapide.js"); assert.ok(r.includes("if (ospite()) return;") && r.includes('data-rp="zero"') && r.includes('data-rp="preset"') && r.includes("Da zero") && r.includes("D.impostaK(CH") && !r.includes('"crea"'), "la scelta non salva niente da sola");
   assert.ok(!/\$\{t\.nome\}|\$\{x\.nome\}/.test(r), "il nome del tasto passa sempre da esc()"); assert.match(src("app.css"), /\.ospite \.rp-av\{display:none\}/);
   assert.ok(!src("app.css").includes(".rp-bar") && !r.includes("rp-bar"), "la barra Salvata/Cambia/Annulla non c'e' piu'");

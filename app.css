@@ -1158,27 +1158,56 @@ body.blocca-m{overflow:hidden}
 .lg-vuoto{margin:8px 0 0}
 
 
-/* ===== v79: Spese · riquadri che si aprono (dati principali in vista, dettagli sotto), margine sopra i filtri ===== */
-#v-spese .barra-filtri{margin-top:18px}
-.acc{margin:0 var(--m);border-bottom:1px solid var(--line)}
-.acc>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:var(--h-tap);padding:6px 0;cursor:pointer;font-weight:700;-webkit-tap-highlight-color:transparent}
+/* ===== v80: Spese · «Scopri di più» a pillola, riquadri morbidi, margine sopra i filtri ===== */
+#v-spese .barra-filtri{margin-top:20px}
+.acc{margin:0 var(--m)}
+.acc>summary{list-style:none;display:flex;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .acc>summary::-webkit-details-marker{display:none}
-.acc>summary::after{content:"+";flex:none;width:24px;text-align:center;font-size:24px;line-height:1;font-weight:400}
-.acc[open]>summary::after{content:"–"}
-.acc>summary:focus-visible{outline:2px solid var(--aink);outline-offset:-2px;border-radius:6px}
-.acc-t{flex:1;min-width:0}
-.acc-v{flex:none;max-width:55%;text-align:right;font-weight:400;font-size:var(--t-sec);color:var(--sec);overflow-wrap:anywhere}
-.acc-c{padding:0 0 12px}
+.acc>summary:focus-visible{outline:2px solid var(--aink);outline-offset:3px}
+.acc-ch{flex:none;width:18px;height:18px;transition:rotate .3s var(--ease)}
+.acc[open]>summary .acc-ch{rotate:180deg}
+.acc-c{padding-top:4px}
 .acc .dato{margin-left:0;margin-right:0}
 .acc .dato:last-child{border-bottom:0}
-.acc .cron .cr{margin-left:0;margin-right:0}
-.acc .piu-b{margin-left:0;margin-right:0;width:100%}
-.acc-p{margin:4px 0 8px}
-.acc-h{margin:16px 0 0;font-weight:700}
-.accs{margin-top:20px;border-top:1px solid var(--line)}
-.hero .acc{margin:0;border-bottom:0}
-.acc-hero>summary{padding:0;min-height:48px}
-.acc-hero>summary .acc-t{font-weight:400;color:var(--sec)}
-.acc-hero .acc-v{color:var(--saffron-deep);font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.acc-hero .acc-v b{font-weight:700}
-.dsez>.acc{margin:0 16px}
+.acc-n{margin:-6px 0 6px;font-size:var(--t-note);color:var(--sec)}
+.acc-h{margin:14px 0 2px;font-weight:700}
+/* pillola: «Scopri di più ⌄» sotto il numero; aperta mostra i dettagli in una scheda chiara */
+.acc-pill{margin:0 var(--m) 6px}
+.acc-pill>summary{display:inline-flex;gap:6px;min-height:var(--h-tap);padding:0 14px 0 18px;border-radius:999px;background:var(--fill);color:var(--ink);font-weight:700;font-size:var(--t-sec);transition:background .25s var(--ease)}
+.acc-pill>summary:active{background:var(--line)}
+.acc-pill[open]>summary{background:var(--ink);color:var(--paper)}
+.acc-pill>summary .acc-t{display:inline-flex;align-items:center;gap:8px}
+.acc-dot{width:8px;height:8px;border-radius:50%;background:var(--err)}
+.acc-pill[open] .acc-dot{background:var(--paper)}
+.acc-pill .acc-c{margin-top:10px;padding:2px 16px 8px;border-radius:var(--r-card);background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.hero .acc-pill{margin:0 0 8px}
+.dsez .acc-pill{margin:6px 16px 8px}
+/* scheda: titolo a sinistra, valore e freccia a destra */
+.acc-card{margin:12px var(--m) 0;border-radius:var(--r-card);background:#fff;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.acc-card>summary{gap:12px;min-height:56px;padding:0 14px 0 16px;font-weight:700}
+.acc-card .acc-t{flex:1;min-width:0}
+.acc-card .acc-v{flex:none;max-width:55%;font-weight:400;font-size:var(--t-sec);color:var(--sec);text-align:right;overflow-wrap:anywhere}
+.acc-card .acc-c{padding:0 16px 10px}
+.acc-card .cron .cr{margin-left:0;margin-right:0}
+.acc-card .piu-b{margin-left:0;margin-right:0;width:100%}
+.accs{margin-top:8px}
+.accs .acc-card:first-child{margin-top:20px}
+/* riga «Oggi» nella pillola */
+.dato-oggi{align-items:center;gap:8px}
+.dato-oggi>span{display:inline-flex;align-items:center;gap:6px}
+.dato-oggi.su .g{color:var(--err)}
+.dato-oggi .info-b{margin:-8px -12px -8px 0}
+/* titolo del giorno: la data e «a persona» non vanno a capo */
+#v-spese .gh{align-items:center;flex-wrap:nowrap}
+#v-spese .gh>span:first-child{min-width:0}
+#v-spese .gh>.sec{flex:none;white-space:nowrap}
+
+/* card senza foto: la colonna a sinistra e' larga quanto il cerchio dell'icona (52 px), non 96: il titolo ha piu' spazio e la card e' piu' bassa */
+#v-spese .riga:not(:has(>.mini)){grid-template-columns:52px minmax(0,1fr) 18px;min-height:84px;padding:12px 14px 12px 14px}
+#v-spese .riga:not(:has(>.mini))>.ic{grid-area:lead;grid-row:1/3;align-self:center;background:#fff;color:var(--cc,var(--ink))}
+#v-spese .riga>.dx{align-self:start}
+/* titolo del giorno: «a persona» sotto la data, mai una data spezzata */
+#v-spese .gh{flex-wrap:wrap;align-items:baseline;row-gap:0}
+#v-spese .gh>span:first-child{flex:1 1 auto;min-width:0;white-space:nowrap}
+#v-spese .gh>.sec{flex:0 0 auto;white-space:nowrap}
+.acc-n{margin:-4px 0 10px}

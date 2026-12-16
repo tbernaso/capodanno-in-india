@@ -94,7 +94,7 @@ const datoRiga = (k, v) => `<div class="dato"><span>${k}</span><b>${v}</b></div>
 /* riquadro che si apre e si chiude (<details>): in vista restano i dati principali, i dettagli stanno sotto. Lo stato (aperto/chiuso) si ricorda per chiave, perche' la pagina si ridisegna a ogni modifica. titolo e valore sono gia' HTML sicuro. */
 const ACC = {};
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches("details[data-acc]")) ACC[d.dataset.acc] = d.open; }, true);
-const accordion = (chiave, titolo, valore, corpo, cl = "") => `<details class="acc${cl ? " " + cl : ""}" data-acc="${esc(chiave)}"${ACC[chiave] ? " open" : ""}><summary><span class="acc-t">${titolo}</span>${valore ? `<span class="acc-v">${valore}</span>` : ""}</summary><div class="acc-c">${corpo}</div></details>`;
+const accordion = (chiave, titolo, valore, corpo, cl = "") => `<details class="acc ${cl}" data-acc="${esc(chiave)}"${ACC[chiave] ? " open" : ""}><summary><span class="acc-t">${titolo}</span>${valore ? `<span class="acc-v">${valore}</span>` : ""}${ic("giu", "i acc-ch")}</summary><div class="acc-c">${corpo}</div></details>`;
 
 /* ---- Posizione: lettura continua solo mentre si e' nel Diario (la avvia e la ferma app.js) ---- */
 const FRESCO_MS = 15000;   // una lettura piu' recente di cosi' si usa subito, senza chiederne un'altra
@@ -166,6 +166,17 @@ function conta(el, da, a, fmt, ms = 900, chiave = "") {
 const luogoTxt = pos => (window.Luoghi && Luoghi.nome(pos)) || M.luogoVicino(pos);
 const luogoSpan = pos => { if (!pos || pos.lat == null) return "senza posizione"; const k = window.Luoghi ? Luoghi.chiave(pos) : null; return `<span${k ? ` data-lk="${esc(k)}"` : ""}>${esc(luogoTxt(pos))}</span>`; };
 document.addEventListener("luoghi", e => { const d = e.detail || {}; $$("[data-lk]").forEach(el => { if (el.dataset.lk === d.key) el.textContent = d.label; }); });
+/* «Oggi»: quanto si e' speso oggi in tre, confrontato con la media (o il budget). Il testo dell'avviso sta in una finestra («i»), mai sulla pagina. */
+function oggiInfo(voci, st) {
+  const R = window.Rapide; if (!R || !R.confronto || !R.riferimento) return null;
+  const rif = R.riferimento(st), c = R.confronto(voci, { oggi: oggi(), media: rif.media, base: rif.base }), txt = R.testoConfronto(c);
+  return txt ? { c, txt } : null;
+}
+function oggiRiga(voci, st) {
+  const o = oggiInfo(voci, st); if (!o) return "";
+  const t = o.c.sopra ? "Oggi sei sopra" + (o.c.base === "media" ? " la media" : " il budget") : "Spesa di oggi";
+  return `<div class="dato dato-oggi${o.c.sopra ? " su" : ""}"><span>${o.c.sopra ? ic("avviso", "g") : ""}Oggi, tutti e tre</span><b class="v-eur">${esc(M.fmtEUR(o.c.speso))}</b>${infoBtn(t, [o.txt])}</div>`;
+}
 function riga(v) {
   const s = v.kind === "settlement";
   const chiPaga = s ? "Rimborso" : "Pagato da " + elenco(v.payers.map(p => nome(p.person)));
@@ -311,7 +322,7 @@ function dashSez(voci, st, sel) {
   if (sel === "sintesi") {
     const altri = (st.tourTotale > 0 ? datoRiga("Tour ancora da pagare (a persona)", st.tourResto > 0 ? dp(T(st.tourResto)) : "Tutto pagato") : "") + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)) +
       (st.tourTotale > 0 ? "" : `<p class="nota nota-m">La previsione non comprende la parte di tour ancora da pagare: scrivi il prezzo del tour in Impostazioni.</p>`);
-    let h = sez("In sintesi", datoRiga("Spesa a persona", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) + datoRiga("Prevista a fine viaggio (a persona)", dp(T(st.stima))) + accordion("sint", "Altri dati", "", altri));
+    let h = sez("In sintesi", datoRiga("Spesa a persona", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) + datoRiga("Prevista a fine viaggio (a persona)", dp(T(st.stima))) + accordion("sint", "Altri dati", "", altri, "acc-pill"));
     if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie (a persona)", `${dopIn(T(st.inr.eur), T(st.inr.orig), false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
     return h + sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
   }
@@ -351,9 +362,12 @@ function render() {
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
       <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>spesa a persona</small></div>
-      ${accordion("hero", "Prevista a fine viaggio", `<b>≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</b>`, `<p class="acc-p sec">Previsione per persona ${esc(baseTxt)}.</p>${st.tourResto > 0 ? `<p class="acc-p sec">Compreso il tour ancora da pagare: ${esc(M.fmtEUR(M.aTesta(st.tourResto)))} (a persona).</p>` : ""}${st.numSpese ? datoRiga("In rupie, al cambio attuale", `<span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span>`) : ""}`, "acc-hero")}
+      ${accordion("hero", `Scopri di più${(o => o && o.c.sopra ? `<i class="acc-dot" role="img" aria-label="Oggi sei sopra la media"></i>` : "")(oggiInfo(voci, st))}`, "",
+        datoRiga(`Prevista a fine viaggio<small class="sec bl">A persona, ${esc(baseTxt)}</small>`, `<span class="v-eur">≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</span>`) +
+        (st.tourResto > 0 ? datoRiga(`Tour ancora da pagare<small class="sec bl">A persona, già nella previsione</small>`, `<span class="v-eur">${esc(M.fmtEUR(M.aTesta(st.tourResto)))}</span>`) : "") +
+        (st.numSpese ? datoRiga("In rupie, al cambio attuale", `<span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span>`) : "") + oggiRiga(voci, st), "acc-pill")}
       </section>
-      <div data-rapide></div>
+      <div data-rapide hidden></div>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
       <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
@@ -844,9 +858,9 @@ function apriDettaglio(id) {
   }
   corpo += v.photo ? `<h2>Foto</h2><button type="button" class="foto-d" data-az="foto-grande" aria-label="Ingrandisci la foto"><img data-foto="${esc(v.photo.id)}" alt="Foto della spesa «${esc(titoloVoce(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>` : (s ? "" : `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`);
   const modo = s ? "" : (MODI.find(m => m[0] === v.mode) || [0, v.mode])[1].toLowerCase();
-  corpo += `<div class="accs">` + (s ? "" : accordion(`d:${id}:div`, "Come si divide", esc(modo), coppie(v).shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join(""))) +
-    accordion(`d:${id}:qd`, "Quando e dove", esc(M.fmtGiornoBreve(M.giornoChiave(v.when, v.tzMin))), datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v)) +
-    accordion(`d:${id}:ins`, "Inserimento e modifiche", esc(nome(v.createdBy)), datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "") + cronologiaHtml(id).replace("<h2>Cronologia</h2>", `<p class="acc-h">Cronologia</p>`)) + `</div>`;
+  corpo += `<div class="accs">` + (s ? "" : accordion(`d:${id}:div`, "Come si divide", esc(modo), coppie(v).shares.map(p => datoRiga(esc(nome(p.person)), p.h)).join(""), "acc-card")) +
+    accordion(`d:${id}:qd`, "Quando e dove", esc(M.fmtGiornoBreve(M.giornoChiave(v.when, v.tzMin))), datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + posHtml(v), "acc-card") +
+    accordion(`d:${id}:ins`, "Inserimento e modifiche", esc(nome(v.createdBy)), datoRiga("Inserita da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "") + cronologiaHtml(id).replace("<h2>Cronologia</h2>", `<p class="acc-h">Cronologia</p>`), "acc-card") + `</div>`;
   const html = `${topBar(s ? "Rimborso" : "Spesa")}<div class="corpo-d">${corpo}
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questa voce</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questa voce</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
