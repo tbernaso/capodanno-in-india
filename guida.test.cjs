@@ -98,7 +98,7 @@ test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/l
   const quanti = p => luoghi.filter(l => l.precisione === p).length; assert.ok(quanti("alta") >= 25 && quanti("media") >= 10 && quanti("zona") >= 5);
   const doppie = new Set(); for (const l of luoghi) { const k = l.coord.join(","); if (doppie.has(k) && !["l-ghat", "l-aarti", "l-barcavara", "l-yoga", "l-assi"].includes(l.id)) assert.fail(l.id + ": stesse coordinate di un altro luogo"); doppie.add(k); }
 });
-test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 12); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.match(k.voci[5][0], /Delhi → Jaisalmer/); assert.equal(k.valore, "12 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
+test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 10); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.match(k.voci[5][0], /Assicurazione/); assert.equal(k.valore, "10 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
 
 test("foto dei luoghi: il file c'e', e' leggero, e' in cache offline, e c'e' il credito (autore e licenza, o almeno il link alla pagina d'origine)", () => {
   const sw = fs.readFileSync("/mnt/data/app/sw.js", "utf8"), luoghi = Object.values(G).flatMap(g => g.luoghi), conFoto = luoghi.filter(l => l.foto);
@@ -187,7 +187,7 @@ test("voli (Kit riservato): dati giusti nello script SQL, niente di tutto questo
   const d = k => v.voci.find(x => x[0].includes(k))[1];
   assert.match(d("Milano → Baku"), /J236[\s\S]*Malpensa T1 10:45 → Baku T1 18:25/); assert.match(d("Baku → Nuova Delhi"), /J257[\s\S]*Baku T1 21:30 → Delhi T3 03:15/);
   assert.match(d("Varanasi → Delhi"), /AI2422[\s\S]*Varanasi \(terminal unico\) 18:00 → Delhi T3 19:35/); assert.match(d("Delhi → Milano"), /AI137[\s\S]*Delhi T3 → Malpensa T1[\s\S]*13:25 o 13:45[\s\S]*19:15 o 19:25/);
-  assert.equal(v.voci.filter(x => x[2].t === "Da confermare").length, 1); assert.ok(!/booked by self/i.test(tutto));
+  assert.equal(v.voci.filter(x => x[2].t === "Da confermare").length, 0, "tutti i voli hanno ormai orari e numeri"); assert.ok(!/booked by self/i.test(tutto));
   assert.match(d("Codici"), /§AZAL§/); assert.ok(q.includes("§AZAL§") && q.includes("§AI_INT§") && q.includes("§AI_RIE§"));
   for (const f of fs.readdirSync("/mnt/data/app").filter(f => /\.(js|html|json|webmanifest|css)$/.test(f))) { const s = fs.readFileSync("/mnt/data/app/" + f, "utf8"); for (const no of ["J236", "J257", "AI2422", "AI137", "Azerbaijan", "Heydar", "IndiGo", "7182"]) assert.ok(!s.includes(no), f + " contiene " + no); }
   assert.ok(!/k-voli'/.test(fs.readFileSync("/mnt/data/supabase-kit.sql", "utf8")));
@@ -201,16 +201,15 @@ test("voli: nessun posto a sedere scritto (ne' nell'app ne' nello script); bagag
   assert.ok(js[0].voci.some(x => /lun 28\/12/.test(x[0])) && !/sab 28\/12/.test(tutto));
   const b = js[1].voci.filter(x => x[0].startsWith("Bagaglio")); assert.equal(b.length, 2);
   assert.match(b[0][1], /NON incluso/); assert.equal(b[0][2].k, "av"); assert.match(b[1][0], /ritorno/); assert.match(b[1][1], /1 collo incluso \(1PC\)/); assert.match(b[1][1], /AI137/);
-  const k = P.kit.find(x => x.id === "k-aperti"), v = k.voci.find(x => /Compagnia del volo Delhi → Jaisalmer/.test(x[0])); assert.ok(v && /Jaisalmer/.test(v[1]));
+  const k = P.kit.find(x => x.id === "k-aperti"); assert.ok(!k.voci.some(x => /Compagnia del volo|Orario del volo Baku/.test(x[0])), "punti risolti: tolti da «Da chiudere»");
   assert.ok(!/J236|J257|AI2422|AI137|Azerbaijan|Air India|IndiGo|7182/.test(JSON.stringify(k)));
 });
 
-test("voli interni: Udaipur → Jaipur completo (IndiGo 6E 7182, T2, 7 kg a mano e 15 in stiva); Delhi → Jaisalmer con orari e T1 ma compagnia ancora da confermare", () => {
+test("voli interni: Udaipur → Jaipur (IndiGo 6E 7182, T2) e Delhi → Jaisalmer (IndiGo 6E 6677, T1) completi, 7 kg a mano e 15 in stiva, senza etichette", () => {
   const q = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), v = JSON.parse([...q.matchAll(/\$j\$(.*?)\$j\$/gs)][0][1]);
   const jai = v.voci.find(x => /Udaipur → Jaipur/.test(x[0])), jsa = v.voci.find(x => /Delhi → Jaisalmer/.test(x[0]));
   assert.match(jai[1], /IndiGo 6E 7182[\s\S]*Udaipur 15:30 → Jaipur T2 16:35[\s\S]*7 kg a mano, 15 kg in stiva/); assert.ok(!jai[2].t);
-  assert.match(jsa[1], /Delhi T1 13:15 → Jaisalmer 14:55[\s\S]*7 kg a mano, 15 kg in stiva/); assert.equal(jsa[2].t, "Da confermare");
-  assert.ok(!/IndiGo/.test(jsa[1]), "compagnia non indicata nei dati: non va inventata");
+  assert.match(jsa[1], /IndiGo 6E 6677[\s\S]*Delhi T1 13:15 → Jaisalmer 14:55[\s\S]*7 kg a mano, 15 kg in stiva/); assert.ok(!jsa[2].t);
 });
 
 test("documenti (schermate): script nell'ordine giusto e in cache offline, scheda nel Kit dopo «Regole dei voli», nascosta all'ospite, icone esistenti, nessun file di documenti nell'app", () => {

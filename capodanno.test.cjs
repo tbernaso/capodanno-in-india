@@ -22,7 +22,7 @@ test("v81 capodanno: «Oggi» mostra la cena solo il 31/12, senza avviso «da co
 });
 test("v81 capodanno: il kit ha la sezione «Prenotazioni» (icona tazza); «Da chiudere» resta di 7 voci con la stessa chiave della spunta; la scheda del 31/12 non dice piu' «da organizzare»", () => {
   const k = P.kit.find(x => x.id === "k-prenotazioni"); assert.ok(k && !k.pubblico); assert.equal(P.kitIcone["k-prenotazioni"], "tazza"); assert.equal(P.kit.length, 11);
-  const ch = P.kit.find(x => x.id === "k-aperti"); assert.equal(ch.voci.length, 12); assert.equal(ch.voci[2][0], "03 · Capodanno"); assert.match(ch.voci[2][1], /confermata e pagata/); assert.equal(M.chiaveChiuso(ch.voci[2][0]), M.chiaveChiuso("03 · Capodanno"));
+  const ch = P.kit.find(x => x.id === "k-aperti"); assert.equal(ch.voci.length, 10); assert.equal(ch.voci[2][0], "03 · Capodanno"); assert.match(ch.voci[2][1], /confermata e pagata/); assert.equal(M.chiaveChiuso(ch.voci[2][0]), M.chiaveChiuso("03 · Capodanno"));
   const g = P.tappe.flatMap(t => t.giorni).find(x => x.id === "day-3112"); assert.equal(g.dadecidere.tag, "Cena confermata"); assert.ok(g.chips.includes("Cena di Capodanno")); assert.ok(!JSON.stringify(g).includes("da organizzare"));
 });
 test("v81 capodanno: nome del ristorante, prezzo e referente NON stanno nei file pubblici dell'app (solo in Supabase)", () => {

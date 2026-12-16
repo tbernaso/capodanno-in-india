@@ -14,15 +14,18 @@ test("v84 salute: la schermata non ripete la frase per ogni vaccino (due gruppi:
   assert.ok(!/\$\{(s|v|x)\.(nome|racc|tempo|nota|fonte|fonti|testo|allarme|mascherina)\}/.test(h), "interpolazione senza esc()");
   assert.ok(u.includes('sezione("salute", "croce", "Salute", "vaccini, stomaco, aria e morsi"') && u.indexOf('sezione("pianob"') < u.indexOf('sezione("salute"') && u.indexOf('sezione("salute"') < u.indexOf('sezione("prezzi"'));
 });
-test("v84 voli: orari e terminal dalle prenotazioni; il 28/12 senza numero (da chiedere), il 3/01 confermato, il rientro con orario cambiato; codici ancora nascosti", () => {
+test("v85 voli: tutti e sei con orari e terminal dalle prenotazioni (28/12 IndiGo 6E 6677 A321, 3/01 IndiGo 6E 7182, rientro con orario cambiato); nessuno «da confermare»; codici ancora nascosti", () => {
   const sql = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), j = JSON.parse(/\$j\$(\{.*?\})\$j\$/s.exec(sql)[1]), v = p => j.voci.find(x => x[0].startsWith(p));
-  const d28 = v("Interno · lun 28/12"), d3 = v("Interno · dom 3/01"), r = v("Rientro · dom 10/01");
-  assert.match(d28[1], /Delhi T1 13:15 → Jaisalmer 14:55/); assert.equal(d28[2].k, "cf"); assert.equal(d28[2].t, "Da confermare"); assert.match(d28[1], /non compaiono compagnia e numero/);
+  const aerei = j.voci.filter(x => x[2].i === "aereo"); assert.equal(aerei.length, 6, "andata (2) + interni (3) + rientro (1)");
+  const d28 = v("Interno · lun 28/12"), d3 = v("Interno · dom 3/01"), r = v("Rientro · dom 10/01"), baku = v("Andata · ven 25/12 → sab 26/12");
+  assert.match(d28[1], /IndiGo 6E 6677 \(Airbus A321\)/); assert.match(d28[1], /Delhi T1 13:15 → Jaisalmer 14:55/); assert.equal(d28[2].t, undefined);
   assert.match(d3[1], /IndiGo 6E 7182/); assert.match(d3[1], /Jaipur T2 16:35/); assert.match(d3[1], /classe SM/); assert.equal(d3[2].t, undefined);
+  assert.match(baku[1], /J257[\s\S]*Baku T1 21:30 → Delhi T3 03:15/); assert.match(v("Scalo a Baku")[0], /3h 05m/);
   assert.match(r[1], /13:25 o 13:45/); assert.match(r[1], /19:15 o 19:25/); assert.equal(r[2].k, "av"); assert.ok(!/Durata/.test(r[1]));
-  assert.ok(sql.includes("§AZAL§") && sql.includes("'DA-INSERIRE'::text as azal"), "codici di prenotazione ancora da inserire");
+  assert.equal(j.voci.filter(x => x[2].k === "cf").length, 0); assert.ok(sql.includes("§AZAL§") && sql.includes("'DA-INSERIRE'::text as azal"), "codici di prenotazione ancora da inserire");
 });
-test("v84 «Da chiudere»: 12 punti, l'ultimo e' l'orario del rientro; nei file pubblici nessun numero di volo ne' orario di volo", () => {
+test("v85 «Da chiudere»: 10 punti, l'ultimo e' l'orario del rientro; nei file pubblici nessun numero di volo ne' orario di volo", () => {
   const sb = { window: {} }; require("node:vm").createContext(sb); require("node:vm").runInContext(src("piano-dati.js"), sb); const k = sb.window.PIANO.kit.find(x => x.id === "k-aperti");
-  assert.equal(k.voci.length, 12); assert.match(k.voci[11][0], /^12 · Orario del rientro/); assert.match(k.voci[5][1], /né il PDF né la prenotazione/); assert.ok(!/\b(J2|6E|AI)\s?\d{3,4}\b/.test(JSON.stringify(k)) && !/13:25|13:45|19:15|19:25/.test(JSON.stringify(k)));
+  assert.equal(k.voci.length, 10); assert.match(k.voci[9][0], /^10 · Orario del rientro/); assert.ok(!/Compagnia del volo|Orario del volo Baku/.test(JSON.stringify(k)));
+  assert.ok(!/\b(J2|6E|AI)\s?\d{3,4}\b/.test(JSON.stringify(k)) && !/13:25|13:45|19:15|19:25/.test(JSON.stringify(k)));
 });

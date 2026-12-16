@@ -11,8 +11,8 @@ test("v82 prezzi degli extra: 13 voci con prezzo (2 gia' presenti + 11 nuove, so
 test("v82 Taj: la visita notturna non e' piu' tra gli extra e il testo dice che il 6/01 non e' una notte ammessa (pleniluni 24/12/2026 e 22/01/2027)", () => {
   const t = P["l-taj"]; assert.ok(!t.x.some(x => /nottur/i.test(x[0]))); assert.match(t.cp, /24\/12\/2026 e 22\/01\/2027/); assert.match(t.n, /6\/01\/2027 non è una di queste/); assert.ok(!/nottur/i.test(t.p)); assert.equal(t.c, "alta");
 });
-test("v82 «Da chiudere»: 12 punti; i primi 7 non cambiano posto; i nuovi (visto, modulo, orario del volo, bagaglio) senza numeri di volo ne' codici", () => {
-  const k = PI.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 12); assert.equal(k.valore, "12 punti"); assert.match(k.voci[6][0], /^07 · Assicurazione/);
-  assert.equal(JSON.stringify(k.voci.slice(7).map(v => v[0].replace(/^\d+ · /, ""))), JSON.stringify(["Visto elettronico", "Modulo di arrivo", "Orario del volo Baku → Delhi", "Bagaglio in stiva all’andata", "Orario del rientro del 10/01"]));
-  const nuovi = JSON.stringify(k.voci.slice(7)); assert.match(nuovi, /22\/12/); assert.match(nuovi, /indianvisaonline\.gov\.in/); assert.ok(!/\b(J2|6E|AI)\s?\d{3,4}\b/.test(nuovi), "numeri di volo nei file pubblici");
+test("v82 «Da chiudere»: 10 punti (risolti volo e orario Baku tolti); i nuovi (visto, modulo, bagaglio, orario del rientro) senza numeri di volo ne' codici", () => {
+  const k = PI.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 10); assert.equal(k.valore, "10 punti"); assert.match(k.voci[5][0], /^06 · Assicurazione/);
+  assert.equal(JSON.stringify(k.voci.slice(6).map(v => v[0].replace(/^\d+ · /, ""))), JSON.stringify(["Visto elettronico", "Modulo di arrivo", "Bagaglio in stiva all’andata", "Orario del rientro del 10/01"]));
+  const nuovi = JSON.stringify(k.voci.slice(6)); assert.match(nuovi, /22\/12/); assert.match(nuovi, /indianvisaonline\.gov\.in/); assert.ok(!/\b(J2|6E|AI)\s?\d{3,4}\b/.test(nuovi), "numeri di volo nei file pubblici");
 });
