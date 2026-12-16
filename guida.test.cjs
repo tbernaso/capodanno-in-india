@@ -98,7 +98,7 @@ test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/l
   const quanti = p => luoghi.filter(l => l.precisione === p).length; assert.ok(quanti("alta") >= 25 && quanti("media") >= 10 && quanti("zona") >= 5);
   const doppie = new Set(); for (const l of luoghi) { const k = l.coord.join(","); if (doppie.has(k) && !["l-ghat", "l-aarti", "l-barcavara", "l-yoga", "l-assi"].includes(l.id)) assert.fail(l.id + ": stesse coordinate di un altro luogo"); doppie.add(k); }
 });
-test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 7); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.match(k.voci[5][0], /Delhi → Jaisalmer/); assert.equal(k.valore, "7 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
+test("kit: «Da chiudere» ricorda le mappe offline", () => { const k = P.kit.find(x => x.id === "k-aperti"); assert.equal(k.voci.length, 12); assert.match(k.voci[3][1], /Guru Maps/); assert.match(k.voci[4][0], /hotel/i); assert.match(k.voci[5][0], /Delhi → Jaisalmer/); assert.equal(k.valore, "12 punti"); assert.ok(!/Florence|Fifu|Ratan|Karohi|Harsoli|Taj Resort|Surya/.test(JSON.stringify(k)), "nomi di hotel nel file pubblico"); });
 
 test("foto dei luoghi: il file c'e', e' leggero, e' in cache offline, e c'e' il credito (autore e licenza, o almeno il link alla pagina d'origine)", () => {
   const sw = fs.readFileSync("/mnt/data/app/sw.js", "utf8"), luoghi = Object.values(G).flatMap(g => g.luoghi), conFoto = luoghi.filter(l => l.foto);
@@ -186,7 +186,7 @@ test("voli (Kit riservato): dati giusti nello script SQL, niente di tutto questo
   for (const x of [...v.voci, ...r.voci]) { assert.ok(x[0] && x[1] && ic.has(x[2].i), x[0]); if (x[2].t) assert.ok(["cf", "av"].includes(x[2].k), x[0]); }
   const d = k => v.voci.find(x => x[0].includes(k))[1];
   assert.match(d("Milano → Baku"), /J236[\s\S]*Malpensa T1 10:45 → Baku T1 18:25/); assert.match(d("Baku → Nuova Delhi"), /J257[\s\S]*Baku T1 21:30 → Delhi T3 03:15/);
-  assert.match(d("Varanasi → Delhi"), /AI2422[\s\S]*Varanasi \(terminal unico\) 18:00 → Delhi T3 19:35/); assert.match(d("Delhi → Milano"), /AI137[\s\S]*Delhi T3 13:45 → Malpensa T1 19:15/);
+  assert.match(d("Varanasi → Delhi"), /AI2422[\s\S]*Varanasi \(terminal unico\) 18:00 → Delhi T3 19:35/); assert.match(d("Delhi → Milano"), /AI137[\s\S]*Delhi T3 → Malpensa T1[\s\S]*13:25 o 13:45[\s\S]*19:15 o 19:25/);
   assert.equal(v.voci.filter(x => x[2].t === "Da confermare").length, 1); assert.ok(!/booked by self/i.test(tutto));
   assert.match(d("Codici"), /§AZAL§/); assert.ok(q.includes("§AZAL§") && q.includes("§AI_INT§") && q.includes("§AI_RIE§"));
   for (const f of fs.readdirSync("/mnt/data/app").filter(f => /\.(js|html|json|webmanifest|css)$/.test(f))) { const s = fs.readFileSync("/mnt/data/app/" + f, "utf8"); for (const no of ["J236", "J257", "AI2422", "AI137", "Azerbaijan", "Heydar", "IndiGo", "7182"]) assert.ok(!s.includes(no), f + " contiene " + no); }

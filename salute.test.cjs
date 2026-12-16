@@ -1,0 +1,28 @@
+const test = require("node:test"); const assert = require("node:assert/strict"); const fs = require("node:fs");
+const A = "/mnt/data/app/", src = n => fs.readFileSync(A + n, "utf8"), D = require(A + "utile-dati.js");
+test("v84 salute: nessuna parola «medico» nella sezione (dati e schermata), niente domande al medico ne' antibiotico con nome, nessun dato privato", () => {
+  const s = D.salute; assert.equal(s.consultato, "2026-12-16"); assert.equal(s.vaccini.length, 7); assert.ok(!("domande" in s) && !("avviso" in s));
+  for (const v of s.vaccini) { assert.ok(v.nome && v.racc && v.tempo && v.fonte && ["alta", "media"].includes(v.conf), v.nome); assert.equal(typeof v.senso, "boolean"); }
+  const tutto = JSON.stringify(s); assert.ok(!/medic/i.test(tutto), "«medic…» nei dati"); assert.ok(!/azitromicina|macrolid|chinolon|antibiotic/i.test(tutto), "nessun antibiotico");
+  assert.ok(!/colera|polio|influenza/i.test(s.vaccini.map(v => v.nome).join(" ")), "voci a bassa confidenza escluse"); assert.ok(!/AI\d{3,4}|6E ?\d{3,4}|\+91|Amex|Platinum/i.test(tutto), "niente di privato");
+  assert.match(s.stomaco.allarme, /assistenza sanitaria/);
+});
+test("v84 salute: la schermata non ripete la frase per ogni vaccino (due gruppi: in tempo / non in tempo), testi con esc()", () => {
+  const u = src("utile.js"), h = u.slice(u.indexOf("function htmlSalute"), u.indexOf("function html() {"));
+  assert.ok(!/medic/i.test(h) && !/Ha ancora senso|A pochi giorni dalla partenza non fa/.test(h), "frase doppia o «medico» nella schermata");
+  assert.ok(h.includes("Vaccinazioni: sei ancora in tempo") && h.includes("Non fanno in tempo a proteggerti del tutto") && h.includes("filter(v => v.senso)") && h.includes("filter(v => !v.senso)"));
+  assert.ok(!/\$\{(s|v|x)\.(nome|racc|tempo|nota|fonte|fonti|testo|allarme|mascherina)\}/.test(h), "interpolazione senza esc()");
+  assert.ok(u.includes('sezione("salute", "croce", "Salute", "vaccini, stomaco, aria e morsi"') && u.indexOf('sezione("pianob"') < u.indexOf('sezione("salute"') && u.indexOf('sezione("salute"') < u.indexOf('sezione("prezzi"'));
+});
+test("v84 voli: orari e terminal dalle prenotazioni; il 28/12 senza numero (da chiedere), il 3/01 confermato, il rientro con orario cambiato; codici ancora nascosti", () => {
+  const sql = fs.readFileSync("/mnt/data/supabase-voli.sql", "utf8"), j = JSON.parse(/\$j\$(\{.*?\})\$j\$/s.exec(sql)[1]), v = p => j.voci.find(x => x[0].startsWith(p));
+  const d28 = v("Interno · lun 28/12"), d3 = v("Interno · dom 3/01"), r = v("Rientro · dom 10/01");
+  assert.match(d28[1], /Delhi T1 13:15 → Jaisalmer 14:55/); assert.equal(d28[2].k, "cf"); assert.equal(d28[2].t, "Da confermare"); assert.match(d28[1], /non compaiono compagnia e numero/);
+  assert.match(d3[1], /IndiGo 6E 7182/); assert.match(d3[1], /Jaipur T2 16:35/); assert.match(d3[1], /classe SM/); assert.equal(d3[2].t, undefined);
+  assert.match(r[1], /13:25 o 13:45/); assert.match(r[1], /19:15 o 19:25/); assert.equal(r[2].k, "av"); assert.ok(!/Durata/.test(r[1]));
+  assert.ok(sql.includes("§AZAL§") && sql.includes("'DA-INSERIRE'::text as azal"), "codici di prenotazione ancora da inserire");
+});
+test("v84 «Da chiudere»: 12 punti, l'ultimo e' l'orario del rientro; nei file pubblici nessun numero di volo ne' orario di volo", () => {
+  const sb = { window: {} }; require("node:vm").createContext(sb); require("node:vm").runInContext(src("piano-dati.js"), sb); const k = sb.window.PIANO.kit.find(x => x.id === "k-aperti");
+  assert.equal(k.voci.length, 12); assert.match(k.voci[11][0], /^12 · Orario del rientro/); assert.match(k.voci[5][1], /né il PDF né la prenotazione/); assert.ok(!/\b(J2|6E|AI)\s?\d{3,4}\b/.test(JSON.stringify(k)) && !/13:25|13:45|19:15|19:25/.test(JSON.stringify(k)));
+});

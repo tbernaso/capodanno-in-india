@@ -103,11 +103,25 @@ function avvia() {
         ${t.map(x => `<div class="ut-t"><b>${esc(x.mezzo)}</b><span class="nota">${esc(x.tratta)}</span><p>${esc(prezzoTesto(x, cambio()))} ${x.conf === "bassa" ? badge : ""}</p>${x.regola ? `<p class="nota">${esc(x.regola)}</p>` : ""}</div>`).join("")}
         <p class="lbl">Attenzione a</p><ul class="ut-l">${r.map(x => `<li><b>${esc(x.cosa)}</b><span>${esc(x.come)}</span></li>`).join("")}</ul></details>`; }).join("")}`;
   }
+  function htmlSalute() {
+    const s = D.salute, [a, m, g] = s.consultato.split("-"), lista = v => `<ul class="ut-l">${v.map(x => `<li><b>${esc(x)}</b></li>`).join("")}</ul>`;
+    const vac = v => `<li><b>${esc(v.nome)} · ${esc(v.racc)}</b><span>${esc(v.tempo)}. ${esc(v.nota)}</span></li>`;
+    return `<p class="lbl">Vaccinazioni: sei ancora in tempo</p><ul class="ut-l">${s.vaccini.filter(v => v.senso).map(vac).join("")}</ul>
+      <p class="lbl">Non fanno in tempo a proteggerti del tutto</p><ul class="ut-l">${s.vaccini.filter(v => !v.senso).map(vac).join("")}</ul>
+      <p class="nota">Fonti: ${esc(s.fonti)}.</p>
+      <details class="ut-c"><summary>Stomaco e acqua<em>${s.stomaco.portare.length + s.stomaco.regole.length}</em></summary>
+        <p class="lbl">Da portare</p>${lista(s.stomaco.portare)}<p class="lbl">Come ci si comporta</p>${lista(s.stomaco.regole)}<p class="nota">${esc(s.stomaco.allarme)}</p></details>
+      <details class="ut-c"><summary>Aria e mascherina<em>1</em></summary><p class="nota">${esc(s.aria.testo)}</p><p class="nota">${esc(s.aria.mascherina)}</p><p class="nota">Fonte: ${esc(s.aria.fonte)}.</p></details>
+      <details class="ut-c"><summary>Morso di cane o scimmia<em>${s.morso.length}</em></summary>${lista(s.morso)}</details>
+      <details class="ut-c"><summary>Farmaci personali<em>${s.farmaci.length}</em></summary>${lista(s.farmaci)}</details>
+      <p class="nota">Ricerca del ${esc(g + "." + m + "." + a)}. Dove manca la fonte non l’ho scritto.</p>`;
+  }
   function html() {
     return `<section class="ut"><div class="k">Utile</div><h2>Tocca una voce per aprirla.</h2>
       ${sezione("nebbia", "avviso", "Nebbia", "il rischio vero per voli e treni", htmlNebbia())}
       ${sezione("meteo", "sole", "Meteo e vestiti", "previsioni e clima delle 7 città", `<div data-meteo-sez>${htmlMeteo()}</div>`)}
       ${sezione("pianob", "valigia", "Se qualcosa salta", D.pianoB.length + " scenari", `<p class="nota">Prima di tutto chiama l’agenzia: ha prenotato lei auto, hotel e treno.</p>${htmlPianoB()}`)}
+      ${sezione("salute", "croce", "Salute", "vaccini, stomaco, aria e morsi", htmlSalute())}
       ${sezione("prezzi", "ricevuta", "Quanto costa", "prezzi giusti e come non farsi fregare", htmlPrezzi())}
       <p class="nota ut-f">Ricerca del ${esc(g + "." + m + "." + a)} su fonti pubbliche. «Da verificare» = senza fonte o non confermato. Le tariffe sono indicative, in rupie, con l’equivalente al cambio dell’app.</p></section>`;
   }

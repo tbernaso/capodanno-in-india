@@ -553,6 +553,107 @@ const UTILE_DATI = {
    "conf": "media"
   }
  ]
+,
+ "salute": {
+ "consultato": "2026-12-16",
+ "fonti": "CDC (Travelers’ Health e Yellow Book)",
+ "vaccini": [
+  {
+   "nome": "Epatite A",
+   "racc": "consigliata",
+   "tempo": "circa 2 settimane dopo la prima dose",
+   "senso": true,
+   "nota": "Anche una sola dose a pochi giorni dalla partenza dà una protezione parziale.",
+   "fonte": "CDC",
+   "conf": "alta"
+  },
+  {
+   "nome": "Febbre tifoide",
+   "racc": "consigliata",
+   "tempo": "circa 1–2 settimane (iniezione)",
+   "senso": true,
+   "nota": "Consigliata anche per viaggi brevi.",
+   "fonte": "CDC Yellow Book",
+   "conf": "media"
+  },
+  {
+   "nome": "Morbillo (MPR)",
+   "racc": "consigliata",
+   "tempo": "circa 2 settimane",
+   "senso": true,
+   "nota": "Per chi non è già coperto.",
+   "fonte": "CDC",
+   "conf": "alta"
+  },
+  {
+   "nome": "Tetano-difterite-pertosse",
+   "racc": "da aggiornare",
+   "tempo": "circa 1 settimana per un richiamo",
+   "senso": true,
+   "nota": "È una vaccinazione di routine: basta che sia in regola.",
+   "fonte": "CDC Yellow Book",
+   "conf": "media"
+  },
+  {
+   "nome": "Epatite B",
+   "racc": "consigliata",
+   "tempo": "il ciclo completo richiede settimane o mesi (esiste uno schema accelerato)",
+   "senso": false,
+   "nota": "Serve solo se non sei già vaccinato.",
+   "fonte": "CDC Yellow Book",
+   "conf": "media"
+  },
+  {
+   "nome": "Rabbia",
+   "racc": "da valutare",
+   "tempo": "lo schema prima dell’esposizione richiede circa 1 settimana",
+   "senso": false,
+   "nota": "In un viaggio tra le città il rischio viene da cani e scimmie.",
+   "fonte": "CDC Yellow Book",
+   "conf": "media"
+  },
+  {
+   "nome": "Covid-19",
+   "racc": "consigliata",
+   "tempo": "circa 1–2 settimane",
+   "senso": false,
+   "nota": "Per chi non ha il richiamo aggiornato.",
+   "fonte": "CDC Yellow Book",
+   "conf": "media"
+  }
+ ],
+ "stomaco": {
+  "portare": [
+   "Sali per la reidratazione",
+   "Loperamide (ferma la diarrea per qualche ora)",
+   "Gel disinfettante per le mani"
+  ],
+  "regole": [
+   "Solo acqua in bottiglia sigillata, anche per lavarsi i denti.",
+   "Niente ghiaccio di cui non conosci l’origine.",
+   "Frutta che sbucci tu.",
+   "Cibo ben cotto e caldo; prudenza con il cibo di strada."
+  ],
+  "allarme": "Se hai febbre alta, sangue nelle feci o la diarrea dura più di due giorni, serve assistenza sanitaria: non aspettare."
+ },
+ "aria": {
+  "testo": "A metà dicembre l’aria era molto cattiva: a Delhi l’indice AQI è stato circa 337 il 10/12 (con zone sopra 400) e circa 201 il 16/12; a Varanasi circa 182 il 16/12. Per Agra non ho trovato dati. Cambia di giorno in giorno.",
+  "mascherina": "Una mascherina FFP2 o N95 ben aderente aiuta nei giorni peggiori.",
+  "fonte": "Business Standard, AQI.in, IQAir",
+  "conf": "media"
+ },
+ "morso": [
+  "Lava subito la ferita con acqua e sapone, a lungo.",
+  "Vai lo stesso giorno in una struttura sanitaria per la profilassi dopo il morso: non aspettare di tornare in Italia.",
+  "Se hai un’assicurazione, chiama prima la sua centrale operativa, perché spesso senza quella telefonata le cure non vengono rimborsate.",
+  "Non accarezzare né dare da mangiare a cani e scimmie."
+ ],
+ "farmaci": [
+  "Portali nella confezione originale e nel bagaglio a mano.",
+  "Tieni con te la ricetta o un certificato in inglese.",
+  "Se contengono sostanze stupefacenti o psicotrope serve un permesso a parte: controlla il foglietto illustrativo."
+ ]
+}
 };
 if (typeof module !== "undefined" && module.exports) module.exports = UTILE_DATI; else root.UTILE_DATI = UTILE_DATI;
 })(typeof window !== "undefined" ? window : globalThis);

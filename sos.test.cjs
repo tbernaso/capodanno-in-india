@@ -113,7 +113,7 @@ test("sos: linea 1363 in 12 lingue con l'italiano (P2b); Unita' di Crisi senza l
 test("sos: numeri dell'Ambasciata e dell'Unita' di Crisi su due righe (numero intero + etichetta), «Da chiudere» con il punto sull'assicurazione", () => {
   const js = src("sos.js"); assert.ok(js.includes('num(telHref(a.tel), a.tel, "Ufficio")') && js.includes('"Emergenze fuori orario"') && js.includes('num(telHref(u.tel), u.tel, "Centralino")') && !js.includes('"Ufficio " + a.tel'));
   const P = JSON.parse(src("piano-dati.js").split("=").slice(1).join("=").trim().replace(/;$/, "")), k = P.kit.find(x => x.id === "k-aperti");
-  assert.equal(k.valore, "7 punti"); assert.equal(k.voci.length, 7); assert.match(k.voci[6][0], /^07 · Assicurazione/); assert.match(k.voci[6][1], /Amex Platinum/); assert.match(k.voci[6][1], /vaccinazioni/);
+  assert.equal(k.valore, "12 punti"); assert.equal(k.voci.length, 12); assert.match(k.voci[6][0], /^07 · Assicurazione/); assert.match(k.voci[6][1], /Amex Platinum/); assert.match(k.voci[6][1], /vaccinazioni/);
   assert.equal(M.chiaveChiuso(k.voci[6][0]), "chiuso:assicurazione-dei-tre");
   for (const no of ["Chubb", "42115311", "954 476", "POL-"]) assert.ok(!src("piano-dati.js").includes(no), "dato assicurativo non verificato nel file pubblico: " + no);
 });

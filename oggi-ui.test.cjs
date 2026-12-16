@@ -7,8 +7,8 @@ globalThis.PIANO = sb.window.PIANO; globalThis.GUIDA = sb.window.GUIDA; globalTh
 const U = require(A + "oggi-ui.js");
 const ris = { "k-hotel": { voci: [["Delhi · Florence", "4 notti", { ind: "Hotel Florence, 2719 Bank Street", tel: "+91 11 35009388", hi: "x" }], ["Jaisalmer · Fifu", "3 notti", { ind: "Hotel Fifu, Pushkarana", tel: "+91 9413866033", hi: "y" }]] } };
 test("Oggi: prima del viaggio mostra i giorni alla partenza e cosa resta da chiudere (le spunte tolgono le voci)", () => {
-  const m = U.modello(Date.UTC(2026, 11, 3), {}, () => undefined); assert.equal(m.fase, "prima"); assert.equal(m.giorni, 22); assert.equal(m.daChiudere.length, 7);
-  const m2 = U.modello(Date.UTC(2026, 11, 3), {}, k => k === M.chiaveChiuso("01 · Anticipo") ? true : undefined); assert.equal(m2.daChiudere.length, 6);
+  const m = U.modello(Date.UTC(2026, 11, 3), {}, () => undefined); assert.equal(m.fase, "prima"); assert.equal(m.giorni, 22); assert.equal(m.daChiudere.length, 12);
+  const m2 = U.modello(Date.UTC(2026, 11, 3), {}, k => k === M.chiaveChiuso("01 · Anticipo") ? true : undefined); assert.equal(m2.daChiudere.length, 11);
 });
 test("Oggi: il giorno e' quello dell'India (a cavallo della mezzanotte), con titolo, luce, hotel della notte, luoghi e il giorno dopo", () => {
   const m = U.modello(Date.UTC(2026, 11, 26, 19, 0), ris, () => undefined);        // 19:00 UTC del 26 = 00:30 del 27 in India
