@@ -81,7 +81,7 @@ test("guida: dove le fonti non coincidono vale la Lonely Planet (Qutub 1193, Taj
 test("kit: «Regole utili» e' pubblica (nel file, non nel database), senza prezzi ne' numeri di telefono", () => {
   const k = P.kit.find(x => x.id === "k-regole"); assert.ok(k, "manca"); assert.equal(k.pubblico, true); assert.ok(k.voci.length >= 10 && k.voci.every(([a, b]) => a.length > 2 && b.length > 30));
   const txt = JSON.stringify(k); assert.ok(!/[€₹$]|rupie|\bINR\b|\bUS\b/i.test(txt)); assert.ok(!/\+\s?\d{2}\s?\d|\btel\b/i.test(txt));
-  assert.ok(P.kit.some(x => x.id === "k-aperti") && P.kit.length === 10);
+  assert.ok(P.kit.some(x => x.id === "k-aperti") && P.kit.length === 11);
 });
 
 test("mappe: ogni luogo ha le coordinate, nel posto giusto (nessuna latitudine/longitudine scambiata) e una precisione dichiarata", () => {

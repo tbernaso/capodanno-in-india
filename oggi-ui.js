@@ -28,6 +28,13 @@ function voliDi(ris, d) {
   return r.voci.filter(v => Array.isArray(v) && typeof v[0] === "string" && re.test(v[0]) && /aereo/.test(JSON.stringify(v[2] || {})))
     .map(v => { const parti = v[0].split(" · "); return { titolo: v[0], tipo: parti[0], rotta: parti.length > 2 ? parti.slice(2).join(" · ") : v[0], righe: String(v[1] || "").split("\n").map(x => x.trim()).filter(Boolean), conferma: !!(v[2] && v[2].k === "cf") }; });
 }
+/* le prenotazioni del giorno (cena, barca, spettacolo...): le voci di «k-prenotazioni» il cui titolo contiene la data (es. «gio 31/12»). Stesso criterio dei voli. */
+function prenotazioniDi(ris, d) {
+  const r = ris && ris["k-prenotazioni"]; if (!r || !Array.isArray(r.voci) || !d) return [];
+  const [, mm, gg] = d.split("-"), re = new RegExp("(^|[^0-9])" + (+gg) + "/" + mm + "(?![0-9])");
+  return r.voci.filter(v => Array.isArray(v) && typeof v[0] === "string" && re.test(v[0]))
+    .map(v => { const parti = v[0].split(" · "); return { titolo: v[0], tipo: parti[0], luogo: parti.length > 2 ? parti.slice(2).join(" · ") : "", righe: String(v[1] || "").split("\n").map(x => x.trim()).filter(Boolean), conferma: !!(v[2] && v[2].k === "cf") }; });
+}
 /* minima e massima «di solito» del mese per la citta' di oggi (clima tipico, utile-dati.js): serve finche' non ci sono le previsioni vere */
 function climaGiorno(citta, data) {
   const U = root.Utile; if (!U || !U.climaDi || !citta || !data) return "";
@@ -47,7 +54,7 @@ function modello(ms, ris, imp) {
   out.titolo = g ? g.titolo : sp ? sp[0] : "", out.gancio = g ? g.gancio : sp ? sp[1] : "", out.giorno = g ? g.giorno : "", out.dataIt = ft(r.d), out.id = r.id;
   out.citta = r.sera || r.mattina || r.notte; out.luce = O.testoLuce(r.d); out.mov = r.mov ? FRASE_MOV[r.mov] || "" : ""; out.movTipo = r.mov || null;
   out.notte = r.notte; out.inTreno = r.notte === null && r.mov === "treno";
-  out.hotel = hotelDi(ris, r.notte); out.luoghi = luoghiDi(r.id); out.voli = voliDi(ris, r.d);
+  out.hotel = hotelDi(ris, r.notte); out.luoghi = luoghiDi(r.id); out.voli = voliDi(ris, r.d); out.prenotazioni = prenotazioniDi(ris, r.d);
   const dom = O.perData(new Date(Date.UTC(...r.d.split("-").map((x, k) => k === 1 ? x - 1 : +x)) + 86400000).toISOString().slice(0, 10));
   if (dom) { const gd = giornoDi(dom.id), sd = SPECIALI[dom.d]; out.domani = { dataIt: ft(dom.d), titolo: gd ? gd.titolo : sd ? sd[0] : "", citta: dom.mattina || dom.notte || "" }; }
   return out;
@@ -75,6 +82,7 @@ function html(ms) {
   const chips = [m.citta && chip("posizione", "Dove", esc(m.citta)), m.mov && chip(ICONA_MOV[m.movTipo] || "aereo", "Oggi", esc(m.mov)), m.luce && chip("sole", "Luce", esc(m.luce.replace("alba ", "alba ").replace(" · ", " · ")), true), clima ? chip("goccia", "Temperature", esc(clima), true) : mt && chip("goccia", "Meteo", `<span data-meteo="${mt[1]}">${mt[2]}</span>`, true)].filter(Boolean).join("");
   let voli = "";
   if (m.voli.length) voli = `<div class="og-c"><h3>${ic("aereo")}Volo di oggi</h3>${m.voli.map(v => `<p class="og-vt">${esc(v.rotta)}</p>${v.conferma ? `<p class="og-cf">${ic("avviso", "g")}Compagnia e numero da confermare con l’agenzia</p>` : ""}<ul class="og-vl">${v.righe.slice(0, 3).map(r => `<li>${esc(r)}</li>`).join("")}</ul>${v.righe.length > 3 ? piu(v.titolo, v.righe, "Tutti i dettagli") : ""}`).join("")}</div>`;
+  const pren = (m.prenotazioni || []).map(v => `<div class="og-c"><h3>${ic("tazza")}Stasera · ${esc(v.tipo)}</h3>${v.luogo ? `<p class="og-vt">${esc(v.luogo)}</p>` : ""}${v.conferma ? `<p class="og-cf">${ic("avviso", "g")}Orario e dettagli da confermare</p>` : ""}<ul class="og-vl">${v.righe.slice(0, 3).map(r => `<li>${esc(r)}</li>`).join("")}</ul>${v.righe.length > 3 ? piu(v.titolo, v.righe, "Tutti i dettagli") : ""}</div>`).join("");
   let notte = "";
   if (m.hotel) { const h = m.hotel, href = tel ? tel(h.ex.tel) : null, nomeH = String(h.ex.ind).split(",")[0], nome = h.titolo.includes("·") ? h.titolo.split("·")[1].trim() : h.titolo;
     notte = `<div class="og-c"><h3>${ic("letto")}Stanotte dormiamo</h3><p class="og-hn"><b>${esc(nome)}</b><span>${esc(h.notti || "")}</span></p><p class="og-ind">${esc(corto(h.ex.ind, 48))} ${piu("Indirizzo · " + nome, [h.ex.ind], "Indirizzo completo")}</p>
@@ -85,9 +93,9 @@ function html(ms) {
   const luoghi = tutti.length ? `<div class="og-c"><h3>${ic("calendario")}Oggi in programma</h3><ul class="og-l og-lg">${mostrati.map(l => `<li><i>${ic("posizione")}</i><span><b>${esc(l.nome)}</b>${l.aperto ? (l.orario ? `<small>${esc(corto(l.orario, 38))}</small>` : "") : `<small class="og-av">potrebbe non essere visitabile</small>`}</span></li>`).join("")}</ul>${tutti.length > 5 ? `<p class="og-ind">e altri ${tutti.length - 5} luoghi</p>` : ""}${m.id ? `<button type="button" class="btn s" data-og="giorno" data-id="${esc(m.id)}">${ic("calendario")}Il giorno nel dettaglio</button>` : ""}</div>` : "";
   const dom = m.domani ? `<div class="og-dom"><i>${ic("avanti")}</i><span><small>Domani · ${esc(m.domani.dataIt)}</small>${m.domani.citta ? esc(m.domani.citta) : ""}${m.domani.titolo ? " · " + esc(m.domani.titolo) : ""}</span></div>` : "";
   return `<section class="og"><div class="og-top"><div class="k">${esc(m.dataIt)}${m.giorno ? " · " + esc(m.giorno) : ""} · giorno ${m.n} di ${m.di}</div><h2>${esc(m.titolo)}</h2><p class="og-s">${esc(m.gancio)}</p></div>
-    ${chips ? `<div class="og-chips">${chips}</div>` : ""}${voli}${notte}${luoghi}${dom}${azioni()}</section>`;
+    ${chips ? `<div class="og-chips">${chips}</div>` : ""}${voli}${notte}${luoghi}${pren}${dom}${azioni()}</section>`;
 }
-const API = { modello, html, giornoDi, luoghiDi, hotelDi, voliDi };
+const API = { modello, html, giornoDi, luoghiDi, hotelDi, voliDi, prenotazioniDi };
 if (typeof module !== "undefined" && module.exports) { module.exports = API; }
 else {
   root.OggiUI = API;
