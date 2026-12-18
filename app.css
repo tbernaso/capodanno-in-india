@@ -974,9 +974,6 @@ body.blocca-m{overflow:hidden}
 .rp-sc .rp-q{margin:12px var(--m) 4px;font-size:var(--t-h1);line-height:1.05;letter-spacing:-.045em;font-weight:700}
 .rp-sc .rp-g{margin-top:12px}
 /* v62: SOS nella barra in basso */
-.nav .sos-nav{color:var(--err);font-weight:700}
-.nav .sos-nav .i{stroke-width:2.2}
-.ospite .nav .sos-nav{display:none}
 .ut-b>.ut-l{margin-left:var(--m);margin-right:var(--m)}
 /* v63: video nei ricordi */
 .vid-box{display:block;position:relative;width:calc(100% - 2 * var(--m));margin:8px var(--m);overflow:hidden;border-radius:var(--r-card);background:#e9e6de}
@@ -1211,3 +1208,21 @@ body.blocca-m{overflow:hidden}
 #v-spese .gh>span:first-child{flex:1 1 auto;min-width:0;white-space:nowrap}
 #v-spese .gh>.sec{flex:0 0 auto;white-space:nowrap}
 .acc-n{margin:-4px 0 10px}
+
+
+/* v87: elenchi dell'assicurazione nella pagina SOS piu' compatti (il testo grande rendeva la lista lunghissima) */
+.sos .sos-c .ut-l li b{font-size:16px;line-height:1.4;font-weight:400}
+.sos .sos-c .ut-l li span{font-size:14px;line-height:1.4}
+.sos .sos-c .ut-l .lbl,.sos .sos-c .lbl{margin-top:14px}
+/* v90: SOS = tondo rosso in alto a destra nelle pagine di primo livello (sotto le pagine che si aprono sopra); «Foto» nella barra in basso, solo per Tommaso */
+.sos-tondo{position:fixed;z-index:9;top:calc(var(--safe-top) + 4px);right:var(--m);width:var(--h-tap);height:var(--h-tap);padding:0;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:var(--err);color:#fff;font:700 13px Arial;letter-spacing:.02em;box-shadow:0 2px 12px rgba(0,0,0,.22);transition:scale .15s var(--ease)}
+.sos-tondo:active{scale:.94}
+.ospite .sos-tondo,body.bloccata .sos-tondo{display:none}
+.nav button[hidden]{display:none}
+.ospite .nav [data-sez=foto]{display:none}
+.sp .top{padding-right:calc(var(--m) + var(--h-tap) + 12px)}
+
+/* v90: pagina Foto - i paragrafi hanno lo stesso margine dei titoli */
+#v-foto .ut>.nota{margin:8px var(--m)}
+#v-foto .ut>h2{margin-left:var(--m);margin-right:var(--m)}
+#v-foto .ut-c .ut-l{margin-left:0;margin-right:0}

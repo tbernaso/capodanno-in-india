@@ -76,8 +76,12 @@ const paragrafi = s => { const fr = String(s || "").replace(/([.!?;])\s+/g, "$1\
 const piuBtn = (titolo, par, etichetta = "Leggi tutto") => `<button type="button" class="info-b kit-piu" data-info="${esc(JSON.stringify({ t: titolo, p: par }))}" aria-haspopup="dialog" aria-label="${esc(etichetta + ": " + titolo)}">${esc(etichetta)}</button>`;
 const state = { sez: "piano", tab: store.get("piano.tab", "rotta") };
 try { const OG = window.Oggi, ii = OG ? OG.info(Date.now()) : null; if (ii && ii.fase === "viaggio" && store.get("piano.oggiGiorno", "") !== ii.data) { state.tab = "oggi"; store.set("piano.tab", "oggi"); store.set("piano.oggiGiorno", ii.data); } } catch {}   // in viaggio, ogni giorno la prima volta si apre «Oggi»
+const chiMemorizzato = () => { try { return localStorage.getItem("chi") || ""; } catch { return ""; } };
+const fotoVisibile = () => !!(window.FotoUI && FotoUI.visibile(chiMemorizzato(), ospiteOra()));   // v90: la pagina Foto la vede solo chi su questo telefono ha scelto «Tommaso»
+function aggiornaFoto() { const b = document.querySelector(".nav button[data-sez=foto]"); if (!b) return; const v = fotoVisibile(); b.hidden = !v; if (!v && state.sez === "foto") vai("piano"); }
 const ospiteOra = () => !!(window.Sync && Sync.ospite && Sync.ospite());   // account in sola lettura: vede solo Piano e Diario
 function vai(sez) {
+  if (sez === "foto" && !fotoVisibile()) sez = "piano";
   state.sez = sez;
   document.querySelectorAll(".vista").forEach(v => v.hidden = v.id !== "v-" + sez);
   document.querySelectorAll(".nav button").forEach(b => {
@@ -491,6 +495,7 @@ function vaiATappa(id) {
 function vuoto(id, titolo, frase) { $(id).innerHTML = `<h1>${titolo}</h1><div class="vuoto"><p>${frase}</p></div>`; }
 if (window.SpeseUI) SpeseUI.mount($("#v-spese")); else vuoto("#v-spese", "Spese", "Le spese non si sono caricate: riapri l’app.");
 if (window.DiarioUI) DiarioUI.mount($("#v-diario")); else vuoto("#v-diario", "Diario", "Il diario non si è caricato: riapri l’app.");
+if (window.FotoUI) FotoUI.mount($("#v-foto"));
 if (window.VocabolarioUI) VocabolarioUI.mount($("#v-vocabolario")); else vuoto("#v-vocabolario", "Vocabolario", "Il vocabolario non si è caricato: riapri l’app.");
 
 renderPiano(); vai("piano");
@@ -503,6 +508,7 @@ function applicaRuolo() {
   renderPiano();
 }
 if (window.Sync) { Sync.onStato(applicaRuolo); applicaRuolo(); }
+document.addEventListener("chi-cambiato", aggiornaFoto); if (window.Sync) Sync.onStato(aggiornaFoto); aggiornaFoto();
 document.addEventListener("riservato", () => { if (state.sez === "piano" && (state.tab === "kit" || state.tab === "oggi")) aggiornaContenuto(); });
 document.addEventListener("piano-tab", e => { state.tab = e.detail; store.set("piano.tab", e.detail); if (state.sez !== "piano") vai("piano"); renderPiano(); });
 document.addEventListener("piano-giorno", e => { if (state.sez !== "piano") vai("piano"); vaiAGiorno(e.detail); });

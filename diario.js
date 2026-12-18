@@ -550,6 +550,9 @@ async function salva(el) {
 }
 
 /* ---- la pagina «Aggiungi un media» (foto, audio, video o modello 3D): si prepara un solo media e lo si aggiunge al ricordo ---- */
+/* v90 · con quali app fare un modello 3D (Kiri Engine) o una foto a 360° (360 Panorama Maker): link che si aprono fuori dall'app e servono la rete. Indirizzi forniti da Tommaso (sito di Kiri Engine, App Store per 360 Panorama Maker). */
+const APPS = { m: [["Kiri Engine", "https://www.kiriengine.app/", "scansione 3D con il telefono; poi esporta il modello in GLB, OBJ o PLY e scegli qui il file"]], p: [["360 Panorama Maker", "https://apps.apple.com/it/app/360-panorama-maker/id6828757341", "foto panoramica a 360° con il telefono; salvala nel rullino e scegli qui il file"]] };
+const APP_LINK = k => `<p class="nota nota-m"><b>Come si fa</b></p><ul class="ut-l">${(APPS[k] || []).map(([n, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a><span>${esc(d)}</span></li>`).join("")}</ul>`;
 const BLOCCHI = {
   f: () => `<div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mf-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="mf-cam" accept="image/*" capture="environment" data-fin>
@@ -559,7 +562,7 @@ const BLOCCHI = {
   p: () => `<div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mp-gal">${ic("immagine")}Scegli la foto a 360° dal rullino</label><input class="sr" type="file" id="mp-gal" accept="image/*" data-pin></div>
       <div class="foto-az" data-fcambia hidden><label class="btn s" for="mp-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
-      <p class="nota nota-m"><b>Foto sferica</b> (a 360°, formato 2:1, larga il doppio dell’altezza), scattata con un’app apposita e salvata nel rullino. Viene ridotta a 4096 × 2048 px (circa 1-1,5 MB invece di 5-20 MB) e si guarda da dentro: col dito, con due dita per ingrandire o con il giroscopio.</p><div data-fmsg></div>`,
+      <p class="nota nota-m"><b>Foto sferica</b> (a 360°, formato 2:1, larga il doppio dell’altezza), scattata con un’app apposita e salvata nel rullino. Viene ridotta a 4096 × 2048 px (circa 1-1,5 MB invece di 5-20 MB) e si guarda da dentro: col dito, con due dita per ingrandire o con il giroscopio.</p>${APP_LINK('p')}<div data-fmsg></div>`,
   a: () => `<div class="reg-box" data-reg></div><div data-amsg></div>`,
   v: () => `<div class="foto-box" data-vbox></div>
       <div class="foto-az" data-vscelte><label class="btn s" for="vv-file">${ic("video")}Scegli un video dal rullino</label></div>
@@ -570,7 +573,7 @@ const BLOCCHI = {
       <div class="foto-az" data-mscelte><label class="btn s" for="mm-file">${ic("cubo")}Scegli il modello</label></div>
       <div class="foto-az" data-mcambia hidden><label class="btn s" for="mm-file">Cambia modello</label><button type="button" class="btn t" data-az="mod-togli">Togli modello</button></div>
       <input class="sr" type="file" id="mm-file" multiple data-min>
-      <p class="nota nota-m">Un file GLB, PLY o SPZ (le scene di Scaniverse), uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15): le scene SPZ troppo pesanti le alleggerisco io. Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div>`
+      <p class="nota nota-m">Un file GLB, PLY o SPZ (le scene di Scaniverse), uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15): le scene SPZ troppo pesanti le alleggerisco io. Il modello va anche sugli altri telefoni con la sincronizzazione.</p>${APP_LINK('m')}<div data-mmsg></div>`
 };
 function prontoSub(el) {
   const k = el._k;

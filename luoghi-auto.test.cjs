@@ -45,3 +45,26 @@ test("v76 cablaggio: la copertina e' una impostazione «visto:cop:<luogo>» (la 
 test("v76 carosello: quando una foto finisce di caricarsi il carosello si riallinea (senza, la prima diapositiva restava tagliata e non si vedeva il tasto copertina)", () => {
   const ap = src("app.js"); assert.ok(ap.includes('document.addEventListener("load", e => {') && ap.includes('im.closest(".lg-car")') && ap.includes("altezzaCar(car)"));
 });
+
+test("v77 menu «Luogo» del ricordo: i luoghi dal piu' vicino al punto GPS, con i punti coincidenti decisi dal giorno; i «vicini» sono quelli dentro il raggio", () => {
+  const as = per("l-assi"), a8 = M.luoghiPerPosizione(ric(as, "day-0801"), L), a9 = M.luoghiPerPosizione(ric(as, "day-0901"), L);
+  assert.equal(a8.length, 56, "tutti i luoghi tranne «Il giorno libero»"); assert.deepEqual(a8.slice(0, 2).map(x => x.id), ["l-yoga", "l-assi"]); assert.deepEqual(a9.slice(0, 2).map(x => x.id), ["l-assi", "l-yoga"]);
+  assert.deepEqual(a8.filter(x => x.vicino).map(x => x.id).sort(), ["l-assi", "l-yoga"], "solo i due sullo stesso punto sono «vicini»");
+  for (let i = 1; i < a8.length; i++) assert.ok(Math.floor(a8[i - 1].d / 25) <= Math.floor(a8[i].d / 25), "ordine per distanza");
+  const lontano = M.luoghiPerPosizione(ric(per("l-taj"), "day-0501", 0, { pos: { lat: 45.46, lon: 9.19, acc: 10 } }), L); assert.equal(lontano.filter(x => x.vicino).length, 0); assert.ok(lontano[0].d > 5e6);
+});
+test("v77 menu «Luogo» senza GPS: prima i luoghi del programma in quel giorno, poi gli altri nell'ordine della guida; nessuna distanza", () => {
+  const l = M.luoghiPerPosizione(ric(per("l-taj"), "day-2812", 0, { pos: null }), L); assert.equal(l[0].id, "l-deserto"); assert.ok(l.every(x => x.d === null && x.vicino === false));
+  assert.deepEqual(l.filter(x => x.stesso === 0).map(x => x.id), ["l-deserto"]);
+});
+test("v77 scelta del luogo: «none» = nessun luogo (il ricordo non compare in nessun luogo); un luogo scelto vale anche se il GPS dice altro; la modifica del luogo e' nel registro", () => {
+  const taj = per("l-taj"); assert.deepEqual(M.luoghiDiRicordo(ric(taj, "day-0501", 0, { luogo: "none" }), L), []);
+  assert.deepEqual(M.luoghiDiRicordo(ric(taj, "day-0501", 0, { luogo: "l-jama" }), L), ["l-jama"]);
+  const a = M.buildMemory({ id: "x", text: "a", when: 1, tzMin: 0 }), b = M.buildMemory({ id: "x", text: "a", when: 1, tzMin: 0, luogo: "l-taj" }); assert.deepEqual(M.descriviModificaRicordo(a, b), ["Luogo modificato"]);
+  assert.equal(M.buildMemory({ id: "x", text: "a", when: 1, tzMin: 0, luogo: "none" }).luogo, "none");
+});
+test("v77 cablaggio: il menu «Luogo» sta sotto data e GPS, si riempie da solo quando arriva il GPS o cambia la data, non sovrascrive una scelta tua; il ricordo salva «luogo»", () => {
+  const d = src("diario.js"); for (const k of ['data-f="luogo"', "function aggiornaLuogo", "M.luoghiPerPosizione", "el._luogoTocco", '"Qui vicino"', "Nessun luogo", 'luogo = sl.value || "none"', "Scelto in base alla posizione", "in base al giorno"]) assert.ok(d.includes(k), k);
+  assert.ok(d.indexOf('bloccoQuando("", tzMin, ms)') < d.indexOf('data-f="luogo"') && d.indexOf('data-f="luogo"') < d.indexOf('data-az="nuovo-media"'), "ordine: data e GPS, poi luogo, poi media");
+  assert.ok(d.includes("pos: st.pos || null, luogo })") && d.includes("st.p.then(() => { aggiornaLuogo(el)"));
+});

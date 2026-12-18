@@ -1,4 +1,4 @@
-/* astro.js · alba, tramonto e crepuscolo calcolati sul telefono, senza rete (formule NOAA, precisione circa 1 minuto alle latitudini dell'India).
+/* astro.js · alba, tramonto, crepuscolo, ora d'oro, ora blu e Luna (fase, sorgere, tramonto, cielo buio) calcolati sul telefono, senza rete (formule NOAA, precisione circa 1 minuto alle latitudini dell'India).
    Uso: Astro.sole(lat, lon, "2027-01-06") -> { alba, tramonto, mezzogiorno, albaCivile, buio } in minuti dalla mezzanotte locale (null se il sole non sorge o non tramonta).
    Il fuso e' quello dell'India (+5:30, senza ora legale) salvo diversa indicazione. La data e' quella locale del luogo.
    Alba e tramonto = bordo superiore del sole sull'orizzonte, con rifrazione standard (zenit 90,833 gradi). Crepuscolo civile = sole a 6 gradi sotto l'orizzonte: dopo «buio» serve la torcia. */
@@ -58,6 +58,86 @@ function fmt(min) {
   const r = Math.round(min), h = Math.floor(r / 60) % 24, m = ((r % 60) + 60) % 60;
   return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
 }
-const API = { sole, fmt, TZ_INDIA };
+
+/* ---------- v89 · luce da fotografo e luna ---------- */
+const norm = x => ((x % 360) + 360) % 360, sinD = x => Math.sin(x * RAD), cosD = x => Math.cos(x * RAD);
+/* Luna: algoritmo semplificato di P. Schlyter (orbita kepleriana + 12 perturbazioni in longitudine, 5 in latitudine, 2 in distanza): errore di posizione sotto 0,1-0,2 gradi, cioe' pochi minuti su sorgere e tramonto. */
+function posLuna(jd) {
+  const d = jd - 2451543.5;
+  const N = norm(125.1228 - 0.0529538083 * d), w = norm(318.0634 + 0.1643573223 * d), M = norm(115.3654 + 13.0649929509 * d), e = 0.0549, a = 60.2666, inc = 5.1454;
+  const Ms = norm(356.047 + 0.9856002585 * d), ws = norm(282.9404 + 0.0000470935 * d), Ls = norm(Ms + ws), Lm = norm(M + w + N), D = norm(Lm - Ls), F = norm(Lm - N);
+  let E = M + (e / RAD) * sinD(M) * (1 + e * cosD(M));
+  for (let k = 0; k < 6; k++) E = E - (E - (e / RAD) * sinD(E) - M) / (1 - e * cosD(E));
+  const xv = a * (cosD(E) - e), yv = a * Math.sqrt(1 - e * e) * sinD(E), v = Math.atan2(yv, xv) / RAD, r = Math.hypot(xv, yv), vw = v + w;
+  const xh = r * (cosD(N) * cosD(vw) - sinD(N) * sinD(vw) * cosD(inc)), yh = r * (sinD(N) * cosD(vw) + cosD(N) * sinD(vw) * cosD(inc)), zh = r * sinD(vw) * sinD(inc);
+  let lon = Math.atan2(yh, xh) / RAD, lat = Math.atan2(zh, Math.hypot(xh, yh)) / RAD, dist = r;
+  lon += -1.274 * sinD(M - 2 * D) + 0.658 * sinD(2 * D) - 0.186 * sinD(Ms) - 0.059 * sinD(2 * M - 2 * D) - 0.057 * sinD(M - 2 * D + Ms) + 0.053 * sinD(M + 2 * D) + 0.046 * sinD(2 * D - Ms) + 0.041 * sinD(M - Ms) - 0.035 * sinD(D) - 0.031 * sinD(M + Ms) - 0.015 * sinD(2 * F - 2 * D) + 0.011 * sinD(M - 4 * D);
+  lat += -0.173 * sinD(F - 2 * D) - 0.055 * sinD(M - F - 2 * D) - 0.046 * sinD(M + F - 2 * D) + 0.033 * sinD(F + 2 * D) + 0.017 * sinD(2 * M + F);
+  dist += -0.58 * cosD(M - 2 * D) - 0.46 * cosD(2 * D);
+  const lonSole = norm(Ls + 1.915 * sinD(Ms) + 0.02 * sinD(2 * Ms)), ecl = 23.4393 - 3.563e-7 * d;
+  const x = cosD(lon) * cosD(lat), y = sinD(lon) * cosD(lat), z = sinD(lat), ye = y * cosD(ecl) - z * sinD(ecl), ze = y * sinD(ecl) + z * cosD(ecl);
+  return { lon: norm(lon), lat, dist, lonSole, ra: norm(Math.atan2(ye, x) / RAD), dec: Math.atan2(ze, Math.hypot(x, ye)) / RAD };
+}
+/* altezza (con la parallasse della Luna, senza rifrazione) e azimut (da nord verso est) in gradi; lon positiva a est */
+function altAzLuna(lat, lon, jd) {
+  const p = posLuna(jd), H = norm(280.46061837 + 360.98564736629 * (jd - 2451545) + lon - p.ra);
+  const alt0 = Math.asin(sinD(lat) * sinD(p.dec) + cosD(lat) * cosD(p.dec) * cosD(H)) / RAD;
+  const par = Math.asin(1 / p.dist) / RAD, az = norm(Math.atan2(-cosD(p.dec) * sinD(H), sinD(p.dec) * cosD(lat) - cosD(p.dec) * sinD(lat) * cosD(H)) / RAD);
+  return { alt: alt0 - par * cosD(alt0), az, par };
+}
+const NOMI_FASE = ["Luna nuova", "Luna crescente", "Primo quarto", "Gibbosa crescente", "Luna piena", "Gibbosa calante", "Ultimo quarto", "Luna calante"];
+/* fase: illuminazione (0-1), elongazione (0 = nuova, 180 = piena), crescente si/no, nome */
+function faseLuna(jd) {
+  const p = posLuna(jd), el = norm(p.lon - p.lonSole), cosPsi = cosD(p.lat) * cosD(el);
+  const illum = (1 - cosPsi) / 2;
+  return { illum, elong: el, crescente: el < 180, nome: NOMI_FASE[Math.floor(norm(el + 22.5) / 45) % 8] };
+}
+const jdLocale = (jd0, minuti, tz) => jd0 + (minuti - tz) / 1440;
+/* sorgere e tramonto della Luna nel giorno locale (minuti dalla mezzanotte locale; null se in quel giorno non succede) + fase alle 21:00 locali */
+function luna(lat, lon, data, tzMin) {
+  const ymd = analizza(data);
+  if (!ymd || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 89 || Math.abs(lon) > 180) return null;
+  const tz = Number.isFinite(tzMin) ? tzMin : TZ_INDIA, jd0 = giulianoDa(ymd[0], ymd[1], ymd[2]);
+  const f = m => { const q = altAzLuna(lat, lon, jdLocale(jd0, m, tz)); return q.alt + 0.5667 + 0.2725 * q.par; };
+  let sorge = null, tramonta = null, prec = f(0);
+  for (let m = 10; m <= 1440; m += 10) {
+    const cur = f(m);
+    if ((prec < 0) !== (cur < 0)) {
+      let a = m - 10, b = m; for (let k = 0; k < 18; k++) { const c = (a + b) / 2; ((f(c) < 0) === (prec < 0)) ? a = c : b = c; }
+      const t = (a + b) / 2; if (prec < 0 && sorge === null) sorge = t; else if (prec >= 0 && tramonta === null) tramonta = t;
+    }
+    prec = cur;
+  }
+  const j21 = jdLocale(jd0, 21 * 60, tz), ph = faseLuna(j21);
+  return { sorge, tramonta, illum: ph.illum, nome: ph.nome, crescente: ph.crescente, elong: ph.elong };
+}
+function dataSuccessiva(data) { const y = analizza(data); if (!y) return null; return new Date(Date.UTC(y[0], y[1] - 1, y[2] + 1)).toISOString().slice(0, 10); }
+/* luce per fotografi (in minuti dalla mezzanotte locale):
+   ora blu = sole tra -4 e -8 gradi sotto l'orizzonte; ora d'oro = sole tra -4 e +6 gradi (convenzione piu' usata; non ha un confine netto, e' una guida).
+   notteInizio/notteFine = crepuscolo astronomico (sole a 18 gradi sotto l'orizzonte): sera di «data» e mattina dello stesso giorno. */
+function luce(lat, lon, data, tzMin) {
+  const ymd = analizza(data);
+  if (!ymd || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 89 || Math.abs(lon) > 180) return null;
+  const tz = Number.isFinite(tzMin) ? tzMin : TZ_INDIA, jd0 = giulianoDa(ymd[0], ymd[1], ymd[2]), loc = u => u === null ? null : u + tz;
+  const m = z => loc(istante(lat, lon, jd0, z, -1)), s = z => loc(istante(lat, lon, jd0, z, 1));
+  return { alba: m(90.833), tramonto: s(90.833),
+    bluMattina: [m(98), m(94)], oroMattina: [m(94), m(84)], oroSera: [s(84), s(94)], bluSera: [s(94), s(98)],
+    notteFine: m(108), notteInizio: s(108) };
+}
+/* il cielo per le stelle: dal crepuscolo astronomico della sera a quello della mattina dopo; «senzaLuna» = il tratto piu' lungo, dentro il buio, con la Luna sotto l'orizzonte (null se non c'e') */
+function stelle(lat, lon, data, tzMin) {
+  const tz = Number.isFinite(tzMin) ? tzMin : TZ_INDIA, oggi = luce(lat, lon, data, tz), dom = dataSuccessiva(data), domani = dom ? luce(lat, lon, dom, tz) : null;
+  if (!oggi || !domani || oggi.notteInizio === null || domani.notteFine === null) return null;
+  const da = oggi.notteInizio, a = domani.notteFine + 1440, ymd = analizza(data), jd0 = giulianoDa(ymd[0], ymd[1], ymd[2]), soglia = q => q.alt + 0.5667 + 0.2725 * q.par;
+  let best = null, ini = null, sotto = 0;
+  for (let t = Math.ceil(da); t <= a; t++) {
+    const su = soglia(altAzLuna(lat, lon, jdLocale(jd0, t, tz))) > 0;
+    if (!su) { sotto++; if (ini === null) ini = t; } else if (ini !== null) { if (!best || t - 1 - ini > best[1] - best[0]) best = [ini, t - 1]; ini = null; }
+  }
+  if (ini !== null && (!best || a - ini > best[1] - best[0])) best = [ini, Math.floor(a)];
+  return { buio: [da, a], senzaLuna: best && best[1] - best[0] >= 15 ? best : null, lunaTuttaLaNotte: sotto === 0 };
+}
+
+const API = { sole, fmt, TZ_INDIA, luce, luna, stelle, faseLuna, altAzLuna, posLuna, dataSuccessiva, NOMI_FASE };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Astro = API;
 })(typeof window !== "undefined" ? window : globalThis);
