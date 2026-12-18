@@ -26,3 +26,10 @@ test("v93 zoom mappa: il pizzico raddoppia se le dita si allontanano al doppio, 
   assert.equal(Z.pizzica(V0, a0, b0, a1, b1, W, H).z <= 6, true); assert.equal(Z.pizzica(V0, a0, a0, a1, b1, W, H).z <= 6, true, "dita coincidenti: nessun NaN");
 });
 test("v93 zoom mappa: trasformazione CSS ben formata", () => { assert.equal(Z.css({ z: 2, tx: -10, ty: 5 }), "translate(-10.00px,5.00px) scale(2.0000)"); });
+
+test("v106 zoom mappa: i tre tasti stanno in fila (riga rovesciata: il «+» resta nell'angolo) in basso a destra; «−» e «mappa intera» solo a mappa ingrandita; i tre tasti sono nel markup nell'ordine + , − , mappa intera", () => {
+  const fs = require("node:fs"), css = fs.readFileSync("/mnt/data/app/app.css", "utf8"), d = fs.readFileSync("/mnt/data/app/diario.js", "utf8");
+  assert.match(css, /\.dmap-zc\{top:auto;bottom:8px;right:8px;flex-direction:row-reverse;gap:8px\}/, "fila in basso a destra");
+  assert.match(css, /\.dmap-in:not\(\.zoom\) \[data-zm=meno\],\.dmap-in:not\(\.zoom\) \[data-zm=reset\]\{display:none\}/, "a mappa intera solo il +");
+  const i = d.indexOf('class="dmap-zc"'), blocco = d.slice(i, i + 520); assert.ok(blocco.indexOf('data-zm="piu"') < blocco.indexOf('data-zm="meno"') && blocco.indexOf('data-zm="meno"') < blocco.indexOf('data-zm="reset"'), "ordine nel markup");
+});

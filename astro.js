@@ -85,12 +85,17 @@ function altAzLuna(lat, lon, jd) {
   const par = Math.asin(1 / p.dist) / RAD, az = norm(Math.atan2(-cosD(p.dec) * sinD(H), sinD(p.dec) * cosD(lat) - cosD(p.dec) * sinD(lat) * cosD(H)) / RAD);
   return { alt: alt0 - par * cosD(alt0), az, par };
 }
-const NOMI_FASE = ["Luna nuova", "Luna crescente", "Primo quarto", "Gibbosa crescente", "Luna piena", "Gibbosa calante", "Ultimo quarto", "Luna calante"];
+/* v116: il nome della fase segue l'elongazione (0 = nuova, 90 = primo quarto, 180 = piena, 270 = ultimo quarto) con fasce STRETTE:
+   il «quarto» vale solo entro 8 gradi (43-57% illuminata, circa un giorno e mezzo), non per tutta la fascia 31-62% come nella v115;
+   nuova entro 15 gradi (sotto il 2%), piena entro 25 (sopra il 95%: sembra ancora piena) */
+const FASCE_FASE = [[15, "Luna nuova"], [82, "Luna crescente"], [98, "Primo quarto"], [155, "Gibbosa crescente"], [205, "Luna piena"], [262, "Gibbosa calante"], [278, "Ultimo quarto"], [345, "Luna calante"], [360, "Luna nuova"]];
+const NOMI_FASE = [...new Set(FASCE_FASE.map(f => f[1]))];
+const nomeFase = el => { const e = norm(el); for (const [fine, nome] of FASCE_FASE) if (e <= fine) return nome; return "Luna nuova"; };
 /* fase: illuminazione (0-1), elongazione (0 = nuova, 180 = piena), crescente si/no, nome */
 function faseLuna(jd) {
   const p = posLuna(jd), el = norm(p.lon - p.lonSole), cosPsi = cosD(p.lat) * cosD(el);
   const illum = (1 - cosPsi) / 2;
-  return { illum, elong: el, crescente: el < 180, nome: NOMI_FASE[Math.floor(norm(el + 22.5) / 45) % 8] };
+  return { illum, elong: el, crescente: el < 180, nome: nomeFase(el) };
 }
 const jdLocale = (jd0, minuti, tz) => jd0 + (minuti - tz) / 1440;
 /* sorgere e tramonto della Luna nel giorno locale (minuti dalla mezzanotte locale; null se in quel giorno non succede) + fase alle 21:00 locali */
@@ -161,6 +166,6 @@ function momento(lat, lon, data, minuti, tzMin) {
     luna: { alt: l.alt, az: l.az, punto: puntoCardinale(l.az), sopra: lunaSopra, illum: f.illum, nome: f.nome, crescente: f.crescente } };
 }
 
-const API = { sole, fmt, TZ_INDIA, luce, luna, stelle, faseLuna, altAzLuna, posLuna, dataSuccessiva, NOMI_FASE, altAzSole, momento, fasciaLuce, puntoCardinale };
+const API = { nomeFase, sole, fmt, TZ_INDIA, luce, luna, stelle, faseLuna, altAzLuna, posLuna, dataSuccessiva, NOMI_FASE, altAzSole, momento, fasciaLuce, puntoCardinale };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Astro = API;
 })(typeof window !== "undefined" ? window : globalThis);

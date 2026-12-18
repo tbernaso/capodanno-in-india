@@ -52,12 +52,21 @@ function riepilogo() {
    Sono suggerimenti di partenza, mai obblighi. Ogni consiglio ha un titolo e una riga con i numeri calcolati. */
 const ACQUA = { Udaipur: "il Lago Pichola", Varanasi: "il Gange" };
 const IPHONE = {
-  stelle: "Modalità Notte con l'iPhone fermo su un appoggio. Lontano dalle luci e col cielo sereno.",
+  stelle: "Modalità Notte (dall'iPhone 11) con l'iPhone fermo su un appoggio. Cielo sereno, lontano dalle luci.",
   luna: "Viene piccola e sovraesposta: tocca la Luna e abbassa la luminosità. Meglio con un po' di paesaggio.",
-  blu: "Cielo blu e luci accese: appoggia l'iPhone e lascia fare alla Modalità Notte.",
+  blu: "Cielo blu e luci accese: appoggia l'iPhone; se compare la luna gialla, lascia fare alla Modalità Notte.",
   oro: "Luce calda e morbida: tocca il soggetto e abbassa un po' l'esposizione per non bruciare il cielo.",
   nd: "Scatta una Live Photo con l'iPhone fermo, poi in Foto scegli l'effetto Lunga esposizione."
 };
+/* v117: stessi consigli per Android generico (Davide). Le funzioni cambiano nome da marca a marca (Notte, Visione notturna, Pro, Lunga esposizione): si dice «se c'e'» e non si promette nulla di preciso. */
+const ANDROID = {
+  stelle: "Modalità Notte (o Visione notturna) con il telefono fermo su un appoggio. Cielo sereno, lontano dalle luci.",
+  luna: IPHONE.luna,
+  blu: "Cielo blu e luci accese: appoggia il telefono e prova la modalità Notte, se c'è.",
+  oro: IPHONE.oro,
+  nd: "Se la fotocamera ha «Lunga esposizione» o «Pro», usala col telefono fermo su un appoggio."
+};
+const senzaAttrezzatura = v => v === true || v === "generica" || v === "android";
 function consigli(g, generica) {
   if (!g || !X) return [];
   const out = [], a = X.ATTREZZATURA, t26 = X.posaStelle(26, 2.8, a.corpo.passoMicron), l = g.luna, m = g.mattina, s = g.sera;
@@ -81,21 +90,21 @@ function consigli(g, generica) {
     out.push({ k: "nd", i: "goccia", o: da !== null && aa !== null ? A.fmt(da) + "–" + A.fmt(aa) : "di giorno", t: "ND 2000: " + ACQUA[c], s: "1/125 s diventa " + X.fmtPosa(X.conND(1 / 125, 2000)) + ": acqua liscia, serve il cavalletto." });
   }
   /* v102: versione generica (Giuditta, Davide, nome non scelto): stesse fasce orarie, consigli per iPhone senza numeri precisi (dipendono dal modello: Modalita' Notte e Live Photo non ci sono su tutti). Mai attrezzatura. */
-  if (generica) return out.map(x => Object.assign({}, x, { s: IPHONE[x.k] || "", t: x.k === "nd" ? x.t.replace(/^ND 2000: /, "Acqua liscia: ") : x.t }));
+  if (senzaAttrezzatura(generica)) return out.map(x => Object.assign({}, x, { s: (generica === "android" ? ANDROID : IPHONE)[x.k] || "", t: x.k === "nd" ? x.t.replace(/^ND 2000: /, "Acqua liscia: ") : x.t }));
   return out;
 }
 const API = { quando, lunaNotte, discoLuna, consigli, giorno, TUTTI, testoLuna, testoCielo, riepilogo, dataIt };
 
 /* ---------- schermata: dashboard ---------- */
 const MESE = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
-function barraLuce(g) {
+function barraLuce(g, segno) {
   const P = 4 * 60, F = 24 * 60, pc = x => Math.max(0, Math.min(100, (x - P) / (F - P) * 100));
   const seg = (a, b, k) => a === null || b === null || b <= a ? "" : `<i class="fl-s ${k}" style="left:${pc(a).toFixed(1)}%;width:${(pc(b) - pc(a)).toFixed(1)}%"></i>`;
   const m = g.mattina, s = g.sera; let h = "";
   if (m) h += seg(m.blu[0], m.blu[1], "b") + seg(m.oro[0], m.oro[1], "o") + seg(m.oro[1], s ? s.oro[0] : F, "d");
   if (s) h += seg(s.oro[0], s.oro[1], "o") + seg(s.blu[0], s.blu[1], "b");
   const ore = [6, 9, 12, 15, 18, 21].map(o => `<span style="left:${pc(o * 60).toFixed(1)}%">${o}</span>`).join("");
-  return `<div class="fl-bar" role="img" aria-label="Luce del giorno">${h}</div><div class="fl-ore" aria-hidden="true">${ore}</div>`;
+  return `<div class="fl-bar" role="img" aria-label="Luce del giorno">${h}${Number.isFinite(segno) ? `<i class="fl-segno" style="left:${segno}%"></i>` : ""}</div><div class="fl-ore" aria-hidden="true">${ore}</div>`;
 }
 const cel = (v, e) => `<div class="fl-c"><b>${esc(v)}</b><small>${esc(e)}</small></div>`;
 function widgetLuce(g) {
@@ -139,7 +148,7 @@ function widgetCielo(g, I) {
   const perche = tutta ? "Tutto il buio, " + buio + ", è senza Luna." : q ? "Buio " + buio + ". Fuori fascia c'è la Luna." : "Buio " + buio + ". La Luna c'è quasi sempre.";
   return `<section class="fl-w fl-w2"><span class="fl-ic">${I("stella")}</span><div><h3>Stelle</h3><b class="fl-n">${esc(A.fmt(da) + "–" + fm(aa))}</b><small>${esc((q ? "senza Luna" : "con Luna") + " · " + g.cittaCielo)}</small><small>${esc(perche)}</small></div></section>`;
 }
-function widgetConsigli(g, I, generica) {
+function widgetConsigli(g, I, generica) {   // generica: false, true / "generica" (iPhone) o "android"
   const c = consigli(g, generica); if (!c.length) return "";
   return `<section class="fl-w"><h3>Cosa fare</h3><ul class="fl-k">${c.map(x => `<li><span class="fl-ic">${I(x.i)}</span><div><b>${esc(x.t)}</b><em class="fl-o">${esc(x.o || "")}</em>${x.s ? `<small>${esc(x.s)}</small>` : ""}</div></li>`).join("")}</ul></section>`;
 }
@@ -159,11 +168,92 @@ function htmlGiorno(d, I, generica) {
   const g = giorno(d); if (!g) return "";
   return `<div class="fl-top"><h2>${esc(dataIt(d))} · ${esc(g.cittaSera || g.cittaMattina || "")}</h2></div>${widgetLuce(g)}<div class="fl-r">${widgetLuna(g)}${widgetCielo(g, I)}</div>${widgetConsigli(g, I, generica)}`;
 }
-function html(ms, I, scelto, versione) {
-  I = I || (n => ""); const oggi = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), { lista, sel } = giorniScelta(oggi), d = lista.includes(scelto) ? scelto : sel;
-  const generica = versione === "generica";   // v101: Giuditta e Davide (e chi non ha scelto un nome): niente attrezzatura, solo luce, Luna e cielo
-  return `${selettore(lista, d)}<div data-fl-corpo>${htmlGiorno(d, I, generica)}</div>${generica ? "" : widgetPose(I)}`;
+/* ---------- v110 · schermata «Il mio scatto» ---------- */
+function giornoScelto(ms, scelto) { const oggi = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), { lista, sel } = giorniScelta(oggi); return lista.includes(scelto) ? scelto : sel; }
+const selettoreModo = modo => `<div class="fl-modo" role="group" aria-label="Cosa vuoi vedere"><button type="button" data-fm="giorno" aria-pressed="${modo !== "scatto"}">Giorno</button><button type="button" data-fm="scatto" aria-pressed="${modo === "scatto"}">Il mio scatto</button></div>`;
+function htmlControlliScatto(d, luogo, minuti) {
+  const opz = LUOGHI().map(l => `<option value="${esc(l)}"${l === luogo ? " selected" : ""}>${esc(l)}</option>`).join("");
+  const sc = scorciatoie(d, luogo).map(x => `<button type="button" data-fs-sc="${x.m}" aria-pressed="${x.m === minuti}">${esc(x.t)}</button>`).join("");
+  return `<section class="fl-w fs-c"><label class="campo sel"><span>Luogo</span><select data-fs="luogo" aria-label="Luogo">${opz}</select></label>
+    <div class="fs-o"><span class="fs-et">Ora in India</span><b data-fs-ora>${esc(A.fmt(minuti))}</b><input type="range" min="0" max="${1440 - PASSO}" step="${PASSO}" value="${minuti}" data-fs="ora" aria-label="Ora in India"></div>
+    <div class="fs-sc" role="group" aria-label="Scorciatoie">${sc}</div></section>`;
 }
+function htmlRisultatoScatto(d, luogo, minuti, I) {
+  const x = scatto(d, luogo, minuti), c = O.CITTA[luogo]; if (!x || !c) return `<p class="fs-nota">Nessun dato per questo momento.</p>`;
+  const L = A.luce(c[0], c[1], d, O.TZ), g = L ? { mattina: { blu: L.bluMattina, oro: L.oroMattina }, sera: { oro: L.oroSera, blu: L.bluSera } } : null;
+  const ic = n => I ? I(n) : "";
+  return `<section class="fl-w fs-ris"><h3>${esc(luogo)} · ${esc(x.ora)}</h3><b class="fs-luce">${esc(x.luceNome)}</b>${g ? barraLuce(g, x.segno) : ""}
+    <ul class="fs-l"><li><span class="fl-ic">${ic("sole")}</span><div><b>Sole</b><small>${esc(x.sole)}</small></div></li>
+    <li><span class="fl-lu">${discoLuna(x.lunaDati)}</span><div><b>Luna</b><small>${esc(x.lunaFase)}</small><small>${esc(x.luna)}</small></div></li></ul></section>`;
+}
+/* ---------- v113 · scheda «Cosa scatto»: setup + scenario -> punto di partenza (diaframma, tempo, ISO) per il momento scelto ---------- */
+const NOMI_OBI = { "26": "26 mm", "50": "50 mm", "70180": "70-180 mm" };
+/* scenario di partenza: quello che meglio si adatta al momento (stelle di notte, ora blu, luce dorata, Luna alta di notte, altrimenti strada) */
+function scenarioPerMomento(x) {
+  if (!x) return "strada";
+  if (x.luce === "notte") return x.lunaSopra && x.lunaDati && x.lunaDati.illum > 0.5 ? "luna" : "stelle";
+  if (x.luce === "blu") return "blu"; if (x.luce === "dorata") return "dorata"; return "strada";
+}
+function opzCosa(opz, versione, x) {
+  const o = Object.assign({}, opz || {}), tel = senzaAttrezzatura(versione);
+  o.setup = tel ? "tel" : (o.setup === "tel" ? "tel" : "z7"); o.obiettivo = X && X.ATTREZZATURA.obiettivi.some(l => l.id === o.obiettivo) ? o.obiettivo : null;
+  o.cavalletto = o.cavalletto === undefined ? true : !!o.cavalletto; o.nd = o.nd === undefined ? false : !!o.nd;
+  o.scenario = X && X.SCENARI.some(s => s.id === o.scenario) ? o.scenario : scenarioPerMomento(x); return o;
+}
+function htmlCosaScatto(d, luogo, minuti, opz, versione) {
+  if (!X) return "";
+  const c = O.CITTA[luogo], mo = c ? A.momento(c[0], c[1], d, minuti, O.TZ) : null, x = scatto(d, luogo, minuti); if (!mo || !x) return "";
+  const o = opzCosa(opz, versione, x), z7 = o.setup === "z7";
+  const r = X.consiglio(o.scenario, { telefono: versione === "android" ? "android" : versione === "generica" ? "iphone" : undefined, setup: o.setup, obiettivo: o.obiettivo, cavalletto: o.cavalletto, nd: o.nd, sole: mo.sole, luna: mo.luna }); if (!r) return "";
+  const sc = X.SCENARI.map(s => `<button type="button" data-fc-sc="${s.id}" aria-pressed="${s.id === o.scenario}">${esc(s.nome)}</button>`).join("");
+  const set = senzaAttrezzatura(versione) ? "" : `<div class="fc-set" role="group" aria-label="Attrezzatura"><button type="button" data-fc-set="z7" aria-pressed="${z7}">Z7 II</button><button type="button" data-fc-set="tel" aria-pressed="${!z7}">Telefono</button></div>`;
+  const obi = z7 ? `<div class="fc-obi" role="group" aria-label="Obiettivo">${[...X.ATTREZZATURA.obiettivi].sort((a, b) => a.focaleMin - b.focaleMin).map(l => `<button type="button" data-fc-obi="${l.id}" aria-pressed="${l.id === (o.obiettivo || X.CONSIGLIATO[o.scenario])}">${esc(NOMI_OBI[l.id])}</button>`).join("")}</div>
+    <div class="fc-opz"><label><input type="checkbox" data-fc-cav ${o.cavalletto ? "checked" : ""}> Cavalletto</label><label><input type="checkbox" data-fc-nd ${o.nd ? "checked" : ""}> Filtro ND</label></div>` : "";
+  const val = r.valori ? `<div class="fc-v"><span><small>Diaframma</small><b>${esc(r.valori.f)}</b></span><span><small>Tempo</small><b>${esc(r.valori.t)}</b></span><span><small>ISO</small><b>${esc(r.valori.iso.replace("ISO ", ""))}</b></span></div>` : "";
+  const mon = r.montare.length ? `<p class="fc-m"><b>Monta:</b> ${esc(r.montare.join(" · "))}</p>` : "";
+  const nd = r.nd ? `<p class="fc-m"><b>ND:</b> circa ${esc(String(r.nd.stop))} stop (×${esc(String(r.nd.fattore))})</p>` : "";
+  const righe = r.righe.length ? `<ul class="fc-r">${r.righe.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+  const avvisi = r.avvisi.map(t => `<p class="fc-a">${esc(t)}</p>`).join("");
+  return `<section class="fl-w fc"><h3>Cosa scatto</h3>${set}<div class="fc-s" role="group" aria-label="Scenario">${sc}</div>${obi}<div class="fc-ris">${avvisi}${val}${mon}${nd}${righe}</div>${z7 ? `<p class="fs-nota">${esc(X.NOTA_ESPOSIZIONE)}</p>` : ""}</section>`;
+}
+function htmlScatto(d, I, opz, versione) {
+  opz = opz || {}; const luogo = O.CITTA[opz.luogo] ? opz.luogo : luogoDelGiorno(d), minuti = Number.isFinite(opz.ora) ? Math.min(1440 - PASSO, Math.max(0, Math.round(opz.ora / PASSO) * PASSO)) : oraAttuale(opz.ms);
+  return `${htmlControlliScatto(d, luogo, minuti)}<div data-fs-ris>${htmlRisultatoScatto(d, luogo, minuti, I)}</div><div data-fc>${htmlCosaScatto(d, luogo, minuti, opz, versione)}</div><p class="fs-nota">${esc(NOTA_SCATTO)}</p>`;
+}
+function html(ms, I, scelto, versione, opz) {
+  I = I || (n => ""); const d = giornoScelto(ms, scelto), generica = versione === "android" ? "android" : versione === "generica", scatto_ = opz && opz.modo === "scatto";   // v101: Giuditta e Davide (e chi non ha scelto un nome): niente attrezzatura
+  return `${selettoreModo(scatto_ ? "scatto" : "giorno")}${selettore(giorniScelta(O.dataIst(Number.isFinite(ms) ? ms : Date.now())).lista, d)}${scatto_ ? htmlScatto(d, I, Object.assign({ ms }, opz), versione) : `<div data-fl-corpo>${htmlGiorno(d, I, generica)}</div>${generica ? "" : widgetPose(I)}`}`;
+}
+/* ---------- v109 · «Il mio scatto»: giorno + luogo + ora -> luce, Sole e Luna in quel momento (solo logica, la schermata viene dopo) ----------
+   Scelte di Tommaso: luoghi = tutte e 8 le tappe; l'ora di partenza e' SEMPRE l'ora attuale in India (anche per i giorni diversi da oggi). Altezze geometriche, senza rifrazione. */
+const LUOGHI = () => Object.keys(O.CITTA);
+const PASSO = 5;
+/* città in cui ci si trova al tramonto di quel giorno (se in volo o in treno: dove ci si sveglia); altrimenti Delhi */
+function luogoDelGiorno(d) { const r = O.perData(d); return (r && (r.sera || r.mattina)) || "Delhi"; }
+/* ora attuale in India in minuti dalla mezzanotte, a passi di 5 (0-1435) */
+function oraAttuale(ms) { const t = Number.isFinite(ms) ? ms : Date.now(), m = Math.floor((((t + O.TZ * 60000) % 86400000) + 86400000) % 86400000 / 60000); return Math.min(1435, Math.floor(m / PASSO) * PASSO); }
+const arrotonda = m => Math.min(1435, Math.max(0, Math.round(m / PASSO) * PASSO));
+/* cinque scorciatoie in ordine di orario: Alba, Dorata (meta' della luce dorata della sera), Tramonto, Blu (meta' dell'ora blu della sera), Buio (inizio del buio vero). Se un valore manca la scorciatoia non c'e'. */
+function scorciatoie(d, luogo) {
+  const c = O.CITTA[luogo]; if (!c) return [];
+  const L = A.luce(c[0], c[1], d, O.TZ); if (!L) return [];
+  const medio = r => r && r[0] !== null && r[1] !== null ? (r[0] + r[1]) / 2 : null;
+  const v = [["alba", "Alba", L.alba], ["dorata", "Dorata", medio(L.oroSera)], ["tramonto", "Tramonto", L.tramonto], ["blu", "Blu", medio(L.bluSera)], ["buio", "Buio", L.notteInizio]];
+  return v.filter(x => x[2] !== null && Number.isFinite(x[2]) && x[2] >= 0 && x[2] < 1440).map(x => ({ k: x[0], t: x[1], m: x[0] === "buio" ? Math.min(1435, Math.ceil(x[2] / PASSO) * PASSO) : arrotonda(x[2]) }));   // v111: «Buio» per eccesso, cosi' la fascia e' sempre «notte»
+}
+const gradi = x => Math.round(x) + "°";
+/* tutto cio' che la schermata mostra per un momento; null se luogo, giorno o ora non sono validi */
+function scatto(d, luogo, minuti) {
+  const c = O.CITTA[luogo]; if (!c || !O.perData(d)) return null;
+  const x = A.momento(c[0], c[1], d, minuti, O.TZ); if (!x) return null;
+  const sole = x.sole.sopra ? gradi(x.sole.alt) + " sopra l'orizzonte · verso " + x.sole.punto + " (" + gradi(x.sole.az) + ")" : "sotto l'orizzonte (" + gradi(-x.sole.alt) + ")";
+  const luna = x.luna.sopra ? gradi(Math.max(0, x.luna.alt)) + " sopra l'orizzonte · verso " + x.luna.punto + " (" + gradi(x.luna.az) + ")" : "sotto l'orizzonte";
+  const pc = Math.max(0, Math.min(100, (minuti - 240) / (1440 - 240) * 100));
+  return { data: d, luogo, minuti, ora: A.fmt(minuti), luce: x.luce, luceNome: x.luceNome, sole, luna, lunaFase: x.luna.nome + " · " + pct(x.luna.illum), lunaDati: { illum: x.luna.illum, crescente: x.luna.crescente, nome: x.luna.nome }, soleSopra: x.sole.sopra, lunaSopra: x.luna.sopra, segno: Math.round(pc * 10) / 10 };
+}
+const NOTA_SCATTO = "Altezze calcolate senza l'effetto dell'aria: vicino all'orizzonte possono differire di circa mezzo grado.";
+Object.assign(API, { LUOGHI, PASSO, luogoDelGiorno, oraAttuale, scorciatoie, scatto, NOTA_SCATTO });
+Object.assign(API, { htmlCosaScatto, scenarioPerMomento, opzCosa, fmtOra: m => A.fmt(m), giornoScelto, htmlScatto, htmlRisultatoScatto, htmlControlliScatto, selettoreModo });
 API.html = html; API.htmlGiorno = htmlGiorno; API.selettore = selettore; API.giorniScelta = giorniScelta;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoLuce = API;
 })(typeof window !== "undefined" ? window : globalThis);

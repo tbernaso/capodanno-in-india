@@ -1215,7 +1215,7 @@ body.blocca-m{overflow:hidden}
 .sos .sos-c .ut-l li span{font-size:14px;line-height:1.4}
 .sos .sos-c .ut-l .lbl,.sos .sos-c .lbl{margin-top:14px}
 /* v90: SOS = tondo rosso in alto a destra nelle pagine di primo livello (sotto le pagine che si aprono sopra); «Foto» nella barra in basso, solo per Tommaso */
-.sos-tondo{position:fixed;z-index:9;top:calc(var(--safe-top) + 4px);right:var(--m);width:var(--h-tap);height:var(--h-tap);padding:0;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:var(--err);color:#fff;font:700 13px Arial;letter-spacing:.02em;box-shadow:0 2px 12px rgba(0,0,0,.22);transition:scale .15s var(--ease)}
+.sos-tondo{position:fixed;z-index:19;top:calc(var(--safe-top) + 4px);right:var(--m);width:var(--h-tap);height:var(--h-tap);padding:0;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:var(--err);color:#fff;font:700 13px Arial;letter-spacing:.02em;box-shadow:0 2px 12px rgba(0,0,0,.22);transition:scale .15s var(--ease)}
 .sos-tondo:active{scale:.94}
 .ospite .sos-tondo,body.bloccata .sos-tondo{display:none}
 .nav button[hidden]{display:none}
@@ -1357,3 +1357,72 @@ body.blocca-m{overflow:hidden}
 /* v104: il disco della Luna ha un bordo sottile e un'ombra, cosi' la falce si vede anche su fondo bianco */
 .fl-lu svg circle{stroke:rgba(0,0,0,.35);stroke-width:1.2}
 .fl-lu svg path{stroke:none}
+
+/* v106: tasti dello zoom in fila, nell'angolo in basso a destra della mappa; il «+» resta nell'angolo e «−» e «mappa intera» compaiono alla sua sinistra */
+.dmap-zc{top:auto;bottom:8px;right:8px;flex-direction:row-reverse;gap:8px}
+
+/* v108: «Diario» come cerchio arancione che sporge sopra la barra (la voce piu' importante del blocco), con il testo dentro il cerchio.
+   Selezionata: cerchio scuro con icona e testo arancioni (come «Oggi» nel Piano). La barra arancione sopra la voce selezionata qui non serve. */
+.nav .nav-cta{overflow:visible}
+.nav .nav-cta::before{display:none!important}
+.nav .nav-c{position:absolute;left:50%;top:-22px;width:64px;height:64px;margin-left:-32px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--saffron);color:var(--on);border:4px solid var(--paper);box-shadow:0 4px 14px rgba(18,18,18,.28);font-size:11px;font-weight:700;line-height:1.1;transition:background .2s var(--ease),color .2s var(--ease)}
+.nav .nav-c .i{width:22px;height:22px}
+.nav .nav-cta[aria-current=page]{color:inherit}
+.nav .nav-cta[aria-current=page] .nav-c{background:var(--ink);color:var(--saffron)}
+.nav .nav-cta[aria-current=page] .i{animation:none}
+
+/* v108b: i pulsanti fissi sopra la barra («Nuovo ricordo», ecc.) salgono di 22 px, cosi' il cerchio del Diario (che sporge di 20 px) non li copre */
+.sp .barra-btn{bottom:calc(var(--nav-h) + var(--safe-bottom) + 22px)}
+
+/* v110: «Il mio scatto». Interruttore Giorno | Il mio scatto, comandi (luogo, cursore dell'ora, cinque scorciatoie) e risultato con il segno sulla barra della luce. */
+.fl-modo{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px var(--m) 4px;padding:4px;border-radius:999px;background:var(--fill)}
+.fl-modo button{min-height:40px;border:0;border-radius:999px;background:none;color:var(--sec);font-weight:700;font-size:var(--t-sec)}
+.fl-modo button[aria-pressed=true]{background:var(--ink);color:var(--saffron)}
+.fs-c{display:grid;gap:14px}
+.fs-c .campo{margin:0}
+.fs-o{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 12px}
+.fs-et{font-size:var(--t-sec);color:var(--sec)}
+.fs-o b{font-size:30px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.fs-o input[type=range]{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--saffron);touch-action:pan-y}
+.fs-sc{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.fs-sc button{min-height:44px;padding:0 2px;border:0;border-radius:14px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--t-note);font-weight:700;color:var(--text)}
+.fs-sc button[aria-pressed=true]{background:var(--saffron);color:var(--on);box-shadow:none}
+.fs-ris h3{margin:0 0 4px}
+.fs-luce{display:block;margin:0 0 10px;font-size:30px;line-height:1.05;letter-spacing:-.04em}
+.fl-segno{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 1.5px var(--ink)}
+.fs-l{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px}
+.fs-l li{display:flex;gap:12px;align-items:flex-start}
+.fs-l div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fs-l small{font-size:var(--t-note);color:var(--sec);line-height:1.3}
+.fs-nota{margin:0 var(--m) 12px;font-size:var(--t-note);color:var(--sec)}
+
+/* v111: il segno dell'ora sta DENTRO la barra (che ritaglia): linea bianca larga 6 px con due bordi scuri, visibile sia sul blu sia sull'arancione; piu' aria sopra l'interruttore, sotto il tondo SOS */
+.fl-segno{top:0;bottom:0;width:6px;margin-left:-3px;border-radius:0;background:#fff;box-shadow:none;border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink)}
+.fl-modo{margin-top:16px}
+
+/* v113: scheda «Cosa scatto» sotto il risultato di «Il mio scatto». Scelte a pulsanti (scenario, attrezzatura, obiettivo), tre numeri grandi (diaframma, tempo, ISO) e righe corte. */
+.fc{display:grid;gap:12px}
+.fc-set,.fc-obi{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.fc-s{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -16px;padding:0 16px}
+.fc-s::-webkit-scrollbar{display:none}
+.fc-s button{flex:0 0 auto}
+.fc button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--t-note);font-weight:700;color:var(--text)}
+.fc button[aria-pressed=true]{background:var(--ink);color:var(--saffron);box-shadow:none}
+.fc-opz{display:flex;gap:18px;flex-wrap:wrap;font-size:var(--t-sec)}
+.fc-opz label{display:flex;align-items:center;gap:8px;min-height:44px}
+.fc-opz input{width:22px;height:22px;accent-color:var(--saffron)}
+.fc-ris{display:grid;gap:10px}
+.fc-v{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fc-v span{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border-radius:14px;background:var(--bg)}
+.fc-v small{font-size:var(--t-note);color:var(--sec)}
+.fc-v b{font-size:24px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fc-m{margin:0;font-size:var(--t-sec)}
+.fc-r{margin:0;padding-left:20px;display:grid;gap:4px;font-size:var(--t-sec);color:var(--text)}
+.fc-a{margin:0;padding:10px 12px;border-radius:12px;background:#FFF3D6;color:#6B4A00;font-size:var(--t-sec);line-height:1.3}
+
+/* v114: i 7 scenari vanno a capo (tutti visibili, lo scenario scelto non finisce piu' fuori schermo) */
+.fc-s{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+.fc-s button{flex:0 1 auto}
+
+/* v116: piu' aria tra il tondo SOS e il selettore «Giorno / Il mio scatto» (prima ~7 px: il tondo sfiorava la pillola) */
+#v-foto .fl-modo{margin-top:30px}

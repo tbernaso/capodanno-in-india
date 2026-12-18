@@ -45,8 +45,8 @@ test("v98 foto: dashboard con un tasto per ogni giorno (16), un solo giorno scel
 });
 test("v98 foto-ui: il tocco su un giorno usa lo stesso attributo che il selettore produce (data-fl), non un altro", () => {
   const ui = src("foto-ui.js"), fl = src("fotoluce.js");
-  assert.ok(ui.includes('closest("[data-fl]")') && ui.includes("b.dataset.fl;") && !ui.includes("data-fl-g") && !ui.includes("flG"), "attributo del tocco");
-  assert.ok(fl.includes('data-fl="${d}"'), "attributo prodotto dal selettore"); assert.ok(ui.includes("F.html(Date.now(), I, sel, versione(chiMem()))"), "le icone e la versione passano a html()");
+  assert.ok(ui.includes('closest("[data-fl]")') && ui.includes("g.dataset.fl;") && !ui.includes("data-fl-g") && !ui.includes("flG"), "attributo del tocco");
+  assert.ok(fl.includes('data-fl="${d}"'), "attributo prodotto dal selettore"); assert.ok(ui.includes("F.html(Date.now(), I, sel, versione(chiMem()), { modo, luogo, ora, ...cosa })"), "le icone e la versione passano a html()");
   assert.ok(ui.includes('.fl-sel [aria-selected=true]') && !ui.includes("fl-chip"), "il giorno scelto si porta in vista");
 });
 test("v98 foto: consigli con titolo e riga breve, legati a Luna e luogo (stelle il 7/1 con 8,8 s; Luna il 26/12; niente stelle l'ultimo giorno); la Luna ha il suo disco", () => {
@@ -70,7 +70,7 @@ test("v90 foto: la pagina Foto si vede ai tre viaggiatori e mai all'ospite; SOS 
   assert.ok(ap.includes('if (sez === "foto" && !fotoVisibile()) sez = "piano"') && ap.includes("FotoUI.visibile(chiMemorizzato(), ospiteOra())") && ap.includes('"chi-cambiato"'), "vai() non apre Foto a chi non puo'");
   assert.ok(src("spese.js").includes('new CustomEvent("chi-cambiato")'), "cambiare «chi sei» aggiorna la barra");
   assert.match(css, /\.ospite \.nav \[data-sez=foto\]\{display:none\}/); assert.ok(!/sos-nav/.test(css + sos + ap), "nessuna traccia del vecchio tasto SOS nella barra");
-  assert.ok(sos.includes('fab.className = "sos-tondo"') && sos.includes("doc.body.appendChild(fab)") && /\.sos-tondo\{position:fixed;z-index:9;/.test(css) && /\.pagina\{position:fixed;inset:0;z-index:20/.test(css), "tondo sotto le pagine che si aprono sopra (z 9 contro 20)");
+  assert.ok(sos.includes('fab.className = "sos-tondo"') && sos.includes("doc.body.appendChild(fab)") && /\.sos-tondo\{position:fixed;z-index:19;/.test(css) && /\.pagina\{position:fixed;inset:0;z-index:20/.test(css), "tondo sotto le pagine che si aprono sopra (z 19 contro 20)");
   assert.ok(/\.sp \.top\{padding-right:calc\(var\(--m\) \+ var\(--h-tap\)/.test(css), "spazio a destra per il tondo");
 });
 
@@ -96,7 +96,7 @@ test("v100 foto: celle «dorata · mattina» e «dorata · sera», legenda con �
 });
 
 test("v101 foto: versione generica (Giuditta, Davide, nome non scelto) = stesse fasce orarie e consigli per iPhone, mai l'attrezzatura; Tommaso = tutto com'era", () => {
-  const U = require(A + "foto-ui.js"); assert.equal(U.versione("tommaso"), "tommaso"); for (const c of ["giuditta", "davide", "", null, undefined]) assert.equal(U.versione(c), "generica", String(c));
+  const U = require(A + "foto-ui.js"); assert.equal(U.versione("tommaso"), "tommaso"); for (const c of ["giuditta", "", null, undefined]) assert.equal(U.versione(c), "generica", String(c)); assert.equal(U.versione("davide"), "android", "v117: Davide ha un Android");
   const T = F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-07", "tommaso"), G = F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-07", "generica"), P = F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-07");
   assert.ok(T.includes("Le tue pose") && T.includes("26 mm") && P.includes("Le tue pose"), "Tommaso (e il valore di default) vede attrezzatura e pose");
   assert.ok(!/Le tue pose|26 mm|70-180|50 mm|Z7|Nikon|cavalletto|ND \d|ISO \d/.test(G), "la versione generica non nomina l'attrezzatura");
@@ -126,4 +126,50 @@ test("v104 foto: «stasera» / «di notte» / «dopo mezzanotte» secondo l'ora;
   const nd = F.consigli(F.giorno("2027-01-02")).find(x => x.k === "nd"); assert.ok(nd.s.includes("1/125 s diventa 16 s"), "consiglio ND: " + nd.s);
   assert.ok(F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-02", "tommaso").includes("16 s"), "tabella pose: 16 s");
   assert.match(src("app.css"), /\.fl-lu svg circle\{stroke:rgba\(0,0,0,\.35\)/);
+});
+
+test("v116 nomi della fase: «quarto» solo vicino al 50% (non per tutta la fascia 31-62%), la 62% e' gibbosa, ogni angolo ha un nome coerente col verso", () => {
+  const f = (e) => Astro.nomeFase ? Astro.nomeFase(e) : null;
+  assert.ok(Astro.nomeFase, "nomeFase esportata");
+  const att = { 0: "Luna nuova", 10: "Luna nuova", 20: "Luna crescente", 60: "Luna crescente", 75: "Luna crescente", 90: "Primo quarto", 97: "Primo quarto", 110: "Gibbosa crescente", 150: "Gibbosa crescente", 170: "Luna piena", 180: "Luna piena", 200: "Luna piena", 220: "Gibbosa calante", 256: "Gibbosa calante", 270: "Ultimo quarto", 290: "Luna calante", 340: "Luna calante", 350: "Luna nuova", 359.9: "Luna nuova", 360: "Luna nuova", "-90": "Ultimo quarto" };
+  for (const [e, n] of Object.entries(att)) assert.equal(Astro.nomeFase(+e), n, e + " gradi");
+  const visti = new Set(); for (let e = 0; e < 360; e += 0.5) { const n = Astro.nomeFase(e); assert.ok(Astro.NOMI_FASE.includes(n), "nome noto a " + e); visti.add(n); if (/crescente|Primo/.test(n)) assert.ok(e < 180, n + " solo prima della piena @" + e); if (/calante|Ultimo/.test(n)) assert.ok(e > 180, n + " solo dopo la piena @" + e); const ill = (1 - Math.cos(e * Math.PI / 180)) / 2; if (/quarto/.test(n)) assert.ok(ill > 0.42 && ill < 0.58, "quarto tra 42 e 58% @" + e + " = " + ill); }
+  assert.equal(visti.size, 8, "tutti gli otto nomi compaiono");
+  const c = [25.3176, 82.9739]; const nm = (d) => Astro.luna(26.9157, 70.9083, d);
+  assert.equal(nm("2026-12-29").nome, "Gibbosa calante"); assert.ok(Math.round(nm("2026-12-29").illum * 100) === 62, "29/12: 62%");
+  assert.equal(nm("2026-12-30").nome, "Ultimo quarto"); assert.equal(nm("2026-12-31").nome, "Luna calante"); assert.equal(nm("2026-12-24").nome, "Luna piena"); assert.equal(nm("2027-01-07").nome, "Luna nuova");
+  const css = require("fs").readFileSync(__dirname + "/app.css", "utf8"); assert.ok(/#v-foto \.fl-modo\{margin-top:30px\}/.test(css), "spazio sotto il tondo SOS");
+});
+
+const X = require(A + "fotoattrezzatura.js");
+test("v117 android: Davide (telefono Android generico) ha gli stessi consigli senza attrezzatura ma senza «iPhone» e «Live Photo»; Giuditta e chi non ha scelto restano a iPhone; Tommaso invariato", () => {
+  const U = require(A + "foto-ui.js"); assert.equal(U.versione("davide"), "android"); assert.equal(U.versione("giuditta"), "generica"); assert.equal(U.versione("tommaso"), "tommaso"); for (const c of ["", null, undefined, "ospite"]) assert.equal(U.versione(c), "generica", String(c));
+  const MS = Date.UTC(2026, 11, 29, 3), strip = h => h.replace(/<[^>]+>/g, " ");
+  for (const d of F.TUTTI()) { const g = F.giorno(d.data || d); const a = F.consigli(g, "android"), i = F.consigli(g, "generica"), t = F.consigli(g, false); assert.deepEqual(a.map(x => x.k + x.o), i.map(x => x.k + x.o), "stesse fasce orarie di Giuditta"); assert.deepEqual(a.map(x => x.k), t.map(x => x.k).filter(k => true), "stessi consigli di Tommaso, senza attrezzatura");
+    for (const x of a) { assert.ok(x.s && x.s.length <= 110, "breve: " + x.s); assert.ok(!/iPhone|Live Photo|Foto scegli/.test(x.t + x.s), "niente iPhone: " + x.s); assert.ok(!/Z7|Nikon|26 mm|70-180|50 mm|cavalletto|ISO \d|ND \d/.test(x.t + x.s), "niente attrezzatura: " + x.s); } }
+  const G = F.html(MS, undefined, "2027-01-02", "android"), S = F.html(MS, undefined, "2027-01-02", "android", { modo: "scatto" });
+  for (const h of [G, S]) { assert.ok(!/iPhone|Live Photo|Z7|Nikon|26 mm|70-180|50 mm|cavalletto|ISO \d|ND \d|Le tue pose|data-fc-set|data-fc-obi/.test(strip(h) + h.replace(/[^"]*data-fc-set[^"]*/g, m => m)), "Davide: niente iPhone ne' attrezzatura"); assert.ok(!/undefined|NaN/.test(h), "testo sporco"); }
+  assert.ok(G.includes("Modalità Notte") && G.includes("Lunga esposizione"), "Davide: parole che esistono su Android"); assert.ok(S.includes("data-fs-ris") && S.includes("Cosa scatto"), "Davide ha «Il mio scatto»"); assert.ok(!S.includes('data-fc-set'), "Davide non sceglie l'attrezzatura");
+  const gi = F.html(MS, undefined, "2027-01-02", "generica"); assert.ok(gi.includes("iPhone") && gi.includes("Live Photo"), "Giuditta: invariata"); assert.ok(!F.html(MS, undefined, "2027-01-02", "android").includes("Live Photo"));
+  const ora = { stelle: 21 * 60, acqua: 12 * 60, blu: 18 * 60 + 25, luna: 22 * 60, dorata: 17 * 60 + 30, architettura: 11 * 60, strada: 11 * 60 };
+  for (const sc of Object.keys(ora)) { for (const v of ["android", "generica"]) { const h = F.htmlCosaScatto("2027-01-02", "Udaipur", ora[sc], { scenario: sc }, v); assert.ok(h && !(v === "android" ? /iPhone|Live Photo|ISO \d|Z7|cavalletto/ : /ISO \d|Z7|cavalletto/).test(strip(h)), v + " " + sc); assert.ok(!/undefined|NaN/.test(h), v + " " + sc + " sporco"); } }
+  const a = X.consiglio("acqua", { telefono: "android", setup: "tel", sole: { alt: 40, az: 0 }, luna: { alt: -20, sopra: false, illum: 0.5, az: 0 } }), b = X.consiglio("acqua", { setup: "tel", sole: { alt: 40, az: 0 }, luna: { alt: -20, sopra: false, illum: 0.5, az: 0 } });
+  assert.ok(/Lunga esposizione/.test(a.righe.join(" ")) && /Pro/.test(a.righe.join(" ")) && a.valori === null && a.montare.length === 0, "android acqua"); assert.ok(/lunga esposizione/.test(b.righe.join(" ")) && !/Pro/.test(b.righe.join(" ")), "senza «android»: frasi di prima");
+  const t1 = X.consiglio("luna", { telefono: "android", setup: "tel", sole: { alt: -40, az: 0 }, luna: { alt: 45, sopra: true, illum: 0.8, az: 100 } }), t2 = X.consiglio("luna", { setup: "tel", sole: { alt: -40, az: 0 }, luna: { alt: 45, sopra: true, illum: 0.8, az: 100 } }); assert.deepEqual(t1.righe, t2.righe, "Luna: stessa frase su tutti i telefoni");
+});
+
+test("v118 iphone: Giuditta (iPhone, modello non noto) ha frasi da iPhone dove serve, «se ce l'ha» dove dipende dal modello, mai attrezzatura ne' numeri; Android e Tommaso invariati", () => {
+  const X2 = require(A + "fotoattrezzatura.js"), strip = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'");
+  const H = (sc, v, m) => strip(F.htmlCosaScatto("2027-01-02", "Udaipur", m || 12 * 60, { scenario: sc }, v));
+  const gi = { stelle: H("stelle", "generica", 22 * 60), blu: H("blu", "generica", 18 * 60 + 25), acqua: H("acqua", "generica"), architettura: H("architettura", "generica"), luna: H("luna", "generica", 22 * 60), dorata: H("dorata", "generica", 17 * 60 + 30), strada: H("strada", "generica") };
+  assert.ok(/Modalità Notte \(dall'iPhone 11\)/.test(gi.stelle) && /luna gialla/.test(gi.stelle), "stelle"); assert.ok(/luna gialla/.test(gi.blu) && /trascina il sole/.test(gi.blu), "blu");
+  assert.ok(/Live Photo/.test(gi.acqua) && /«Lunga esposizione»/.test(gi.acqua) && /scorri la foto verso l'alto/.test(gi.acqua), "acqua"); assert.ok(/Impostazioni, Fotocamera, Griglia/.test(gi.architettura), "architettura"); assert.ok(/trascina il sole verso il basso finché si vedono i crateri/.test(gi.luna), "luna"); assert.ok(/tasto volume/.test(gi.strada), "strada");
+  for (const [k, h] of Object.entries(gi)) { assert.ok(!/ISO \d|Z7|Nikon|cavalletto|\bND \d|Visione notturna|\bAstrofotografia|\bmodalità Pro\b|\bastro\b/.test(h), "niente attrezzatura ne' parole da Android: " + k); assert.ok(!/undefined|NaN/.test(h), "sporco: " + k); assert.ok(!/\b\d+ ?s\b|f\/\d|1\/\d{2,}/.test(h.replace(/secondi/g, "")), "niente numeri di posa: " + k); }
+  const g = F.consigli(F.giorno("2027-01-02"), "generica"); for (const c of g) assert.ok(c.s.length <= 110 && !/ISO|Z7|cavalletto/.test(c.s), c.k + " " + c.s.length); assert.ok(g.find(c => c.k === "stelle").s.includes("dall'iPhone 11") && g.find(c => c.k === "blu").s.includes("luna gialla"), "giorno: stelle e blu");
+  const ctx = (o) => Object.assign({ setup: "tel", sole: { alt: -40, az: 0 }, luna: { alt: 45, sopra: true, illum: 0.8, az: 100 } }, o);
+  for (const s of X2.SCENARI) { const a = X2.consiglio(s.id, ctx({ telefono: "iphone" })), b = X2.consiglio(s.id, ctx({})), d = X2.consiglio(s.id, ctx({ telefono: "android" })); assert.ok(a.righe.length >= 1 && a.valori === null && a.montare.length === 0, s.id); assert.ok(!/undefined|NaN/.test(JSON.stringify(a)), s.id);
+    if (s.id !== "luna" || true) assert.ok(JSON.stringify(b.righe) !== JSON.stringify(a.righe) || s.id === "dorata", "iphone diverso dal generico: " + s.id); assert.ok(!/iPhone/.test(d.righe.join(" ")), "android: mai iPhone: " + s.id); }
+  assert.ok(/modalità notte o astro/.test(X2.consiglio("stelle", ctx({})).righe.join(" ")), "senza «telefono»: frasi di prima (Tommaso con Telefono)");
+  const T = F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-02", "tommaso", { modo: "scatto", setup: "tel", scenario: "stelle", ora: 22 * 60, luogo: "Udaipur" }); assert.ok(/modalità notte o astro/.test(strip(T)) && T.includes("data-fc-set"), "Tommaso con Telefono: invariato");
+  const D = F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-02", "android", { modo: "scatto", scenario: "stelle", ora: 22 * 60, luogo: "Udaipur" }); assert.ok(!/iPhone|luna gialla/.test(strip(D)), "Davide: niente iPhone");
 });
