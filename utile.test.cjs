@@ -126,7 +126,7 @@ test("meteo: quando le schermate vengono avvisate l'aggiornamento e' gia' finito
 test("sos: il tasto SOS e' nella barra in basso (quinta voce), non piu' un pulsante tondo che copre i comandi in alto", () => {
   const css = src("app.css"), ap = src("app.js"), js = src("sos.js");
   assert.ok(!/\.sos-fab|body:not\(\.ospite\) \.toast\{padding-right/.test(css) && !js.includes("sos-fab"), "il pulsante tondo e i suoi margini sono spariti");
-  assert.match(css, /\.nav \.sos-nav\{color:var\(--err\)/); assert.ok(ap.includes('.nav button[data-sez]'), "solo i pulsanti con data-sez cambiano sezione");
+  assert.match(css, /\.sos-tondo\{position:fixed/); assert.ok(ap.includes('.nav button[data-sez]'), "solo i pulsanti con data-sez cambiano sezione");
   assert.ok(!/document\.querySelectorAll\("\.nav button"\)\.forEach\(b => b\.addEventListener/.test(ap));
 });
 test("importatore: P3 con temperature mancanti e' valido (e le segnala); temperature impossibili restano un errore", () => {

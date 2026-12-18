@@ -256,12 +256,12 @@ window.PRATICO = {
   "m": "Mattina il 29/12/2026; tardo pomeriggio per luce dorata il 30/12/2026",
   "x": [
    [
-    "Palazzo dentro il forte / Sonar Quila",
-    null
+    "Palazzo dentro il forte (a persona)",
+    250
    ],
    [
-    "Fotocamera/video in alcune aree gestite",
-    null
+    "Fotocamera nelle aree gestite (video 100 ₹)",
+    50
    ]
   ],
   "r": [
@@ -280,12 +280,12 @@ window.PRATICO = {
   "m": "Mattina o tardo pomeriggio per luce laterale",
   "x": [
    [
-    "Ingresso alle haveli musealizzate, in particolare Patwon ki Haveli",
-    null
+    "Haveli musealizzate, come Patwon ki Haveli (a persona)",
+    100
    ],
    [
-    "Fotocamera/video in alcuni musei",
-    null
+    "Fotocamera nei musei (video 100 ₹)",
+    50
    ]
   ],
   "r": [
@@ -402,8 +402,8 @@ window.PRATICO = {
   "m": "Alba del 07/01/2027 per luce e vita quotidiana; sera per l'Aarti",
   "x": [
    [
-    "Barca",
-    null
+    "Barca privata, fino a 6 persone (a barca)",
+    3500
    ],
    [
     "Pooja/rituali personali",
@@ -428,8 +428,8 @@ window.PRATICO = {
   "m": "Arrivare 45-60 minuti prima dell'inizio il 07/01/2027",
   "x": [
    [
-    "Barca per assistere dall'acqua",
-    null
+    "Barca per vedere l’aarti dall’acqua, fino a 6 persone (a barca)",
+    3500
    ],
    [
     "Posto a sedere/podio organizzato",
@@ -531,12 +531,12 @@ window.PRATICO = {
   "m": "Mattina del 09/01/2027",
   "x": [
    [
-    "Ingresso al sito archeologico, se non incluso",
-    null
+    "Ingresso al sito archeologico (a persona)",
+    250
    ],
    [
-    "Museo archeologico",
-    null
+    "Museo archeologico (a persona)",
+    5
    ]
   ],
   "r": [
@@ -545,7 +545,7 @@ window.PRATICO = {
    "Abbigliamento modesto nei luoghi di culto",
    "Niente scarpe nei templi"
   ],
-  "n": "Il 09/01/2027 è sabato: siti e museo normalmente aperti"
+  "n": "Il 09/01/2027 è sabato: siti e museo normalmente aperti. Ingresso 250 ₹ online o con carta, 300 ₹ in contanti."
  },
  "l-mehran": {
   "a": true,
@@ -556,16 +556,12 @@ window.PRATICO = {
   "m": "Tardo pomeriggio del 01/01/2027 per luce dorata e vista sulla città",
   "x": [
    [
-    "Ascensore/lift fino al forte",
-    null
+    "Ascensore fino al forte (solo andata, a persona)",
+    50
    ],
    [
-    "Audioguida",
-    null
-   ],
-   [
-    "Fotocamera/video in alcune aree",
-    null
+    "Fotocamera in alcune aree (video 200 ₹)",
+    100
    ]
   ],
   "r": [
@@ -574,7 +570,7 @@ window.PRATICO = {
    "Zaini grandi possono essere controllati",
    "Rispettare le aree museali"
   ],
-  "n": "Museo aperto tutti i giorni 09:00-17:00 secondo la FAQ ufficiale"
+  "n": "Museo aperto tutti i giorni 09:00-17:00 secondo la FAQ ufficiale. L’audioguida per gli stranieri risulta già compresa nel biglietto (da verificare)."
  },
  "l-jaswant": {
   "a": true,
@@ -833,8 +829,8 @@ window.PRATICO = {
     null
    ],
    [
-    "Light & Sound show serale",
-    null
+    "Spettacolo Light & Sound serale, in inglese (a persona)",
+    200
    ],
    [
     "Fotocamera/video in alcune aree",
@@ -942,14 +938,10 @@ window.PRATICO = {
   "c": "alta",
   "o": "05/01 e 06/01: apertura 30 minuti prima dell'alba e chiusura 30 minuti prima del tramonto",
   "cs": "venerdì per la visita ordinaria",
-  "cp": "Il Taj è chiuso il venerdì; la visita notturna è consentita solo in cinque notti intorno alla luna piena, escluse le ore del Ramadan",
-  "p": "Sì, biglietto online ASI consigliato; per la visita notturna prenotare con largo anticipo",
+  "cp": "Il Taj è chiuso il venerdì. La visita notturna esiste solo nelle notti intorno alla luna piena (24/12/2026 e 22/01/2027): non cade nei giorni del viaggio.",
+  "p": "Sì, biglietto online ASI consigliato",
   "m": "Alba del 05/01/2027 per minor folla; tardo pomeriggio del 06/01/2027 per luce calda",
   "x": [
-   [
-    "Visita notturna al Taj Mahal, solo nelle notti ammesse",
-    null
-   ],
    [
     "Audioguida",
     null
@@ -965,7 +957,7 @@ window.PRATICO = {
    "Controlli di sicurezza a tutti i gate",
    "Non toccare le superfici in marmo"
   ],
-  "n": "Orario ufficiale: apertura 30 minuti prima dell'alba, chiusura 30 minuti prima del tramonto; chiuso il venerdì. Visita notturna 20:00-23:59, non il venerdì né durante il Ramadan"
+  "n": "Orario ufficiale: apertura 30 minuti prima dell'alba, chiusura 30 minuti prima del tramonto; chiuso il venerdì. La visita notturna (20:00-23:59, 750 ₹) si fa solo nelle notti vicine alla luna piena, mai il venerdì né durante il Ramadan: il 6/01/2027 non è una di queste."
  },
  "l-agrafort": {
   "a": true,

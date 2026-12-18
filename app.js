@@ -77,7 +77,7 @@ const piuBtn = (titolo, par, etichetta = "Leggi tutto") => `<button type="button
 const state = { sez: "piano", tab: store.get("piano.tab", "rotta") };
 try { const OG = window.Oggi, ii = OG ? OG.info(Date.now()) : null; if (ii && ii.fase === "viaggio" && store.get("piano.oggiGiorno", "") !== ii.data) { state.tab = "oggi"; store.set("piano.tab", "oggi"); store.set("piano.oggiGiorno", ii.data); } } catch {}   // in viaggio, ogni giorno la prima volta si apre «Oggi»
 const chiMemorizzato = () => { try { return localStorage.getItem("chi") || ""; } catch { return ""; } };
-const fotoVisibile = () => !!(window.FotoUI && FotoUI.visibile(chiMemorizzato(), ospiteOra()));   // v90: la pagina Foto la vede solo chi su questo telefono ha scelto «Tommaso»
+const fotoVisibile = () => !!(window.FotoUI && FotoUI.visibile(chiMemorizzato(), ospiteOra()));   // v101: la pagina Foto la vedono i tre viaggiatori (non l'ospite); l'attrezzatura solo a Tommaso
 function aggiornaFoto() { const b = document.querySelector(".nav button[data-sez=foto]"); if (!b) return; const v = fotoVisibile(); b.hidden = !v; if (!v && state.sez === "foto") vai("piano"); }
 const ospiteOra = () => !!(window.Sync && Sync.ospite && Sync.ospite());   // account in sola lettura: vede solo Piano e Diario
 function vai(sez) {

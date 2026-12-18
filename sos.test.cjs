@@ -32,7 +32,7 @@ test("sos: i dati pubblici corrispondono alle ricerche P2 e P2b (numeri, Ambasci
   const lead = DATI.ospedali.find(o => /pubblico/.test(o.nome)); assert.equal(lead.citta, "Jaisalmer"); assert.equal(lead.tel, ""); assert.equal(lead.verif, true); assert.equal(P2b.ospedali.find(o => o.citta === "Jaisalmer").nome, null, "P2b non ha trovato nulla a Jaisalmer: resta solo una pista");
   for (const c of DATI.citta) assert.ok(S.ospedaliDi(c).length >= 1, c + ": almeno una voce");
   assert.deepEqual(DATI.citta.map(c => S.ospedaliDi(c).length), [3, 1, 2, 1, 1, 1, 2]);
-  const j = JSON.stringify(DATI); for (const no of ["null", "undefined", "DA-INSERIRE"]) assert.ok(!j.includes(no), no);
+  const j = JSON.stringify(DATI); assert.ok(!/(?<![A-Za-zàèéìòù])null(?![A-Za-zàèéìòù])/.test(j) && !j.includes("undefined") && !j.includes("DA-INSERIRE"), "null, undefined o DA-INSERIRE nei dati");
 });
 test("sos: la linea turisti ha il numero lungo di riserva, e dice di provare prima il 1363", () => {
   const t = DATI.numeri.find(x => x.n === "1363"); assert.equal(t.alt, "1800111363"); assert.ok(S.telHref(t.alt)); assert.match(t.nota, /prova prima 1363/); assert.ok(!t.verif);
@@ -83,7 +83,7 @@ test("sos: flusso sull'archivio - la scheda si salva come impostazione «sos:<pe
 });
 test("sos: privacy e ospite - chiave fuori da «visto:», pulsante nascosto all'ospite, nessun dato personale nei file pubblici", () => {
   assert.ok(!"sos:giuditta".startsWith("visto:")); assert.ok(/impostazioni_leggi[\s\S]*k like 'visto:%'/.test(fs.readFileSync("/mnt/data/supabase-setup-v2.sql", "utf8")));
-  const js = src("sos.js"); assert.ok(js.includes("if (ospite() || !sbloccata())") && js.includes("fab.remove()") && js.includes('fab.className = "sos-nav"') && js.includes("nav.appendChild(fab)")); assert.match(src("app.css"), /\.ospite \.nav \.sos-nav\{display:none\}/);
+  const js = src("sos.js"); assert.ok(js.includes("if (ospite() || !sbloccata())") && js.includes("fab.remove()") && js.includes('fab.className = "sos-tondo"') && js.includes("doc.body.appendChild(fab)")); assert.match(src("app.css"), /\.ospite \.sos-tondo,body\.bloccata \.sos-tondo\{display:none\}/);
   assert.ok(js.includes('"Scheda SOS di " + M.nome(id) + " aggiornata"') && !/summary.*(allergie|farmaci|polizza)/i.test(js.replace(/\/\*[\s\S]*?\*\//g, "")));
   for (const f of ["sos.js", "sos-dati.js"]) for (const no of ["Florence", "Fifu", "Ratan", "Karohi", "Harsoli", "Kaiser", "Taj Resort", "6E 7182", "AI2422", "AI137", "J236", "J257", "DA-INSERIRE"]) assert.ok(!src(f).includes(no), f + ": " + no);
 });
@@ -113,7 +113,7 @@ test("sos: linea 1363 in 12 lingue con l'italiano (P2b); Unita' di Crisi senza l
 test("sos: numeri dell'Ambasciata e dell'Unita' di Crisi su due righe (numero intero + etichetta), «Da chiudere» con il punto sull'assicurazione", () => {
   const js = src("sos.js"); assert.ok(js.includes('num(telHref(a.tel), a.tel, "Ufficio")') && js.includes('"Emergenze fuori orario"') && js.includes('num(telHref(u.tel), u.tel, "Centralino")') && !js.includes('"Ufficio " + a.tel'));
   const P = JSON.parse(src("piano-dati.js").split("=").slice(1).join("=").trim().replace(/;$/, "")), k = P.kit.find(x => x.id === "k-aperti");
-  assert.equal(k.valore, "10 punti"); assert.equal(k.voci.length, 10); assert.match(k.voci[5][0], /^06 · Assicurazione/); assert.match(k.voci[5][1], /Amex Platinum/); assert.match(k.voci[5][1], /vaccinazioni/);
+  assert.equal(k.valore, "10 punti"); assert.equal(k.voci.length, 10); assert.match(k.voci[5][0], /^06 · Assicurazione/); assert.match(k.voci[5][1], /Amex Platinum/); assert.match(k.voci[5][1], /confermato per telefono/); assert.ok(!/vaccinazioni|tropicali/.test(k.voci[5][1]), "il documento Amex non parla di vaccinazioni");
   assert.equal(M.chiaveChiuso(k.voci[5][0]), "chiuso:assicurazione-dei-tre");
   for (const no of ["Chubb", "42115311", "954 476", "POL-"]) assert.ok(!src("piano-dati.js").includes(no), "dato assicurativo non verificato nel file pubblico: " + no);
 });

@@ -58,7 +58,7 @@ function apriFotoGrande(id, titolo) {
 const titoloVoce = v => v.kind === "settlement" ? `Rimborso ${nome(v.from)} → ${nome(v.to)}` : (v.description || catLabel(v.category));
 
 const chi = () => { try { const v = localStorage.getItem("chi"); return M.IDS.includes(v) ? v : null; } catch { return null; } };
-const impostaChi = id => { try { localStorage.setItem("chi", id); } catch {} };
+const impostaChi = id => { try { localStorage.setItem("chi", id); } catch {} try { document.dispatchEvent(new CustomEvent("chi-cambiato")); } catch {} };
 
 let toastT;
 function toast(t, err) {

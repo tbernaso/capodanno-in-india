@@ -25,7 +25,7 @@ test("v91 consigli: dipendono da luna, luce, citta' e attrezzatura (26 mm = 8,8 
   const g28 = F2.giorno("2026-12-28"), c28 = F2.consigli(g28), k28 = c28.map(x => x.k);
   assert.ok(k28.includes("blu") && k28.includes("oro")); assert.ok(!k28.includes("nd"), "Delhi-Jaisalmer: niente acqua"); assert.ok(!k28.includes("luna"), "la Luna e' al 73%");
   const g7 = F2.giorno("2027-01-07"), c7 = F2.consigli(g7), st = c7.find(x => x.k === "stelle"); assert.ok(st, "7 gennaio: Luna nuova"); assert.ok(st.t.includes("Notte buona") && st.t.includes("Varanasi") && st.s.includes("8,8 s") && st.s.includes("26 mm"));
-  assert.ok(c7.some(x => x.k === "nd" && x.s.includes("20 s") && x.t.includes("Gange")));
+  assert.ok(c7.some(x => x.k === "nd" && x.s.includes("16 s") && x.t.includes("Gange")));
   const g2 = F2.giorno("2027-01-02"), cu = F2.consigli(g2); assert.ok(cu.some(x => x.k === "nd" && x.t.includes("Pichola")));
   const g26 = F2.giorno("2026-12-26"), c26 = F2.consigli(g26); assert.ok(c26.some(x => x.k === "luna" && x.s.includes("70-180") && x.s.includes("1/100")), "26/12: Luna al 90%");
   assert.ok(!c26.some(x => x.k === "stelle" && x.t.includes("Notte buona")), "26/12 non e' una notte da stelle");

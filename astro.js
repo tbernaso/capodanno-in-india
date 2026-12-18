@@ -138,6 +138,29 @@ function stelle(lat, lon, data, tzMin) {
   return { buio: [da, a], senzaLuna: best && best[1] - best[0] >= 15 ? best : null, lunaTuttaLaNotte: sotto === 0 };
 }
 
-const API = { sole, fmt, TZ_INDIA, luce, luna, stelle, faseLuna, altAzLuna, posLuna, dataSuccessiva, NOMI_FASE };
+/* ---------- v105 · «Il mio scatto»: dove sono Sole e Luna a un'ora precisa ---------- */
+/* Sole: altezza sull'orizzonte e direzione (gradi, da nord verso est), senza rifrazione: le stesse soglie geometriche di luce() (ora blu = tra -4 e -8 gradi, luce dorata = tra -4 e +6). jd = giorno giuliano in tempo universale. */
+function altAzSole(lat, lon, jd) {
+  const p = posSole(jd), utMin = (((jd + 0.5) % 1) + 1) % 1 * 1440, H = ((utMin + p.eqt + 4 * lon) / 4 - 180) * RAD, la = lat * RAD;
+  const alt = Math.asin(Math.sin(la) * Math.sin(p.decl) + Math.cos(la) * Math.cos(p.decl) * Math.cos(H));
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(la) - Math.tan(p.decl) * Math.cos(la)) / RAD + 180;
+  return { alt: alt / RAD, az: norm(az) };
+}
+const NOMI_LUCE = { giorno: "giorno pieno", dorata: "luce dorata", blu: "ora blu", crepuscolo: "crepuscolo", notte: "notte" };
+const fasciaLuce = alt => alt > 6 ? "giorno" : alt > -4 ? "dorata" : alt > -8 ? "blu" : alt > -18 ? "crepuscolo" : "notte";
+const PUNTI = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+const puntoCardinale = az => PUNTI[Math.round(norm(az) / 22.5) % 16];
+/* tutto cio' che serve per uno scatto: luogo, giorno (AAAA-MM-GG) e ora locale in minuti dalla mezzanotte (0-1439). null se i dati non sono validi. */
+function momento(lat, lon, data, minuti, tzMin) {
+  const ymd = analizza(data);
+  if (!ymd || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 89 || Math.abs(lon) > 180 || !Number.isFinite(minuti) || minuti < 0 || minuti >= 1440) return null;
+  const tz = Number.isFinite(tzMin) ? tzMin : TZ_INDIA, jd0 = giulianoDa(ymd[0], ymd[1], ymd[2]), jd = jdLocale(jd0, minuti, tz);
+  const s = altAzSole(lat, lon, jd), l = altAzLuna(lat, lon, jd), f = faseLuna(jd), f0 = fasciaLuce(s.alt);
+  const lunaSopra = l.alt + 0.5667 + 0.2725 * l.par > 0;
+  return { sole: { alt: s.alt, az: s.az, punto: puntoCardinale(s.az), sopra: s.alt > -0.833 }, luce: f0, luceNome: NOMI_LUCE[f0],
+    luna: { alt: l.alt, az: l.az, punto: puntoCardinale(l.az), sopra: lunaSopra, illum: f.illum, nome: f.nome, crescente: f.crescente } };
+}
+
+const API = { sole, fmt, TZ_INDIA, luce, luna, stelle, faseLuna, altAzLuna, posLuna, dataSuccessiva, NOMI_FASE, altAzSole, momento, fasciaLuce, puntoCardinale };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Astro = API;
 })(typeof window !== "undefined" ? window : globalThis);

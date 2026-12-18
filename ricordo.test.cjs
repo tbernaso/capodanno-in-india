@@ -42,6 +42,6 @@ test("v64 piano: la data del giorno va a capo dopo il punto; niente badge giallo
 
 test("v65 pagina del media: disegna solo il riquadro del proprio tipo (gli altri non esistono: disegnarli bloccava la pagina e la foto scelta non si caricava)", () => {
   const d = src("diario.js"), i = d.indexOf("function paginaMedia"), p = d.slice(i, d.indexOf("function pulisci", i));
-  assert.ok(p.includes("({ f: disegnaFoto, a: disegnaAudio, v: disegnaVideo, m: disegnaModello })[k](el)"));
+  assert.ok(p.includes("({ f: disegnaFoto, p: disegnaFoto, a: disegnaAudio, v: disegnaVideo, m: disegnaModello })[k](el)"));
   assert.ok(!/disegnaFoto\(el\); disegnaAudio\(el\); disegnaModello\(el\); disegnaVideo\(el\)/.test(p));
 });

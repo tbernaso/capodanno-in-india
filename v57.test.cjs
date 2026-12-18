@@ -15,5 +15,5 @@ test("v57 piano: ogni giorno mostra «Luce (calcolata)» e la scheda chiusa del 
 /* v71: pagine di prova tolte dall'app (le voci sono ora file audio) */
 /* v71: pagine di prova tolte dall'app (le voci sono ora file audio) */
 test("v62 il tasto SOS e' la quinta voce della barra e non un pulsante tondo in alto", () => {
-  const css = src("app.css"), js = src("sos.js"); assert.match(css, /\.nav \.sos-nav\{color:var\(--err\)/); assert.ok(js.includes('fab.className = "sos-nav"') && js.includes("nav.appendChild(fab)") && !js.includes("sos-fab"));
+  const css = src("app.css"), js = src("sos.js"); assert.match(css, /\.sos-tondo\{position:fixed/); assert.ok(js.includes('fab.className = "sos-tondo"') && !js.includes("nav.appendChild(fab)") && !js.includes("sos-fab"));
 });

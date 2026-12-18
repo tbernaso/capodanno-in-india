@@ -157,8 +157,8 @@ const SOS_DATI = {
  "assicurazioneGiuditta": {
   "titolo": "Assicurazione · Giuditta",
   "fonte": "Condizioni generali di assicurazione, edizione 05/2026",
-  "stato": "Giuditta ha una polizza viaggio sua, valida dal 25/12/2026 all’11/01/2027 (controllata: è valida).",
-  "chi_nota": "Il numero di polizza sta nel frontespizio, che qui non c’è: salvalo nella scheda di Giuditta. Tommaso non è nominato in questa polizza (ha l’Amex) e Davide non è coperto: ne farà una sua.",
+  "stato": "Giuditta ha una polizza viaggio sua, valida dal 25/12/2026 all’11/01/2027.",
+  "chi_nota": "Il numero di polizza e i nomi degli assicurati stanno nel frontespizio, che qui non c’è: salva il numero nella scheda di Giuditta. Davide non è coperto da questa polizza: ne farà una sua. Se anche Tommaso è tra gli assicurati lo dice il frontespizio.",
   "tel": "+39 02 23695862",
   "passi": [
    "Emergenza grave: prima il 112.",
@@ -171,8 +171,8 @@ const SOS_DATI = {
    "Rimborso delle spese mediche: richiesta scritta entro 10 giorni dal rientro (cioè entro il 20/01). Bagaglio: avviso entro 30 giorni dal rientro."
   ],
   "chi": [
-   "Giuditta, a cui è intestata.",
-   "Davide non è coperto da questa polizza: ne farà una sua. Tommaso non è nominato: la sua copertura è l’Amex.",
+   "Chi è nominato nel frontespizio della polizza: Giuditta.",
+   "Davide non è coperto da questa polizza. Per Tommaso guarda il frontespizio: la sua copertura sicura è l’Amex.",
    "Un compagno di viaggio conta solo per alcune prestazioni (per esempio l’interruzione del viaggio se si ammala), non è un assicurato."
   ],
   "condizioni": [
