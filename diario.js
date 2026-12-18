@@ -81,7 +81,7 @@ function mappaHtml(attivi, n) {
   const citta = pm.citta.map(c => `<circle class="dcd" cx="${c[1]}" cy="${c[2]}" r="5"/><text class="dcn" x="${c[3]}" y="${c[4]}" text-anchor="${c[5]}">${esc(c[0])}</text>`).join("");
   const etic = (pm.etichette || []).map(([t, x, y]) => `<text class="reg-t" x="${x}" y="${y}">${esc(t.toUpperCase())}</text>`).join("");
   const leg = M.ZONE.map(([k, nm]) => `<span style="${stileCol(ZCOL[k])}"><i></i>${esc(nm)}</span>`).join("") + `<span style="${stileCol(GRIGIO)}"><i></i>Fuori zona</span>`;
-  return `<section class="dmap-w"><div class="mappa dmap"><div class="dmap-in"><svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa orientativa con i ricordi"><g class="land">${land}</g>${etic}${tr}${citta}</svg>${pins}</div></div><div class="dmap-leg" aria-label="Colori delle zone">${leg}</div>${rigaNumero(n)}</section>`;
+  return `<section class="dmap-w"><div class="mappa dmap"><div class="dmap-in"><div class="dmap-z"><svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa orientativa con i ricordi"><g class="land">${land}</g>${etic}${tr}${citta}</svg>${pins}</div><div class="dmap-zc" role="group" aria-label="Zoom della mappa"><button type="button" data-zm="piu" aria-label="Ingrandisci">${ic("piu")}</button><button type="button" data-zm="meno" aria-label="Riduci" disabled>${ic("meno")}</button><button type="button" data-zm="reset" aria-label="Mappa intera">${ic("inquadra")}</button></div></div></div><div class="dmap-leg" aria-label="Colori delle zone">${leg}</div>${rigaNumero(n)}</section>`;
 }
 function testoInfo() {
   const extra = [INFO.senza && `${INFO.senza} senza posizione`, INFO.fuori && `${INFO.fuori} fuori mappa`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
@@ -121,12 +121,14 @@ function render() {
       ${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
       <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo">${ic("piu")}Nuovo ricordo</button></div>`;
     caricaMiniature(root); misuraTop(); applicaSel(false);
+    if (window.MappaZoom) { const bz = $(".dmap-in", root); if (bz) MappaZoom.applica(bz); }   // la vista (zoom e posizione) resta anche se la lista si ridisegna
     const nEl = $(".dmap-num b", root), prec = ULT.n; ULT.n = n;
     if (!root.hidden) conta(nEl, prec === undefined ? n : prec, n, String, 900, "diario");
   } catch (e) { console.log("errore diario", e); }
 }
 function mount(el) {
   root = el; root.classList.add("sp");
+  if (window.MappaZoom) MappaZoom.collega(root);   // v93: zoom con due dita, doppio tocco e tasti + / -
   root.addEventListener("click", e => {
     const pin = e.target.closest("[data-pin]");
     if (pin && root.contains(pin)) { const id = pin.dataset.pin; if (S.sel === id) { apriDettaglio(id); return; } S.sel = id; applicaSel(true); return; }
@@ -551,9 +553,8 @@ async function salva(el) {
 
 /* ---- la pagina «Aggiungi un media» (foto, audio, video o modello 3D): si prepara un solo media e lo si aggiunge al ricordo ---- */
 /* v90 · con quali app fare un modello 3D (Kiri Engine) o una foto a 360° (360 Panorama Maker): link che si aprono fuori dall'app e servono la rete. Indirizzi forniti da Tommaso (sito di Kiri Engine, App Store per 360 Panorama Maker). */
-const APPS = [["360 Panorama Maker", "Crea una foto a 360°", "https://apps.apple.com/it/app/360-panorama-maker/id6828757341", "giro"], ["Kiri Engine", "Crea un modello 3D", "https://www.kiriengine.app/", "cubo"]];
-/* v92 · due pulsanti in evidenza (arancione) sotto la scelta del media: aprono fuori dall'app l'app con cui si crea il file da aggiungere */
-const APP_CTA = () => `<div class="al-cta">${APPS.map(([n, t, u, i]) => `<a class="btn cta" href="${esc(u)}" target="_blank" rel="noopener">${ic(i)}<span><b>${esc(t)}</b><small>con ${esc(n)}</small></span></a>`).join("")}</div>`;
+const APPS = { m: [["Kiri Engine", "https://www.kiriengine.app/"]], p: [["360 Panorama Maker", "https://apps.apple.com/it/app/360-panorama-maker/id6828757341"]] };
+const APP_CTA = () => `<p class="nota nota-m">Prima crea il file con un’app, poi aggiungilo qui sopra.</p><div class="app-cta">${[["p", "Foto 360°", "camera"], ["m", "Modello 3D", "cubo"]].map(([k, l, i]) => { const [n, u] = APPS[k][0]; return `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${ic(i)}<span>${esc(l)} · ${esc(n)}</span>${ic("link")}</a>`; }).join("")}</div>`;
 const BLOCCHI = {
   f: () => `<div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mf-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="mf-cam" accept="image/*" capture="environment" data-fin>
@@ -664,8 +665,7 @@ function paginaRicordo(vec) {
       <p class="nota nota-m" data-al-n></p>
       <div class="al-lista" data-al-lista></div>
       <p class="nota nota-m">Aggiungi un media:</p>
-      <div class="al-ch" role="group" aria-label="Aggiungi un media">${TIPI.map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="nuovo-media" data-k="${k}">${ic(i)}${l}</button>`).join("")}</div>
-      <p class="nota nota-m">Non hai ancora il file? Crealo con queste app, poi aggiungilo qui sopra:</p>${APP_CTA()}</div></section>
+      <div class="al-ch" role="group" aria-label="Aggiungi un media">${TIPI.map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="nuovo-media" data-k="${k}">${ic(i)}${l}</button>`).join("")}</div>${APP_CTA()}</div></section>
   </div>
   <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="salva">Salva ricordo</button></div>`;
   const st = { pos: vec ? vec.pos : null, p: Promise.resolve(null) };

@@ -29,14 +29,33 @@ test("v89 foto: 16 giorni del viaggio (non il 25/12 di solo volo), citta' dal pr
   assert.equal(F.giorno("2026-12-25"), null); assert.equal(F.giorno("2030-01-01"), null);
   const r = F.riepilogo(); assert.equal(r.nuova.data, "2027-01-07"); assert.equal(r.piena.data, "2026-12-26");
 });
-test("v89 foto: testi in italiano senza 'undefined' o NaN; la pagina Foto e' una voce della barra in basso (non in «Utile»), offline (in cache), e il Diario ha i link alle app", () => {
-  const h = F.html(Date.UTC(2026, 11, 29, 3)); assert.ok(!/undefined|NaN|null/.test(h), "testo sporco"); assert.equal((h.match(/data-fl="/g) || []).length, 16, "selettore: 16 giorni"); assert.ok(h.includes('aria-selected="true"'), "un giorno scelto");  
-  assert.ok(!src("utile.js").includes("FotoLuce"), "v90: la Foto non e' piu' dentro Utile");
-  assert.ok(/"fotoluce\.js","foto-ui\.js"/.test(src("sw.js")) && src("index.html").indexOf("fotoluce.js") > src("index.html").indexOf("meteo.js") && src("index.html").indexOf("fotoluce.js") < src("index.html").indexOf("utile.js") && src("index.html").indexOf("foto-ui.js") > src("index.html").indexOf("fotoluce.js"));
-  const d = src("diario.js"); const bl = d.slice(d.indexOf("const APPS"), d.indexOf("const BLOCCHI")); assert.ok(bl.includes("360-panorama-maker/id6828757341") && bl.includes("kiriengine.app/"), "indirizzi delle due app"); assert.ok(bl.includes("noopener") && bl.includes("esc(u)") && bl.includes("esc(t)") && bl.includes("esc(n)"), "CTA con esc()"); assert.ok(d.includes("${APP_CTA()}") && !d.includes("APP_LINK"), "le CTA stanno sotto la scelta del media"); assert.match(src("app.css"), /\.btn\.cta\{background:var\(--accent\)/);
+test("v92 foto: pannello del giorno corto (cifre, fascia di luce, Luna), senza muro di testo; 16 giorni scelti con i tasti; offline (in cache)", () => {
+  const h = F.html(Date.UTC(2026, 11, 29, 3)); assert.ok(!/undefined|NaN|null/.test(h), "testo sporco");
+  assert.equal((h.match(/class="fl-chip"/g) || []).length, 16, "un tasto per ogni giorno"); assert.equal((h.match(/aria-pressed="true"/g) || []).length, 1); assert.ok(h.includes('data-fl-g="2026-12-29" aria-pressed="true"'), "all'apertura e' scelto il giorno di oggi");
+  for (const x of ["Alba", "Tramonto", "fl-bar", "fl-luna", "Stelle", "La mia attrezzatura"]) assert.ok(h.includes(x), "manca " + x);
+  const visibile = h.replace(/ data-info="[^"]*"/g, ""); assert.ok(!visibile.includes("Via Lattea") && h.includes("Via Lattea") && !h.includes("<details") && !/<p class="nota/.test(h), "i testi lunghi stanno solo dentro il tasto «i»");
+  const testo = visibile.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ").replace(/\s+/g, " "); assert.ok(testo.length < 1300, "pagina corta: " + testo.length + " caratteri");
+  assert.ok(F.html(Date.UTC(2026, 11, 1, 3)).includes('data-fl-g="2026-12-26" aria-pressed="true"'), "prima del viaggio parte dal primo giorno");
+  assert.ok(F.html(Date.UTC(2026, 11, 29, 3), "2027-01-07").includes('data-fl-g="2027-01-07" aria-pressed="true"') && F.html(0, "2027-01-07").includes("Notte buona"), "il 7 gennaio e' una notte buona per le stelle");
+  assert.ok(!src("utile.js").includes("FotoLuce"), "la Foto non e' dentro Utile");
+  assert.ok(/"fotoluce\.js","foto-ui\.js"/.test(src("sw.js")) && src("index.html").indexOf("fotoluce.js") < src("index.html").indexOf("utile.js"));
   for (const f of ["fotoluce.js", "astro.js"]) assert.ok(!/ricevut|prenota|\u20ac|IndiGo|Air India|Amex|Allianz/i.test(src(f)), "dato privato in " + f);
 });
-
+test("v92 foto: la Luna e' disegnata (piena, nuova, calante e crescente cambiano lato); i consigli hanno titolo e valore corti, il testo lungo nella finestra «i»", () => {
+  const piena = F.lunaSvg({ illum: 1, crescente: true, nome: "Luna piena" }), nuova = F.lunaSvg({ illum: 0, crescente: true, nome: "Luna nuova" }), cal = F.lunaSvg({ illum: 0.5, crescente: false, nome: "Ultimo quarto" }), cre = F.lunaSvg({ illum: 0.5, crescente: true, nome: "Primo quarto" });
+  assert.ok(piena.includes("#FFE9B0") && !nuova.includes("#FFE9B0") && cal.includes("scale(-1 1)") && !cre.includes("scale(-1 1)"));
+  const g = F.giorno("2027-01-07"), cons = F.consigli(g); assert.ok(cons.length >= 3);
+  for (const c of cons) { assert.ok(c.h && c.v && c.t && c.s, c.k); assert.ok(c.h.length <= 30 && c.v.length <= 40, c.k + ": " + c.h + " / " + c.v); }
+  assert.ok(F.pannello(g, 0).includes("data-info="), "ogni consiglio ha il tasto i"); assert.ok(F.INFO_CALCOLO.length >= 3 && F.infoAttrezzatura().p.some(x => x.includes("8,8 s")));
+  const c = F.cielo(F.giorno("2027-01-07")); assert.equal(c.c, "ok"); assert.equal(F.cielo(F.giorno("2026-12-26")).c, "mid");
+  assert.equal(F.cielo(F.giorno("2027-01-10")).c, "no", "ultimo giorno: niente cielo");
+});
+test("v92 foto: nel Diario i due tasti per le app sono tasti principali (stile .btn, non .btn.s bianco) sotto la scelta dei media, con gli indirizzi dati da Tommaso", () => {
+  const d = src("diario.js"), css = src("app.css"); assert.ok(d.includes("${APP_CTA()}") && !d.includes("APP_LINK"), "elenchi vecchi tolti");
+  const cta = d.slice(d.indexOf("const APP_CTA"), d.indexOf("const BLOCCHI")); assert.ok(cta.includes('class="btn"') && !cta.includes("btn s") && cta.includes("noopener") && cta.includes("esc(u)") && cta.includes("esc(l)"), "CTA .btn con esc()");
+  assert.ok(d.includes("https://www.kiriengine.app/") && d.includes("https://apps.apple.com/it/app/360-panorama-maker/id6828757341"));
+  assert.ok(d.indexOf("al-ch") < d.indexOf("${APP_CTA()}"), "dopo la scelta dei media"); assert.ok(/\.app-cta\{/.test(css));
+});
 test("v90 foto: la pagina Foto si vede solo se su questo telefono hai scelto Tommaso e non sei l'ospite; SOS e' un tondo fisso in alto a destra, non piu' nella barra", () => {
   const U = require(A + "foto-ui.js"); assert.equal(U.visibile("tommaso", false), true); assert.equal(U.visibile("giuditta", false), false); assert.equal(U.visibile("davide", false), false); assert.equal(U.visibile("", false), false); assert.equal(U.visibile(null, false), false); assert.equal(U.visibile("tommaso", true), false);
   const h = src("index.html"), ap = src("app.js"), css = src("app.css"), sos = src("sos.js");
@@ -46,7 +65,4 @@ test("v90 foto: la pagina Foto si vede solo se su questo telefono hai scelto Tom
   assert.match(css, /\.ospite \.nav \[data-sez=foto\]\{display:none\}/); assert.ok(!/sos-nav/.test(css + sos + ap), "nessuna traccia del vecchio tasto SOS nella barra");
   assert.ok(sos.includes('fab.className = "sos-tondo"') && sos.includes("doc.body.appendChild(fab)") && /\.sos-tondo\{position:fixed;z-index:9;/.test(css) && /\.pagina\{position:fixed;inset:0;z-index:20/.test(css), "tondo sotto le pagine che si aprono sopra (z 9 contro 20)");
   assert.ok(/\.sp \.top\{padding-right:calc\(var\(--m\) \+ var\(--h-tap\)/.test(css), "spazio a destra per il tondo");
-});
-test("v90 app per i ricordi: 360 Panorama Maker per la foto 360 e Kiri Engine per il modello 3D (link con esc(), che si aprono fuori dall'app)", () => {
-  const d = src("diario.js"), ap = d.slice(d.indexOf("const APPS"), d.indexOf("const APP_CTA")); assert.ok(ap.includes("360 Panorama Maker") && ap.includes("Kiri Engine") && !/Scaniverse|Street View/.test(ap));
 });

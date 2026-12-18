@@ -1,0 +1,28 @@
+const test = require("node:test"); const assert = require("node:assert/strict"); const fs = require("node:fs");
+const Z = require("/mnt/data/app/mappa-zoom.js"), W = 300, H = 300, src = n => fs.readFileSync("/mnt/data/app/" + n, "utf8");
+const V0 = { z: 1, tx: 0, ty: 0 };
+test("v93 zoom mappa: lo zoom resta tra 1 e 6 e la mappa non esce mai dalla cornice", () => {
+  assert.deepEqual(Z.clampa({ z: 0.2, tx: 50, ty: -50 }, W, H), { z: 1, tx: 0, ty: 0 });
+  assert.deepEqual(Z.clampa({ z: 99, tx: 50, ty: 50 }, W, H), { z: 6, tx: 0, ty: 0 });
+  const c = Z.clampa({ z: 2, tx: -999, ty: -999 }, W, H); assert.deepEqual(c, { z: 2, tx: -300, ty: -300 });
+  assert.deepEqual(Z.clampa({ z: NaN, tx: NaN, ty: undefined }, W, H), V0);
+});
+test("v93 zoom mappa: il punto sotto il dito resta fermo mentre si ingrandisce", () => {
+  const v = Z.zoomIn(V0, 2, 150, 150, W, H); assert.equal(v.z, 2); assert.deepEqual([v.tx, v.ty], [-150, -150]);
+  const p = { x: 100, y: 200 }, v2 = Z.zoomIn(V0, 3, p.x, p.y, W, H);       // coordinate della mappa sotto il punto prima e dopo: devono coincidere
+  assert.ok(Math.abs((p.x - v2.tx) / 3 - p.x) < 1e-9 && Math.abs((p.y - v2.ty) / 3 - p.y) < 1e-9);
+  const ang = Z.zoomIn(V0, 4, 0, 0, W, H); assert.deepEqual([ang.tx, ang.ty], [0, 0], "angolo in alto a sinistra: nessuno spostamento");
+});
+test("v93 zoom mappa: spostamento limitato ai bordi; senza zoom non si sposta", () => {
+  assert.deepEqual(Z.sposta(V0, 80, 80, W, H), V0);
+  const v = { z: 2, tx: -100, ty: -100 }; assert.deepEqual(Z.sposta(v, 30, -20, W, H), { z: 2, tx: -70, ty: -120 });
+  assert.deepEqual(Z.sposta(v, 500, 500, W, H), { z: 2, tx: 0, ty: 0 }); assert.deepEqual(Z.sposta(v, -500, -500, W, H), { z: 2, tx: -300, ty: -300 });
+});
+test("v93 zoom mappa: il pizzico raddoppia se le dita si allontanano al doppio, e il punto di mezzo segue le dita", () => {
+  const a0 = { x: 100, y: 150 }, b0 = { x: 200, y: 150 }, a1 = { x: 50, y: 150 }, b1 = { x: 250, y: 150 };
+  const v = Z.pizzica(V0, a0, b0, a1, b1, W, H); assert.ok(Math.abs(v.z - 2) < 1e-9); assert.deepEqual([v.tx, v.ty], [-150, -150]);
+  const fermo = Z.pizzica(V0, a0, b0, a0, b0, W, H); assert.deepEqual(fermo, V0);
+  const stretto = Z.pizzica({ z: 2, tx: -150, ty: -150 }, a1, b1, a0, b0, W, H); assert.ok(Math.abs(stretto.z - 1) < 1e-9 && stretto.tx === 0);
+  assert.equal(Z.pizzica(V0, a0, b0, a1, b1, W, H).z <= 6, true); assert.equal(Z.pizzica(V0, a0, a0, a1, b1, W, H).z <= 6, true, "dita coincidenti: nessun NaN");
+});
+test("v93 zoom mappa: trasformazione CSS ben formata", () => { assert.equal(Z.css({ z: 2, tx: -10, ty: 5 }), "translate(-10.00px,5.00px) scale(2.0000)"); });
