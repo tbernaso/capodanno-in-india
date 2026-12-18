@@ -30,10 +30,10 @@ test("v89 foto: 16 giorni del viaggio (non il 25/12 di solo volo), citta' dal pr
   const r = F.riepilogo(); assert.equal(r.nuova.data, "2027-01-07"); assert.equal(r.piena.data, "2026-12-26");
 });
 test("v89 foto: testi in italiano senza 'undefined' o NaN; la pagina Foto e' una voce della barra in basso (non in «Utile»), offline (in cache), e il Diario ha i link alle app", () => {
-  const h = F.html(Date.UTC(2026, 11, 29, 3)); assert.ok(!/undefined|NaN|null/.test(h), "testo sporco"); assert.equal((h.match(/<details/g) || []).length, 17, "16 giorni + la scheda attrezzatura"); assert.ok(h.includes("open"), "il giorno di oggi e' aperto"); assert.ok(h.includes("Via Lattea"));
+  const h = F.html(Date.UTC(2026, 11, 29, 3)); assert.ok(!/undefined|NaN|null/.test(h), "testo sporco"); assert.equal((h.match(/data-fl="/g) || []).length, 16, "selettore: 16 giorni"); assert.ok(h.includes('aria-selected="true"'), "un giorno scelto");  
   assert.ok(!src("utile.js").includes("FotoLuce"), "v90: la Foto non e' piu' dentro Utile");
   assert.ok(/"fotoluce\.js","foto-ui\.js"/.test(src("sw.js")) && src("index.html").indexOf("fotoluce.js") > src("index.html").indexOf("meteo.js") && src("index.html").indexOf("fotoluce.js") < src("index.html").indexOf("utile.js") && src("index.html").indexOf("foto-ui.js") > src("index.html").indexOf("fotoluce.js"));
-  const d = src("diario.js"); const bl = d.slice(d.indexOf("const APP_LINK"), d.indexOf("const BLOCCHI")); assert.ok(d.includes("APP_LINK('p')"), "link foto 360"); assert.ok(d.includes("APP_LINK('m')"), "link modello 3D"); assert.ok(bl.includes("noopener") && bl.includes("esc(u)") && bl.includes("esc(n)"), "link con esc()");
+  const d = src("diario.js"); const bl = d.slice(d.indexOf("const APPS"), d.indexOf("const BLOCCHI")); assert.ok(bl.includes("360-panorama-maker/id6828757341") && bl.includes("kiriengine.app/"), "indirizzi delle due app"); assert.ok(bl.includes("noopener") && bl.includes("esc(u)") && bl.includes("esc(t)") && bl.includes("esc(n)"), "CTA con esc()"); assert.ok(d.includes("${APP_CTA()}") && !d.includes("APP_LINK"), "le CTA stanno sotto la scelta del media"); assert.match(src("app.css"), /\.btn\.cta\{background:var\(--accent\)/);
   for (const f of ["fotoluce.js", "astro.js"]) assert.ok(!/ricevut|prenota|\u20ac|IndiGo|Air India|Amex|Allianz/i.test(src(f)), "dato privato in " + f);
 });
 
@@ -48,5 +48,5 @@ test("v90 foto: la pagina Foto si vede solo se su questo telefono hai scelto Tom
   assert.ok(/\.sp \.top\{padding-right:calc\(var\(--m\) \+ var\(--h-tap\)/.test(css), "spazio a destra per il tondo");
 });
 test("v90 app per i ricordi: 360 Panorama Maker per la foto 360 e Kiri Engine per il modello 3D (link con esc(), che si aprono fuori dall'app)", () => {
-  const d = src("diario.js"), ap = d.slice(d.indexOf("const APPS"), d.indexOf("const APP_LINK")); assert.ok(ap.includes("360 Panorama Maker") && ap.includes("Kiri Engine") && !/Scaniverse|Street View/.test(ap));
+  const d = src("diario.js"), ap = d.slice(d.indexOf("const APPS"), d.indexOf("const APP_CTA")); assert.ok(ap.includes("360 Panorama Maker") && ap.includes("Kiri Engine") && !/Scaniverse|Street View/.test(ap));
 });

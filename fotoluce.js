@@ -54,69 +54,90 @@ const ACQUA = { Udaipur: "il Lago Pichola", Varanasi: "il Gange" };
 function consigli(g) {
   if (!g || !X) return [];
   const out = [], a = X.ATTREZZATURA, t26 = X.posaStelle(26, 2.8, a.corpo.passoMicron), l = g.luna;
-  // stelle: serata con Luna scura (sotto il 25%) e almeno un'ora di buio senza Luna
   if (g.stelle && g.stelle.senzaLuna && g.stelle.senzaLuna[1] - g.stelle.senzaLuna[0] >= 60) {
-    const [da, aa] = g.stelle.senzaLuna, scura = l && l.illum <= 0.25;
-    out.push({ k: "stelle", t: (scura ? "Notte buona per le stelle" : "Stelle: c'è una finestra senza Luna") + " · " + g.cittaCielo,
-      s: "Dalle " + A.fmt(da) + " alle " + fm(aa) + ". Con il 26 mm f/2.8 sul cavalletto: posa fino a " + X.fmtPosa(t26) + " (le stelle restano puntiformi), ISO alto (di solito 3200-6400)." + (scura ? "" : " La Luna è " + pct(l.illum) + ": fuori dalla finestra schiarisce il cielo.") });
+    const scura = l && l.illum <= 0.25;
+    out.push({ k: "stelle", i: "stella", t: (scura ? "Notte buona per le stelle" : "Stelle: finestra senza Luna") + " · " + g.cittaCielo,
+      s: "26 mm sul cavalletto: posa fino a " + X.fmtPosa(t26) + ", ISO 3200-6400." + (scura ? "" : " Luna " + pct(l.illum) + " fuori finestra.") });
   }
-  // luna luminosa: da fotografare con il tele
   if (l && l.illum >= 0.85 && l.sorge !== null) {
     const e = X.lunaEsposizione(100);
-    out.push({ k: "luna", t: "Luna quasi piena", s: "Sorge alle " + A.fmt(l.sorge) + " (" + pct(l.illum) + " illuminata). Con il 70-180 f/2.8 a 180 mm: punta da f/11 e " + X.fmtPosa(e.tempoS) + " a ISO 100 come punto di partenza." });
+    out.push({ k: "luna", i: "luna", t: "Luna quasi piena", s: "70-180 a 180 mm: f/11, " + X.fmtPosa(e.tempoS) + ", ISO 100." });
   }
-  // luce del mattino/sera: ora blu col cavalletto, luce dorata col tele
   const blu = (g.mattina && g.mattina.blu) || (g.sera && g.sera.blu);
-  if (blu && blu[0] !== null) {
-    out.push({ k: "blu", t: "Ora blu: cavalletto", s: "Con il 26 mm per architetture e paesaggi. Poca luce: tempi lunghi, quindi cavalletto e scatto con autoscatto o telecomando." });
-  }
-  if ((g.sera && g.sera.oro && g.sera.oro[0] !== null) || (g.mattina && g.mattina.oro && g.mattina.oro[0] !== null)) {
-    out.push({ k: "oro", t: "Luce dorata: tele e 50 mm", s: "Il 70-180 per dettagli, volti e architetture lontane; il 50 mm f/1.8 per scene di strada con poca luce." });
-  }
-  // ND: acqua di giorno
+  if (blu && blu[0] !== null) out.push({ k: "blu", i: "camera", t: "Ora blu", s: "26 mm sul cavalletto, con autoscatto." });
+  if ((g.sera && g.sera.oro && g.sera.oro[0] !== null) || (g.mattina && g.mattina.oro && g.mattina.oro[0] !== null)) out.push({ k: "oro", i: "sole", t: "Luce dorata", s: "70-180 per i dettagli, 50 mm per la strada." });
   const c = ACQUA[g.cittaMattina] ? g.cittaMattina : ACQUA[g.cittaSera] ? g.cittaSera : null;
-  if (c) {
-    out.push({ k: "nd", t: "Filtro ND: " + ACQUA[c], s: "Di giorno, con ND 2000 un tempo di 1/100 s diventa " + X.fmtPosa(X.conND(1 / 100, 2000)) + ": l'acqua si liscia e le persone che passano spariscono. Serve il cavalletto." });
-  }
+  if (c) out.push({ k: "nd", i: "goccia", t: "ND 2000: " + ACQUA[c], s: "1/100 s diventa " + X.fmtPosa(X.conND(1 / 100, 2000)) + ": acqua liscia, serve il cavalletto." });
   return out;
 }
+const API = { consigli, giorno, TUTTI, testoLuna, testoCielo, riepilogo, dataIt };
 
-const API = { htmlAttrezzatura, consigli, giorno, TUTTI, testoLuna, testoCielo, riepilogo, dataIt };
 
-/* ---------- schermata ---------- */
-function riga(t, s) { return `<li><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</li>`; }
-function htmlGiorno(g, aperto) {
-  const righe = [];
-  if (g.mattina) righe.push(riga("Mattina · " + g.cittaMattina + " · alba " + A.fmt(g.mattina.alba), [fmR(g.mattina.blu) && "ora blu " + fmR(g.mattina.blu), fmR(g.mattina.oro) && "luce dorata " + fmR(g.mattina.oro)].filter(Boolean).join(" · ")));
-  if (g.sera) righe.push(riga("Sera · " + g.cittaSera + " · tramonto " + A.fmt(g.sera.tramonto), [fmR(g.sera.oro) && "luce dorata " + fmR(g.sera.oro), fmR(g.sera.blu) && "ora blu " + fmR(g.sera.blu)].filter(Boolean).join(" · ")));
-  const L = testoLuna(g.luna), C = testoCielo(g.stelle, g.luna);
-  if (L.t) righe.push(riga("Luna · " + L.t, L.s));
-  if (C.t) righe.push(riga(C.t, C.s + (g.cittaCielo ? " · a " + g.cittaCielo : "")));
-  for (const c of consigli(g)) righe.push(`<li class="fl-c"><b>${esc(c.t)}</b><span>${esc(c.s)}</span></li>`);
-  const em = g.mattina ? "alba " + A.fmt(g.mattina.alba) : g.sera ? "tramonto " + A.fmt(g.sera.tramonto) : "";
-  return `<details class="ut-c"${aperto ? " open" : ""}><summary>${esc(g.titolo + " · " + (g.cittaMattina || g.cittaSera))}<em>${esc(em)}</em></summary><ul class="ut-l">${righe.join("")}</ul></details>`;
+/* ---------- schermata: dashboard ----------
+   In alto: un selettore di giorno (ieri/oggi/domani e i 16 giorni) e i widget del giorno scelto: luce (alba, ora d'oro, tramonto, ora blu su una barra), Luna (fase, % e orari),
+   cielo (finestra buia), consigli corti con l'attrezzatura. In fondo, le tue pose (stelle e ND). Pochi testi, numeri in grande. */
+const MESE = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+const breve = d => { const [, m, g] = d.split("-").map(Number); return g + " " + MESE[m - 1]; };
+/* barra del giorno 04:00 -> 24:00: segmenti per notte, ora blu, luce dorata, giorno; il segno e' l'alba/tramonto */
+function barraLuce(g) {
+  const P = 4 * 60, F = 24 * 60, pc = m => Math.max(0, Math.min(100, (m - P) / (F - P) * 100));
+  const seg = (a, b, k) => a === null || b === null || b <= a ? "" : `<i class="fl-s ${k}" style="left:${pc(a).toFixed(1)}%;width:${(pc(b) - pc(a)).toFixed(1)}%"></i>`;
+  const m = g.mattina, s = g.sera; let h = "";
+  if (m) { h += seg(m.blu[0], m.blu[1], "b") + seg(m.oro[0], m.oro[1], "o") + seg(m.oro[1], s ? s.oro[0] : F, "d"); }
+  if (s) { h += seg(s.oro[0], s.oro[1], "o") + seg(s.blu[0], s.blu[1], "b"); }
+  const ore = [6, 9, 12, 15, 18, 21].map(o => `<span style="left:${pc(o * 60).toFixed(1)}%">${o}</span>`).join("");
+  return `<div class="fl-bar" role="img" aria-label="Luce del giorno">${h}</div><div class="fl-ore" aria-hidden="true">${ore}</div>`;
 }
-
-/* scheda «La mia attrezzatura»: cosa l'app sa e come lo usa; piu' una tabellina ND (tempo senza filtro -> con filtro) e le pose per le stelle */
-function htmlAttrezzatura() {
+const cel = (ic, v, e) => `<div class="fl-c"><span class="fl-i">${ic}</span><b>${esc(v)}</b><small>${esc(e)}</small></div>`;
+function widgetLuce(g, I) {
+  const m = g.mattina, s = g.sera;
+  const celle = [];
+  if (m) celle.push(cel(I("sole"), A.fmt(m.alba), "alba · " + g.cittaMattina));
+  if (m) celle.push(cel(I("camera"), fmR(m.oro), "luce dorata"));
+  if (s) celle.push(cel(I("camera"), fmR(s.oro), "luce dorata"));
+  if (s) celle.push(cel(I("sole"), A.fmt(s.tramonto), "tramonto · " + g.cittaSera));
+  return `<section class="fl-w"><h3>Luce</h3>${barraLuce(g)}<div class="fl-g">${celle.join("")}</div>
+    <p class="fl-leg"><i class="b"></i>blu <i class="o"></i>dorata ${m && m.blu ? "<span>ora blu " + fmR(m.blu) + (s ? " e " + fmR(s.blu) : "") + "</span>" : ""}</p></section>`;
+}
+function widgetLuna(g, I) {
+  const l = g.luna; if (!l) return "";
+  const T = testoLuna(l), ill = Math.round(l.illum * 100);
+  const disco = `<span class="fl-lu" style="--p:${ill}"><i></i></span>`;
+  return `<section class="fl-w fl-w2">${disco}<div><h3>Luna</h3><b class="fl-n">${ill}%</b><small>${esc(l.nome)}</small><small>${esc(T.s)}</small></div></section>`;
+}
+function widgetCielo(g, I) {
+  const C = g.stelle; if (!C) return "";
+  const q = C.senzaLuna;
+  const [da, aa] = q || C.buio, tit = q ? "senza Luna" : "con Luna";
+  return `<section class="fl-w fl-w2"><span class="fl-ic">${I("stella")}</span><div><h3>Stelle</h3><b class="fl-n">${esc(A.fmt(da) + "–" + A.fmt(aa))}</b><small>${esc(tit)} · ${esc(g.cittaCielo)}</small></div></section>`;
+}
+function widgetConsigli(g, I) {
+  const c = consigli(g); if (!c.length) return "";
+  return `<section class="fl-w"><h3>Cosa fare</h3><ul class="fl-k">${c.map(x => `<li><span class="fl-ic">${I(x.i)}</span><div><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div></li>`).join("")}</ul></section>`;
+}
+function widgetPose(I) {
   if (!X) return "";
   const a = X.ATTREZZATURA, st = X.stelleTabella();
-  const stelle = st.map(o => `<li><b>${esc(o.nome)}</b><span>stelle puntiformi fino a ${esc(X.fmtPosa(o.npf))} (la regola del 500 darebbe ${esc(X.fmtPosa(o.r500))}: con 45 MP è troppo)</span></li>`).join("");
-  const nd = [[2, 1 / 125], [64, 1 / 125], [1000, 1 / 125], [2000, 1 / 60]].map(([f, t]) => `<li><b>ND ${f} (${Math.round(X.stopND(f) * 10) / 10} stop)</b><span>${esc(X.fmtPosa(t))} diventa ${esc(X.fmtPosa(X.conND(t, f)))}</span></li>`).join("");
-  return `<details class="ut-c"><summary>La mia attrezzatura<em>${a.obiettivi.length + 3}</em></summary><ul class="ut-l"><li><b>${esc(a.corpo.nome)}</b><span>45,7 MP, pieno formato · dati da ricontrollare</span></li>${a.obiettivi.map(o => `<li><b>${esc(o.nome)}</b></li>`).join("")}<li><b>${esc(a.nd.nome)}</b></li><li><b>Cavalletto</b></li></ul>
-    <p class="nota">L'app usa questi dati per i consigli di ogni giorno (stelle, Luna, ora blu, acqua).</p>
-    <p class="lbl">Stelle: posa massima</p><ul class="ut-l">${stelle}</ul>
-    <p class="lbl">Filtro ND: tempi</p><ul class="ut-l">${nd}</ul></details>`;
+  const nd = [[2, 1 / 125], [64, 1 / 125], [1000, 1 / 125], [2000, 1 / 60]];
+  return `<section class="fl-w"><h3>Le tue pose</h3>
+    <div class="fl-t"><b>Stelle · ${esc(a.corpo.nome)}</b>${st.map(o => `<span><em>${esc(o.nome.split(" f/")[0])}</em><b>${esc(X.fmtPosa(o.npf))}</b></span>`).join("")}</div>
+    <div class="fl-t"><b>ND · da 1/125 s</b>${nd.slice(0, 3).map(([f, t]) => `<span><em>ND ${f}</em><b>${esc(X.fmtPosa(X.conND(t, f)))}</b></span>`).join("")}</div>
+    <p class="fl-leg"><span>${a.obiettivi.map(o => esc(o.nome)).join(" · ")} · cavalletto</span></p></section>`;
 }
-function html(ms) {
-  const oggi = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), tutti = TUTTI(), r = riepilogo();
-  const aperto = tutti.some(g => g.data === oggi) ? oggi : null;
-  const lun = r ? `<p class="nota">La Luna nel viaggio: più luminosa ${esc(r.piena.titolo)} (${pct(r.piena.illum)}), più scura ${esc(r.nuova.titolo)} (${pct(r.nuova.illum)}). Per le stelle contano le sere con la Luna bassa o già tramontata.</p>` : "";
-  return `<p class="nota">Orari dell’India, calcolati sul telefono: funzionano anche senza rete. La città è quella dove ti svegli (mattina) e dove sei al tramonto (sera).</p>${lun}
-    ${htmlAttrezzatura()}
-    ${tutti.map(g => htmlGiorno(g, g.data === aperto)).join("")}
-    <p class="nota ut-f">Ora blu: Sole tra 4° e 8° sotto l’orizzonte. Luce dorata: tra 4° sotto e 6° sopra. Sono convenzioni: la luce cambia in modo graduale. Luna: orari con errore di pochi minuti. La Via Lattea non c’è: tra dicembre e gennaio il suo centro è nel cielo di giorno.</p>`;
+function giorniScelta(oggi) {
+  const t = TUTTI().map(g => g.data); return { lista: t, sel: t.includes(oggi) ? oggi : (oggi < t[0] ? t[0] : t[t.length - 1]) };
 }
-API.html = html;
+function selettore(lista, sel) {
+  return `<div class="fl-sel" role="tablist" aria-label="Giorno">${lista.map(d => `<button type="button" role="tab" data-fl="${d}" aria-selected="${d === sel}"><small>${esc(dataIt(d).split(" ")[0])}</small><b>${esc(String(+d.slice(8)))}</b></button>`).join("")}</div>`;
+}
+function htmlGiorno(d, I) {
+  const g = giorno(d); if (!g) return "";
+  return `<div class="fl-top"><h2>${esc(dataIt(d))} · ${esc(g.cittaSera || g.cittaMattina || "")}</h2></div>${widgetLuce(g, I)}<div class="fl-r">${widgetLuna(g, I)}${widgetCielo(g, I)}</div>${widgetConsigli(g, I)}`;
+}
+function html(ms, I, scelto) {
+  I = I || (n => ""); const oggi = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), { lista, sel } = giorniScelta(oggi), d = lista.includes(scelto) ? scelto : sel;
+  return `${selettore(lista, d)}<div data-fl-corpo>${htmlGiorno(d, I)}</div>${widgetPose(I)}`;
+}
+API.html = html; API.htmlGiorno = htmlGiorno; API.selettore = selettore; API.giorniScelta = giorniScelta;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoLuce = API;
 })(typeof window !== "undefined" ? window : globalThis);

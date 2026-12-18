@@ -1226,3 +1226,62 @@ body.blocca-m{overflow:hidden}
 #v-foto .ut>.nota{margin:8px var(--m)}
 #v-foto .ut>h2{margin-left:var(--m);margin-right:var(--m)}
 #v-foto .ut-c .ut-l{margin-left:0;margin-right:0}
+
+/* v92: CTA «crea con l'app» sotto la scelta del media: arancione pieno (livello alto), non bianche come i pulsanti di livello inferiore; nascoste all'ospite */
+.al-cta{display:grid;gap:10px;margin:4px var(--m) 0}
+.btn.cta{background:var(--accent);color:var(--on);justify-content:flex-start;gap:12px;padding:12px 18px;text-decoration:none;text-align:left;max-width:none;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.btn.cta .i{width:26px;height:26px}
+.btn.cta span{display:flex;flex-direction:column;gap:1px}
+.btn.cta small{font-weight:400;font-size:var(--t-note);opacity:.85}
+.ospite .al-cta{display:none}
+
+/* v92: pagina Foto come dashboard (selettore di giorno + widget). Poco testo, numeri grandi. */
+.fl{padding:0 0 24px}
+.fl-sel{display:flex;gap:8px;overflow-x:auto;padding:4px var(--m) 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fl-sel::-webkit-scrollbar{display:none}
+.fl-sel button{flex:0 0 auto;width:52px;min-height:62px;border:0;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text)}
+.fl-sel small{font-size:var(--t-note);color:var(--sec);text-transform:uppercase}
+.fl-sel b{font-size:20px;letter-spacing:-.03em}
+.fl-sel [aria-selected=true]{background:var(--accent);color:var(--on);box-shadow:none}
+.fl-sel [aria-selected=true] small{color:var(--on)}
+.fl-top h2{margin:6px var(--m) 10px;font-size:26px;letter-spacing:-.04em}
+.fl-w{margin:0 var(--m) 12px;padding:16px;background:#fff;border-radius:var(--r-card)}
+.fl-w h3{margin:0 0 10px;font-size:var(--t-sec);color:var(--sec);text-transform:uppercase;letter-spacing:.06em}
+.fl-r{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 var(--m) 12px}
+.fl-r .fl-w{margin:0}
+.fl-w2{display:flex;gap:12px;align-items:flex-start}
+.fl-w2 div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fl-w2 h3{margin-bottom:2px}
+.fl-n{font-size:30px;line-height:1.05;letter-spacing:-.04em}
+.fl-w small,.fl-g small,.fl-k small{font-size:var(--t-note);color:var(--sec);line-height:1.3}
+.fl-bar{position:relative;height:18px;border-radius:9px;background:#2A2C2F;overflow:hidden}
+.fl-s{position:absolute;top:0;bottom:0}
+.fl-s.d{background:#FFE9B8}.fl-s.o{background:var(--accent)}.fl-s.b{background:#4F7BD9}
+.fl-ore{position:relative;height:16px;margin-top:4px;font-size:11px;color:var(--sec)}
+.fl-ore span{position:absolute;transform:translateX(-50%)}
+.fl-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.fl-c{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border-radius:14px;background:var(--bg)}
+.fl-c b{font-size:20px;letter-spacing:-.03em}
+.fl-i .i{width:18px;height:18px;color:var(--aink)}
+.fl-leg{margin:10px 0 0;font-size:var(--t-note);color:var(--sec);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.fl-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;background:#4F7BD9}
+.fl-leg i.o{background:var(--accent)}
+.fl-ic{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--aink)}
+.fl-ic .i{width:20px;height:20px}
+.fl-lu{position:relative;flex:none;width:44px;height:44px;border-radius:50%;background:#2A2C2F;overflow:hidden}
+.fl-lu i{position:absolute;top:0;bottom:0;right:0;width:calc(var(--p) * 1%);background:#F3F0E8;border-radius:0 50% 50% 0 / 0 100% 100% 0}
+.fl-k{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fl-k li{display:flex;gap:12px;align-items:flex-start}
+.fl-k div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fl-k b{font-size:var(--t-body)}
+.fl-t{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:baseline;margin:0 0 12px}
+.fl-t>b{grid-column:1/-1;font-size:var(--t-body)}
+.fl-t span{display:contents}
+.fl-t em{font-style:normal;color:var(--sec);font-size:var(--t-sec)}
+.fl-t span b{grid-column:3;font-size:18px;letter-spacing:-.02em}
+.fl-t span em{grid-column:1}
+
+/* v92: Luna e Stelle in colonna (icona sopra, numero sotto) cosi' l'intervallo orario sta su una riga */
+.fl-r .fl-w2{flex-direction:column;gap:8px}
+.fl-r .fl-n{font-size:26px;white-space:nowrap}
+.fl-sel{padding-top:10px}

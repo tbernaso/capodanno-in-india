@@ -101,7 +101,7 @@ else {
   root.OggiUI = API;
   root.document.addEventListener("click", e => {
     const b = e.target.closest("[data-og]"); if (!b) return; const a = b.dataset.og, doc = root.document, nav = s => { const x = doc.querySelector(`.nav button[data-sez=${s}]`); if (x) x.click(); };
-    if (a === "sos") { const s = doc.querySelector(".nav [data-sos=apri]"); if (s) s.click(); }
+    if (a === "sos") { const s = doc.querySelector("[data-sos=apri]"); if (s) s.click(); }
     else if (a === "spese") nav("spese");
     else if (a === "ricordo") { nav("diario"); if (root.DiarioUI && root.DiarioUI._s) root.DiarioUI._s.paginaRicordo(null); }
     else if (a === "kit") doc.dispatchEvent(new root.CustomEvent("piano-tab", { detail: "kit" }));
