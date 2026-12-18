@@ -32,10 +32,10 @@ test("v109 scatto: ogni scorciatoia porta nella fascia di luce giusta (dorata ->
 test("v109 scatto: testi in italiano per Sole e Luna (altezza, punto cardinale, gradi), fase della Luna, segno sulla barra; dati sbagliati danno null senza errori", () => {
   const x = F.scatto("2027-01-02", "Udaipur", 17 * 60 + 45);
   assert.equal(x.ora, "17:45"); assert.equal(x.luce, "dorata"); assert.equal(x.luceNome, "luce dorata"); assert.match(x.sole, /^\d+° sopra l'orizzonte · verso [NESO]{1,3} \(\d+°\)$/); assert.equal(x.sole, "2° sopra l'orizzonte · verso OSO (244°)");
-  assert.equal(x.luna, "sotto l'orizzonte"); assert.equal(x.lunaFase, "Luna calante · 24%"); assert.equal(x.lunaDati.crescente, false); assert.equal(x.segno, 68.8, "17:45 sulla barra 04:00-24:00");
+  assert.equal(x.luna, "sotto l'orizzonte"); assert.equal(x.lunaFase, "Luna calante · 24%"); assert.equal(x.lunaDati.crescente, false); assert.equal(x.segno, 74, "17:45 sulla barra 00:00-24:00");
   const n = F.scatto("2027-01-07", "Varanasi", 3 * 60); assert.equal(n.luce, "notte"); assert.match(n.sole, /^sotto l'orizzonte \(\d+°\)$/); assert.equal(n.soleSopra, false);
   const l = F.scatto("2026-12-26", "Delhi", 23 * 60); assert.equal(l.lunaSopra, true); assert.match(l.luna, /^\d+° sopra l'orizzonte · verso [NESO]{1,3} \(\d+°\)$/, "26/12 alle 23: la Luna (90%) e' alta");
-  assert.equal(F.scatto("2027-01-02", "Udaipur", 0).segno, 0); assert.equal(F.scatto("2027-01-02", "Udaipur", 1435).segno, 99.6, "23:55 sulla barra 04:00-24:00: il cursore si ferma a 23:55, non arriva al 100%");
+  assert.equal(F.scatto("2027-01-02", "Udaipur", 0).segno, 0); assert.equal(F.scatto("2027-01-02", "Udaipur", 1435).segno, 99.7, "23:55 sulla barra 00:00-24:00: non arriva al 100%");
   for (const bad of [["2027-01-02", "Atlantide", 600], ["2030-05-05", "Delhi", 600], ["2027-01-02", "Udaipur", 1440], ["2027-01-02", "Udaipur", -5], ["2027-01-02", "Udaipur", NaN], ["boh", "Delhi", 600], [undefined, undefined, undefined]]) assert.equal(F.scatto(...bad), null, JSON.stringify(bad));
   for (const l2 of F.LUOGHI()) for (let m = 0; m < 1440; m += 55) { const s = F.scatto("2026-12-30", l2, m); assert.ok(s && !/undefined|NaN|null/.test(JSON.stringify(s)), l2 + " " + m); }
   assert.match(F.NOTA_SCATTO, /mezzo grado/);

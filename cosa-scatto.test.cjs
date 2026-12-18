@@ -4,7 +4,7 @@ globalThis.Astro = require(A_ + "astro.js"); globalThis.Oggi = require(A_ + "ogg
 const MS = Date.UTC(2026, 11, 29, 3, 30), H = (v, o) => F.html(MS, n => "", "2027-01-02", v, Object.assign({ modo: "scatto", luogo: "Udaipur", ora: 18 * 60 + 25 }, o));
 test("v113 cosa scatto: in «Il mio scatto» c'e' la scheda con 7 scenari, setup Z7 II/Telefono, 3 obiettivi, cavalletto e ND; in modo Giorno non c'e'", () => {
   const h = H("tommaso"), g = F.html(MS, n => "", "2027-01-02", "tommaso");
-  assert.equal((h.match(/data-fc-sc="/g) || []).length, 7); assert.equal((h.match(/data-fc-set="/g) || []).length, 2); assert.equal((h.match(/data-fc-obi="/g) || []).length, 3); assert.ok(h.includes("data-fc-cav") && h.includes("data-fc-nd") && h.includes("Cosa scatto"));
+  assert.equal((h.match(/data-fc-sc="/g) || []).length, 7); assert.equal((h.match(/data-fc-set="/g) || []).length, 2); assert.equal((h.match(/data-fc-obi="/g) || []).length, 3); assert.ok(h.includes("data-fc-cav") && !h.includes("data-fc-nd") && H("tommaso", { scenario: "acqua" }).includes("data-fc-nd") && h.includes("Cosa scatto"));
   assert.ok(!g.includes("data-fc"), "in modo Giorno non c'e'"); assert.equal((h.match(/data-fc-sc="\w+" aria-pressed="true"/g) || []).length, 1, "un solo scenario scelto");
   assert.ok(h.includes('data-fc-sc="blu" aria-pressed="true"'), "alle 18:25 a Udaipur (ora blu) lo scenario di partenza e' «Ora blu»"); assert.ok(h.includes('data-fc-set="z7" aria-pressed="true"') && h.includes('data-fc-obi="26" aria-pressed="true"'), "Tommaso: Z7 II e 26 mm consigliato");
 });
@@ -26,7 +26,7 @@ test("v113 cosa scatto: il telefono (e la versione per Giuditta e Davide) non mo
 });
 test("v113 foto-ui: i comandi della scheda (scenario, setup, obiettivo, cavalletto, ND) ridisegnano solo la scheda; il cursore aggiorna anche «Cosa scatto»; la scelta si azzera uscendo da Foto", () => {
   const ui = src("foto-ui.js");
-  for (const x of ['closest("[data-fc-sc]")', 'closest("[data-fc-set]")', 'closest("[data-fc-obi]")', 't.matches("[data-fc-cav]")', 't.matches("[data-fc-nd]")', "F.htmlCosaScatto(d, l, ora, cosa, versione(chiMem()))", "cosa = {};", "...cosa"]) assert.ok(ui.includes(x), "manca " + x);
+  for (const x of ['closest("[data-fc-sc]")', 'closest("[data-fc-set]")', 'closest("[data-fc-obi]")', 't.matches("[data-fc-cav]")', 't.matches("[data-fc-nd]")', "F.htmlCosaScatto(d, l, ora, { ...cosa, gps }, versione(chiMem()))", "cosa = {};", "...cosa"]) assert.ok(ui.includes(x), "manca " + x);
   const css = src("app.css"); for (const x of [".fc{", ".fc-v{", ".fc-a{", ".fc-s{", ".fc button[aria-pressed=true]{"]) assert.ok(css.includes(x), "css " + x);
 });
 test("v113 cosa scatto: nessun errore ne' NaN in tutte le combinazioni di giorno, luogo, ora, scenario e setup (versione Tommaso e generica)", () => {
@@ -45,9 +45,23 @@ test("v114 cosa scatto: obiettivi in ordine di focale (26, 50, 70-180); il filtr
   const H3 = o => F.html(MS, n => "", "2027-01-02", "tommaso", Object.assign({ modo: "scatto", luogo: "Udaipur", ora: 10 * 60 }, o)), cosa = h => h.slice(h.indexOf("data-fc>"));
   assert.deepEqual([...cosa(H3({})).matchAll(/data-fc-obi="(\w+)"/g)].map(m => m[1]), ["26", "50", "70180"]);
   const nd = cosa(H3({ scenario: "acqua", nd: true, cavalletto: true })), ris = nd.slice(nd.indexOf("fc-ris"), nd.indexOf("fs-nota"));
-  assert.equal((ris.match(/stop/g) || []).length, 1, "ND/stop una volta sola nel risultato: " + ris.replace(/<[^>]+>/g, " ")); assert.ok(/ND:<\/b> circa \d/.test(ris) && /Monta:<\/b> 26 mm f\/2\.8 · cavalletto · ND/.test(ris));
+  assert.equal((ris.match(/stop/g) || []).length, 1, "ND/stop una volta sola nel risultato: " + ris.replace(/<[^>]+>/g, " ")); assert.ok(/ND:<\/b> gira il filtro a circa ×\d/.test(ris) && /Monta:<\/b> 26 mm f\/2\.8 · cavalletto · ND/.test(ris));
   const senza = cosa(H3({ scenario: "acqua", nd: true, cavalletto: false })); assert.ok(/Monta:<\/b> 26 mm f\/2\.8 · ND</.test(senza) && !/Monta:<\/b>[^<]*cavalletto/.test(senza), "senza cavalletto non e' in «Monta»"); assert.ok(senza.includes("Serve il cavalletto"), "l'avviso resta");
   const st = cosa(H3({ scenario: "stelle", ora: 22 * 60, cavalletto: false })); assert.ok(!/Monta:<\/b>[^<]*cavalletto/.test(st) && st.includes("Senza cavalletto"), "stelle senza cavalletto");
   const st2 = cosa(H3({ scenario: "stelle", ora: 22 * 60, cavalletto: true })); assert.ok(/Monta:<\/b>[^<]*cavalletto/.test(st2), "stelle con cavalletto");
   assert.match(src("app.css"), /\.fc-s\{flex-wrap:wrap;overflow:visible;margin:0;padding:0\}/, "i 7 scenari vanno a capo");
+});
+
+test("v122 comandi ND: la scelta del tempo (1-30 s) compare solo con Acqua liscia e filtro acceso; ogni tasto e' da 44 px; il tocco aggiorna solo la scheda; il valore del filtro e' scritto una volta sola", () => {
+  const A2 = (o) => H("tommaso", Object.assign({ scenario: "acqua", ora: 10 * 60 }, o)), cont = h => h.slice(h.indexOf("data-fc>"), h.indexOf("</section>", h.indexOf("data-fc>")));
+  const on = cont(A2({ nd: true })), off = cont(A2({ nd: false })), altro = cont(H("tommaso", { scenario: "stelle", ora: 22 * 60, nd: true }));
+  assert.equal((on.match(/data-fc-ndt="/g) || []).length, 6, "6 tempi"); for (const t of [1, 2, 4, 8, 15, 30]) assert.ok(on.includes(`data-fc-ndt="${t}" aria-pressed="${t === 2}"`), t + " s"); assert.ok(on.includes("Tempo voluto") && on.includes("Filtro ND (×2–×2000)"));
+  assert.ok(!off.includes("data-fc-ndt") && off.includes("data-fc-nd") && !altro.includes("data-fc-nd"), "il filtro ha senso solo per l'acqua; i tempi solo col filtro acceso");
+  const otto = cont(A2({ nd: true, ndTempo: 8 })); assert.ok(otto.includes('data-fc-ndt="8" aria-pressed="true"') && (otto.match(/data-fc-ndt="\d+" aria-pressed="true"/g) || []).length === 1 && /<b>8 s<\/b>/.test(otto), "scelto 8 s: tasto acceso, tempo 8 s");
+  assert.ok(/ND:<\/b> gira il filtro a circa ×\d+ \(\d+(\.\d)? stop\) · il tuo va da ×2 a ×2000/.test(on), "testo del filtro: " + on.replace(/<[^>]+>/g, " ").slice(0, 400)); assert.equal((on.slice(0, on.indexOf("fs-nota")).match(/stop/g) || []).length, 1, "gli stop del filtro sono scritti una volta sola"); assert.equal((on.slice(0, on.indexOf("fs-nota")).match(/<b>ND:<\/b>/g) || []).length, 1, "valore del filtro scritto una volta sola");
+  for (const v of ["generica", "android"]) { const x = cont(H(v, { scenario: "acqua", ora: 10 * 60, nd: true, ndTempo: 8 })); assert.ok(!x.includes("data-fc-ndt") && !x.includes("data-fc-nd") && !/×/.test(x), v + ": il telefono non ha il filtro"); }
+  const ui = src("foto-ui.js"); assert.ok(ui.includes('closest("[data-fc-ndt]")') && ui.includes("ndTempo: Number(nt.dataset.fcNdt)"), "tocco -> ndTempo -> solo la scheda (aggiornaScatto)"); assert.ok(/const nt = [^;]*; if \(nt\) \{ cosa = \{[^}]*\}; aggiornaScatto\(\); return; \}/.test(ui));
+  const css = src("app.css"); assert.match(css, /\.fc-ndt\{display:grid;grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/, "sei tempi su una riga"); assert.match(css, /\.fc-ndt button\{min-width:0;padding:0 2px\}/); assert.ok(/\.fc button\{min-height:44px;/.test(css), "tasti da 44 px");
+  assert.ok(F.html(MS, n => "", "2027-01-02", "tommaso", { modo: "scatto", luogo: "Udaipur", ora: 600, scenario: "acqua", nd: true, ndTempo: 4 }).includes('data-fc-ndt="4" aria-pressed="true"'), "ndTempo passa da html()");
+  for (const bad of [0, -3, 99, NaN, "x", null]) { const x = cont(A2({ nd: true, ndTempo: bad })); assert.ok(x.includes('data-fc-ndt="2" aria-pressed="true"') && !/undefined|NaN/.test(x), "tempo " + bad + " -> 2 s"); }
 });

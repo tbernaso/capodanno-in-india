@@ -1,4 +1,5 @@
-/* pratico-dati.js · orari, chiusure, extra a pagamento e regole di tutti i luoghi, sulle date del programma.
+/* v130: tre fasce corrette perche' il PROGRAMMA fa fede sulla ricerca: Taj = tramonto il 5/1 e alba il 6/1; Mehrangarh = mattina del 1/1; Galtaji = dopo l'atterraggio del 3/1 (pomeriggio).
+   pratico-dati.js · orari, chiusure, extra a pagamento e regole di tutti i luoghi, sulle date del programma.
    Fonte: ricerca del 2026-12-02 (P4) su siti ufficiali (ASI, Mehrangarh, ecc.) e Google Maps. «c» = confidenza (alta/media/bassa); «a» = false: nelle date del programma potrebbe non essere visitabile.
    «x» = extra a pagamento: [voce, prezzo in rupie o null se non trovato]. «n» = nota della ricerca. Dati da ricontrollare vicino alla partenza. */
 window.PRATICO = {
@@ -553,7 +554,7 @@ window.PRATICO = {
   "o": "09:00-17:00",
   "cp": "Possibili orari ridotti il 1° gennaio; verificare prima della partenza",
   "p": "Consigliato online per biglietti e lift",
-  "m": "Tardo pomeriggio del 01/01/2027 per luce dorata e vista sulla città",
+  "m": "Mattina del 01/01/2027, prima di Ranakpur e Udaipur",
   "x": [
    [
     "Ascensore fino al forte (solo andata, a persona)",
@@ -940,7 +941,7 @@ window.PRATICO = {
   "cs": "venerdì per la visita ordinaria",
   "cp": "Il Taj è chiuso il venerdì. La visita notturna esiste solo nelle notti intorno alla luna piena (24/12/2026 e 22/01/2027): non cade nei giorni del viaggio.",
   "p": "Sì, biglietto online ASI consigliato",
-  "m": "Alba del 05/01/2027 per minor folla; tardo pomeriggio del 06/01/2027 per luce calda",
+  "m": "Tramonto del 05/01/2027 per luce calda; alba del 06/01/2027 per minor folla",
   "x": [
    [
     "Audioguida",
@@ -1003,7 +1004,7 @@ window.PRATICO = {
   "c": "media",
   "o": "In genere 05:00-21:00; templi con orari di culto propri",
   "p": "No",
-  "m": "Mattina del 03/01/2027 per minor folla e luce",
+  "m": "Pomeriggio del 03/01/2027, dopo l'atterraggio",
   "r": [
    "Abbigliamento modesto",
    "Togliere le scarpe nei templi",

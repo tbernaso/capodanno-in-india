@@ -102,6 +102,44 @@ const TELEFONO_IPHONE = {
   acqua: ["Con l'iPhone fermo su un appoggio scatta una Live Photo (icona dei cerchi); poi in Foto scorri la foto verso l'alto e scegli «Lunga esposizione».", "Funziona se l'acqua si muove."],
   luna: ["Tocca la Luna e trascina il sole verso il basso finché si vedono i crateri.", "Meglio con un po' di paesaggio intorno: da sola resta un puntino."]
 };
+/* v122: tempi voluti con il filtro ND (secondi) e valore del filtro scritto con 2 cifre significative (×510, non ×512: sul filtro non c'e' una precisione maggiore) */
+const TEMPI_ND = [1, 2, 4, 8, 15, 30], TEMPO_ND_BASE = 2;
+const fattoreTxt = f => "×" + Number(Number(f).toPrecision(2));
+/* ---------- v127 · profondità di campo e iperfocale (solo Z7 II) ----------
+   H = f²/(N·c) + f;  vicino = s(H−f)/(H+s−2f);  lontano = s(H−f)/(H−s) (infinito se s ≥ H).  f = focale, N = diaframma, c = cerchio di confusione, s = distanza messa a fuoco (tutto in mm).
+   c normale = 0,025 mm (foto guardate intere o stampate, la convenzione più usata sul pieno formato); «al 100%» = 2 pixel del sensore (0,0087 mm): più severo, per chi ingrandisce a pixel. */
+const DIST_LISTA = [0.5, 1, 2, 3, 5, 10, 20], COC_NORMALE = 0.025, FOCALI_ZOOM = [70, 100, 135, 180];
+const cocPixel = () => 2 * ATTREZZATURA.corpo.passoMicron / 1000;
+const DIST_SCENARIO = { blu: 10, dorata: 5, architettura: 10, strada: 3, acqua: 10 }, SCENARI_FUOCO = Object.keys(DIST_SCENARIO);
+const numeroF = t => { const n = parseFloat(String(t == null ? "" : t).replace("f/", "").replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : null; };
+const iperfocale = (f, N, c) => (f > 0 && N > 0 && c > 0) ? f * f / (N * c) + f : null;
+function profondita(f, N, s, c) {
+  const H = iperfocale(f, N, c); if (H === null || !(s > f)) return null;
+  const vicino = s * (H - f) / (H + s - 2 * f), lontano = s >= H ? Infinity : s * (H - f) / (H - s);
+  return { H, vicino, lontano, dof: lontano - vicino };
+}
+function fmtDist(mm, cm) {
+  if (mm === Infinity) return "all'infinito"; if (!(mm > 0)) return ""; if (cm && mm < 10000) return Math.round(mm / 10) + " cm";   // cm = true: zona nitida stretta, i metri a un decimale non bastano
+  const m = mm / 1000; if (m < 1 && Math.round(mm / 10) < 100) return Math.round(mm / 10) + " cm"; if (m < 1) return "1 m";
+  if (m < 10) return String(Math.round(m * 10) / 10).replace(".", ",") + " m";
+  if (m < 1000) return Math.round(m) + " m";
+  return String(Math.round(m / 100) / 10).replace(".", ",") + " km";
+}
+/* tutto cio' che serve alla scheda: null se lo scenario non c'entra (stelle e Luna sono all'infinito) o se i dati non sono validi */
+function fuoco(scen, idObi, diaframmaTxt, distM, nit, focaleScelta) {
+  if (!SCENARI_FUOCO.includes(scen)) return null;
+  const lens = ATTREZZATURA.obiettivi.find(o => o.id === idObi) || ATTREZZATURA.obiettivi.find(o => o.id === CONSIGLIATO[scen]), zoom = lens.focaleMin !== lens.focaleMax, foc = zoom && FOCALI_ZOOM.includes(Number(focaleScelta)) ? Number(focaleScelta) : focaleRif(lens.id, scen), N = numeroF(diaframmaTxt); if (!N) return null;
+  const d = DIST_LISTA.includes(Number(distM)) ? Number(distM) : DIST_SCENARIO[scen], modo = nit === "pix" ? "pix" : "norm", c = modo === "pix" ? cocPixel() : COC_NORMALE, p = profondita(foc, N, d * 1000, c); if (!p) return null;
+  const nFmt = "f/" + String(N).replace(".", ",");
+  const testa = lens.nome.replace(/ f\/.*$/, "") + (zoom ? " a " + foc + " mm" : "") + " · " + nFmt;
+  const cm = p.lontano !== Infinity && p.dof < 300;   // zona nitida sotto i 30 cm: centimetri («197 cm a 203 cm»), non «2 m a 2 m»; sopra, i metri con un decimale bastano («2,7 m a 3,4 m»)
+  const mm = p.lontano !== Infinity && p.dof < 30;   // sotto i 3 cm: millimetri
+  const riga = mm ? "A " + fmtDist(d * 1000) + ": la zona nitida è di soli " + Math.max(1, Math.round(p.dof)) + " mm." : "A " + fmtDist(d * 1000) + ": nitido da " + fmtDist(p.vicino, cm) + (p.lontano === Infinity ? " all'infinito" : " a " + fmtDist(p.lontano, cm)) + (p.lontano === Infinity ? "" : " (zona nitida " + fmtDist(p.dof, true) + ")") + ".";
+  const iper = "Iperfocale: metti a fuoco a " + fmtDist(p.H) + " e tutto è nitido da " + fmtDist(p.H / 2) + " all'infinito.";
+  const nota = modo === "pix" ? "Al 100%: cerchio di " + String(Math.round(c * 1000) / 1000).replace(".", ",") + " mm (2 pixel). Più severo: la zona nitida è molto più corta." : "Nitidezza normale: foto guardate intere o stampate (cerchio di 0,025 mm).";
+  const diffr = N >= 11 ? "Oltre f/11 con 45 megapixel la diffrazione toglie nitidezza: se puoi, apri un poco." : "";
+  return { testa, riga, iper, nota, diffr, dist: d, modo, N, focale: foc, H: p.H, vicino: p.vicino, lontano: p.lontano, dof: p.dof, c, zoom };
+}
 const gradiSole = alt => alt >= 0 ? Math.round(alt) + "° sopra l'orizzonte" : Math.round(-alt) + "° sotto l'orizzonte";
 function consiglio(scen, ctx) {
   ctx = ctx || {}; const sc = SCENARI.find(s => s.id === scen); if (!sc) return null;
@@ -135,17 +173,23 @@ function consiglio(scen, ctx) {
   } else if (scen === "strada") {
     metti(dai(4, 1 / 250)); out.righe.push("Almeno 1/250 s per soggetti in movimento.", "Chiedi sempre prima di fotografare le persone.");
   } else if (scen === "acqua") {
-    if (cav) out.montare.push("cavalletto"); const N0 = Math.max(8, lens.f), base = tempoDa(ev, N0, ISO_LISTA[0]), TARGET = 2;
-    if (!ctx.nd) { out.valori = { f: fTxt(N0), t: fmtPosa(arrotondaTempo(base)), iso: "ISO " + ISO_LISTA[0] }; if (base < 1) out.avvisi.push("Senza filtro ND il tempo è " + fmtPosa(arrotondaTempo(base)) + ": l'acqua non si liscia."); else out.righe.push("Il tempo è già " + fmtPosa(arrotondaTempo(base)) + ": l'acqua si liscia anche senza filtro."); }
-    else if (ev < 9) { out.valori = { f: fTxt(N0), t: fmtPosa(arrotondaTempo(base)), iso: "ISO " + ISO_LISTA[0] }; out.righe.push("Con questa luce non serve il filtro: il tempo è già " + fmtPosa(arrotondaTempo(base)) + "."); }
+    /* v122: il filtro e' VARIABILE (ND 2-2000: da 1 a circa 11 stop): l'app dice a che valore girarlo per il tempo voluto (1, 2, 4, 8, 15 o 30 s), non «ND 2000» fisso */
+    if (cav) out.montare.push("cavalletto"); const N0 = Math.max(8, lens.f), base = tempoDa(ev, N0, ISO_LISTA[0]), ND = ATTREZZATURA.nd, TARGET = TEMPI_ND.includes(ctx.ndTempo) ? ctx.ndTempo : TEMPO_ND_BASE;
+    const senza = fmtPosa(arrotondaTempo(base)), valoriSenza = () => { out.valori = { f: fTxt(N0), t: senza, iso: "ISO " + ISO_LISTA[0] }; };
+    if (!ctx.nd) { valoriSenza(); if (base < 1) out.avvisi.push("Senza filtro ND il tempo è " + senza + ": l'acqua non si liscia."); else out.righe.push("Il tempo è già " + senza + ": l'acqua si liscia anche senza filtro."); }
     else {
-      let N = N0, f = TARGET / base, extra = null;
-      if (f < 2) { out.valori = { f: fTxt(N0), t: fmtPosa(arrotondaTempo(base)), iso: "ISO " + ISO_LISTA[0] }; out.righe.push("Non serve il filtro: il tempo è già " + fmtPosa(arrotondaTempo(base)) + "."); }
+      let N = N0, f = TARGET / base;
+      if (f <= 1) { valoriSenza(); out.righe.push("Non serve il filtro: senza è già " + senza + ", più dei " + fmtPosa(TARGET) + " voluti."); }
+      else if (f < ND.fattoreMin) { valoriSenza(); out.righe.push("Senza filtro il tempo è già " + senza + ". Il tuo filtro parte da ×" + ND.fattoreMin + " e lo porta a " + fmtPosa(arrotondaTempo(base * ND.fattoreMin)) + "."); }
       else {
-        if (f > 2000) { N = 16; f = TARGET / tempoDa(ev, 16, ISO_LISTA[0]); }
-        if (f > 2000) { f = 2000; extra = "Troppo luminoso: con f/16 e ND al massimo il tempo è " + fmtPosa(arrotondaTempo(tempoDa(ev, 16, ISO_LISTA[0]) * 2000)) + "."; }
-        const t = extra ? tempoDa(ev, 16, ISO_LISTA[0]) * 2000 : TARGET; out.valori = { f: fTxt(N), t: fmtPosa(arrotondaTempo(t)), iso: "ISO " + ISO_LISTA[0] };
-        out.nd = { fattore: Math.round(f), stop: Math.round(stopND(f) * 10) / 10 }; out.montare.push("ND"); out.righe.push("L'acqua diventa liscia e le persone che passano spariscono."); if (extra) out.avvisi.push(extra);
+        if (f > ND.fattoreMax) { N = 16; f = TARGET / tempoDa(ev, 16, ISO_LISTA[0]); }
+        let tFin = TARGET, esito = "ok";
+        if (f > ND.fattoreMax) { f = ND.fattoreMax; tFin = tempoDa(ev, 16, ISO_LISTA[0]) * ND.fattoreMax; esito = "troppo-luminoso"; out.avvisi.push("Troppo luminoso per " + fmtPosa(TARGET) + ": con f/16 e il filtro al massimo (×" + ND.fattoreMax + ") il tempo è " + fmtPosa(arrotondaTempo(tFin)) + ". Aspetta una luce più bassa o scegli un tempo più corto."); }
+        else if (f >= ND.fattoreMax * 0.8) { esito = "al-limite"; out.righe.push("Sei vicino al massimo del filtro (×" + ND.fattoreMax + "): se la luce aumenta non arrivi più al tempo voluto."); }
+        out.valori = { f: fTxt(N), t: fmtPosa(arrotondaTempo(tFin)), iso: "ISO " + ISO_LISTA[0] };
+        out.nd = { fattore: Math.round(f), testo: fattoreTxt(f), stop: Math.round(stopND(f) * 10) / 10, min: ND.fattoreMin, max: ND.fattoreMax, tempoVoluto: TARGET, esito }; out.montare.push("ND");
+        out.righe.push("L'acqua diventa liscia e le persone che passano spariscono.");
+        if (idObi === "26" && f >= 300) out.righe.push("Con il 26 mm e il filtro molto chiuso può comparire una banda scura a X: se la vedi, riapri un poco il filtro e accetta un tempo più corto.");
       }
     }
     if (!cav) out.avvisi.push("Serve il cavalletto: con questi tempi a mano la foto viene mossa.");
@@ -160,7 +204,7 @@ function consiglio(scen, ctx) {
   if (!cav && (scen === "blu" || scen === "architettura") && out.valori && ev < 8) out.avvisi.push("Col cavalletto potresti scendere con gli ISO.");
   return out;
 }
-const EXTRA = { LUNA_BASSA, ISO_LISTA, ISO_MAX, STOP_STAB_DICHIARATI, STOP_STAB_USATI, manoLiberaStab, evDaAltezza, tempoDa, arrotondaTempo, trovaEsposizione, SCENARI, CONSIGLIATO, focaleRif, NOTA_ESPOSIZIONE, consiglio };
+const EXTRA = { FOCALI_ZOOM, DIST_LISTA, DIST_SCENARIO, SCENARI_FUOCO, COC_NORMALE, cocPixel, numeroF, iperfocale, profondita, fmtDist, fuoco, TEMPI_ND, TEMPO_ND_BASE, fattoreTxt, LUNA_BASSA, ISO_LISTA, ISO_MAX, STOP_STAB_DICHIARATI, STOP_STAB_USATI, manoLiberaStab, evDaAltezza, tempoDa, arrotondaTempo, trovaEsposizione, SCENARI, CONSIGLIATO, focaleRif, NOTA_ESPOSIZIONE, consiglio };
 const API = Object.assign({ ATTREZZATURA, MAX_POSA_S, posaStelle, posa500, manoLibera, conND, stopND, fmtPosa, stelleTabella, lunaEsposizione  }, EXTRA);
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoAttrezzatura = API;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -46,7 +46,7 @@ test("v98 foto: dashboard con un tasto per ogni giorno (16), un solo giorno scel
 test("v98 foto-ui: il tocco su un giorno usa lo stesso attributo che il selettore produce (data-fl), non un altro", () => {
   const ui = src("foto-ui.js"), fl = src("fotoluce.js");
   assert.ok(ui.includes('closest("[data-fl]")') && ui.includes("g.dataset.fl;") && !ui.includes("data-fl-g") && !ui.includes("flG"), "attributo del tocco");
-  assert.ok(fl.includes('data-fl="${d}"'), "attributo prodotto dal selettore"); assert.ok(ui.includes("F.html(Date.now(), I, sel, versione(chiMem()), { modo, luogo, ora, ...cosa })"), "le icone e la versione passano a html()");
+  assert.ok(fl.includes('data-fl="${d}"'), "attributo prodotto dal selettore"); assert.ok(ui.includes("F.html(Date.now(), I, modo === \"scatto\" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, ...cosa })"), "le icone e la versione passano a html()");
   assert.ok(ui.includes('.fl-sel [aria-selected=true]') && !ui.includes("fl-chip"), "il giorno scelto si porta in vista");
 });
 test("v98 foto: consigli con titolo e riga breve, legati a Luna e luogo (stelle il 7/1 con 8,8 s; Luna il 26/12; niente stelle l'ultimo giorno); la Luna ha il suo disco", () => {
@@ -123,7 +123,7 @@ test("v103 foto: la scheda Luna racconta la NOTTE (stessa finestra delle Stelle,
 test("v104 foto: «stasera» / «di notte» / «dopo mezzanotte» secondo l'ora; il consiglio ND e la tabella pose usano la stessa base (1/125 s = 16 s); il disco ha il bordo", () => {
   assert.equal(F.quando(20 * 60 + 13), "stasera"); assert.equal(F.quando(22 * 60 + 54), "di notte"); assert.equal(F.quando(23 * 60 + 59), "di notte"); assert.equal(F.quando(0), "dopo mezzanotte"); assert.equal(F.quando(3 * 60 + 27), "dopo mezzanotte"); assert.equal(F.quando(5 * 60 + 59), "dopo mezzanotte"); assert.equal(F.quando(6 * 60), "stasera", "dalle 6 in poi");
   assert.equal(F.quando(24 * 60 + 90), "dopo mezzanotte", "minuti oltre le 24 ore"); assert.ok(!/\(stanotte\)/.test(src("fotoluce.js")), "«stanotte» non c'e' piu'");
-  const nd = F.consigli(F.giorno("2027-01-02")).find(x => x.k === "nd"); assert.ok(nd.s.includes("1/125 s diventa 16 s"), "consiglio ND: " + nd.s);
+  const nd = F.consigli(F.giorno("2027-01-02")).find(x => x.k === "nd"); assert.ok(nd.s.includes("1/125 s diventa 1 s con ×125 e 16 s con ×2000"), "consiglio ND: " + nd.s); assert.ok(nd.t.startsWith("ND variabile: "), "il filtro e' variabile, non «ND 2000»: " + nd.t);
   assert.ok(F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-02", "tommaso").includes("16 s"), "tabella pose: 16 s");
   assert.match(src("app.css"), /\.fl-lu svg circle\{stroke:rgba\(0,0,0,\.35\)/);
 });
