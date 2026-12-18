@@ -95,8 +95,6 @@ function avvia() {
     const ul = el && el.querySelector("[data-dv-lista]"), sint = el && el.querySelector("[data-dv-sint]"); if (!ul || !sint) return;
     const t = Date.now(), d = F.giornoScelto(t, sel), cur = el.querySelector(".fl-sel [aria-selected=true]");
     if (cur && cur.dataset.fl !== d) { disegna(); return; }   // passata la mezzanotte (e non hai scelto un giorno a mano) la pagina intera passa al giorno nuovo: mai due giorni insieme
-    const sp = el.querySelector("[data-ps-sint]"), ps = el.querySelector("[data-ps-lista]");
-    if (sp && ps) { const P = F.datiPose(d, F.luogoDelGiorno(d), F.oraAttuale(t), null, {}); if (P) { const pq = el.querySelector("[data-ps-q]"), q2 = F.quandoPose(P, F.etichettaPoseGiorno(d, t)); if (pq && pq.textContent !== q2) pq.textContent = q2; const s2 = F.sintesiPose(P); if (sp.textContent !== s2) sp.textContent = s2; const tmp2 = doc.createElement("template"); tmp2.innerHTML = F.righePose(P); if (tmp2.innerHTML !== ps.outerHTML) ps.outerHTML = F.righePose(P); } }
     const s = F.sintesiDove(d, t), h = F.htmlDoveLista(d, t); if (sint.textContent !== s) sint.textContent = s;
     const tmp = doc.createElement("template"); tmp.innerHTML = h; if (h && tmp.innerHTML !== ul.outerHTML) ul.outerHTML = h;
   }
@@ -120,15 +118,19 @@ function avvia() {
       const adesso = t.closest("[data-fs-adesso]"); if (adesso) { ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(true); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)
       const va = t.closest("[data-fs-vai]"); if (va) { ora = Number(va.dataset.fsVai); const dd = va.dataset.fsVaig, l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(F.giornoScelto(Date.now(), giornoS), gps); if (dd && F.giorniDi(l).includes(dd)) giornoS = dd; disegna(true); return; }   // v124: il conto alla rovescia porta all'ora dell'evento
       const pa = t.closest("[data-fs-passo]"); if (pa) { if (ev.detail === 0) passo(Number(pa.dataset.fsPasso)); return; }   // detail 0 = da tastiera; col dito il passo parte da pointerdown (e si ripete tenendo premuto)
-      const sc = t.closest("[data-fc-sc]"); if (sc) { cosa = { ...cosa, scenario: sc.dataset.fcSc, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined }; aggiornaScatto(); return; }   // un altro scenario: l'obiettivo torna quello consigliato
+      const pr = t.closest("[data-fc-par]"); if (pr) { cosa = { ...cosa, par: pr.dataset.fcPar }; aggiornaScatto(); return; }   // v136: quale dei tre valori cambi
+      const pa2 = t.closest("[data-fc-pas]"); if (pa2) {   // v136: un passo di 1/3 di stop (+ = piu' luce) sul valore scelto; parte dai valori consigliati
+        const v = el.querySelector(".fc-v"); if (v && v.dataset) { const cur = { f: +v.dataset.f, t: +v.dataset.t, iso: +v.dataset.iso }, par = cosa.par || "t"; cosa = { ...cosa, man: F.passoManuale(cur, par, Number(pa2.dataset.fcPas) > 0 ? 1 : -1, +v.dataset.fmin) }; aggiornaScatto(); } return; }
+      const ze = t.closest("[data-fc-zero]"); if (ze) { const v = el.querySelector(".fc-v"), [p, val] = ze.dataset.fcZero.split(":"); if (v && v.dataset && ["f", "t", "iso"].includes(p) && Number.isFinite(+val)) { cosa = { ...cosa, par: p, man: { f: +v.dataset.f, t: +v.dataset.t, iso: +v.dataset.iso, [p]: +val } }; aggiornaScatto(); } return; }
+      if (t.closest("[data-fc-auto]")) { cosa = { ...cosa, man: undefined }; aggiornaScatto(); return; }
+      const sc = t.closest("[data-fc-sc]"); if (sc) { cosa = { ...cosa, man: undefined, scenario: sc.dataset.fcSc, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined, ndTempo: undefined }; aggiornaScatto(); return; }   // un altro scenario: l'obiettivo torna quello consigliato
       const di = t.closest("[data-fc-dist]"); if (di) { cosa = { ...cosa, distanza: Number(di.dataset.fcDist) }; aggiornaScatto(); return; }   // v127: distanza del soggetto
       const fo = t.closest("[data-fc-foc]"); if (fo) { cosa = { ...cosa, focale: Number(fo.dataset.fcFoc) }; aggiornaScatto(); return; }   // v127: focale del 70-180
       const co = t.closest("[data-fc-coc]"); if (co) { cosa = { ...cosa, coc: co.dataset.fcCoc === "pix" ? "pix" : "norm" }; aggiornaScatto(); return; }
       const nf = t.closest("[data-fc-ndf]"); if (nf) { cosa = { ...cosa, ndFattore: Number(nf.dataset.fcNdf) }; aggiornaScatto(); return; }   // v133: valore del filtro ND scelto
-      const po = t.closest("[data-pose]"); if (po) {   // v133: una posa dell'accordion «Le tue pose»: in «Il mio scatto» sceglie lo scenario, dalla pagina Giorno porta a «Il mio scatto» all'ora attuale
-        const scen = po.dataset.pose, vaiSu = () => { const c = el.querySelector(".fc-scuro"); if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} } };
-        if (modo === "scatto") { cosa = { ...cosa, scenario: scen, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined }; aggiornaScatto(); vaiSu(); return; }
-        modo = "scatto"; ora = F.oraAttuale(); luogo = null; giornoS = null; cosa = { ...cosa, scenario: scen, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
+      const po = t.closest("[data-pose]"); if (po) {   // v133: una posa di «Le tue pose» (solo in «Il mio scatto»): sceglie lo scenario e porta alla scheda; i valori scelti a mano si azzerano
+        const scen = po.dataset.pose, c = el.querySelector(".fc-scuro"); cosa = { ...cosa, man: undefined, scenario: scen, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined, ndTempo: undefined }; aggiornaScatto();
+        if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} } return; }
       const nt = t.closest("[data-fc-ndt]"); if (nt) { cosa = { ...cosa, ndTempo: Number(nt.dataset.fcNdt), ndFattore: undefined }; aggiornaScatto(); return; }
       const st = t.closest("[data-fc-set]"); if (st) { cosa = { ...cosa, setup: st.dataset.fcSet }; aggiornaScatto(); return; }
       const ob = t.closest("[data-fc-obi]"); if (ob) { cosa = { ...cosa, obiettivo: ob.dataset.fcObi, focale: undefined }; aggiornaScatto(); }

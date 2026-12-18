@@ -1638,3 +1638,100 @@ div.fs-tra:active{scale:1}
 .fl-bar.trascina .fl-segno{transition:none}
 .fl-dv-ora .fl-dv-rail i{animation:fl-batti 2.4s ease-in-out infinite}
 }
+
+/* ===== v135: pagina Foto, ordine visivo (testi, pesi, forma dei box). I colori non cambiano.
+   Arial ha due soli pesi: la gerarchia si fa con corpo, colore e spazio, non con «un po' meno grassetto».
+   Quattro livelli: ETICHETTA (maiuscolo, piccola, grigia) · TITOLO RIGA (grassetto, medio) · TESTO (normale) · NOTA (piccola, grigia).
+   Numeri: titolo 26 · valori 22. Angoli: schede 20, box dentro le schede 14, tasti a pillola. ===== */
+#v-foto{--fl-m:calc(var(--t-sec) + 1px);--fl-r-in:14px;--fl-v:22px}
+/* etichette: piccole e distanziate, non piu' grandi del contenuto */
+#v-foto .fl-w h3,#v-foto .fl-acc-t b,#v-foto .fc-et,#v-foto .fl-t>b{font-size:var(--t-note);font-weight:700;letter-spacing:.08em;line-height:1.2;text-transform:uppercase}
+#v-foto .fl-w h3{margin:0 0 8px}
+#v-foto .fl-acc-t{gap:4px}
+#v-foto .fc-scuro h3{margin:0}
+/* accordion: l'etichetta e' piccola, il riepilogo e' la cosa da leggere (prima era il contrario: titolo 15 maiuscolo, riepilogo 18) */
+#v-foto .fl-acc-t small{font-size:var(--fl-m);line-height:1.3}
+#v-foto .fl-acc>summary{padding:12px 16px 12px 18px}
+/* titoli di riga: un solo corpo, grassetto; il resto e' testo normale e note */
+#v-foto .fl-dv-t b,#v-foto .fl-ps-n,#v-foto .fs-l b,#v-foto .fl-k b,#v-foto .fl-g b,#v-foto .fc-fu-t{font-size:var(--fl-m);line-height:1.25}
+#v-foto .fl-ps-n{color:var(--sec)}
+#v-foto .fs-tra-t{font-size:var(--fl-m);font-weight:400;line-height:1.3}
+#v-foto .fc-fu-r{font-size:var(--fl-m);line-height:1.35}
+#v-foto .fc-fu-r b{font-size:inherit}
+#v-foto small,#v-foto .fs-nota{line-height:1.4}
+#v-foto .fl-dv-t small,#v-foto .fl-ps-b small,#v-foto .fs-l small,#v-foto .fs-tra small{margin-top:1px}
+/* numeri: titolo 26, valori 22 (prima 20, 22, 24, 26 a caso) */
+#v-foto .fc-v b,#v-foto .fl-ps-v b,#v-foto .fl-dv-o,#v-foto .fl-c b,#v-foto .fl-g b{font-size:var(--fl-v)}
+#v-foto .fl-g b{line-height:1.15;letter-spacing:-.03em}
+#v-foto .fc-nome{font-size:20px;line-height:1.15}
+#v-foto .fl-dv-o{line-height:1.1}
+#v-foto .fl-ps-v{gap:2px 16px}
+/* tasti nella scheda scura: leggibili, senza gridare */
+#v-foto .fc-scuro button{font-size:calc(var(--t-sec) - 1px)}
+#v-foto .fc-dist button,#v-foto .fc-ndf button,#v-foto .fc-ndt button{font-size:calc(var(--t-sec) - 1px)}
+#v-foto .fc-opz{font-size:var(--t-sec)}
+#v-foto .fc-gr{gap:10px;padding-top:14px}
+#v-foto .fc-scuro{gap:16px}
+#v-foto .fc-v{gap:8px}
+#v-foto .fc-m{line-height:1.4}
+#v-foto .fc-r{gap:6px;line-height:1.4}
+/* forma: tre raggi, sempre gli stessi. Schede 20 (come l'app), box dentro 14, tasti a pillola */
+#v-foto .fl-acc-c .fl-w,#v-foto .fl-r>*,#v-foto .fl-ps-b,#v-foto .fl-dv-b,#v-foto .fs-tra,#v-foto .fl-g>*,#v-foto .fc-v span,#v-foto .fc-rum,#v-foto .fc-a,#v-foto .fl-sel button,#v-foto .fl-c,#v-foto .fl-t{border-radius:var(--fl-r-in)}
+#v-foto .fl-acc-c .fl-w{padding:14px 14px 12px}
+#v-foto .fl-acc-c{padding:2px 16px 16px}
+#v-foto .fl-ps{gap:6px}
+#v-foto .fl-ps-b{padding:12px 14px;gap:3px}
+#v-foto .fl-dv-b{padding:10px 14px}
+#v-foto .fs-tra{padding:12px 16px;gap:3px}
+#v-foto .fc-v span{padding:10px 12px 11px;gap:2px}
+#v-foto .fl-w,#v-foto .fl-acc{border-radius:var(--r-card)}
+#v-foto .fl-w{padding:18px 16px}
+#v-foto .fl-acc{padding:0}
+#v-foto .fl-w.fl-acc{padding:0}
+
+/* v135 (2): orari della scheda Luce su una riga sola e box tutti uguali; Sole e Luna della stessa grandezza */
+#v-foto .fl-g>*{min-width:0;justify-content:center}
+#v-foto .fl-g b{font-size:19px;white-space:nowrap;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#v-foto .fl-g small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-foto .fs-ris .fl-ic{width:36px;height:36px;background:#fff}
+#v-foto .fs-ris .fl-ic .i{width:22px;height:22px}
+#v-foto .fs-l{align-items:start}
+
+/* v135 (3): su schermi stretti (sotto 380 px) i quattro orari della scheda Luce vanno uno sotto l'altro: orario a sinistra, nome a destra (in due colonne non ci stanno e si tagliavano) */
+@media (max-width:379px){
+#v-foto .fl-g{grid-template-columns:1fr;gap:8px}
+#v-foto .fl-g>*{flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px}
+#v-foto .fl-g small{white-space:normal;overflow:visible;text-align:right}
+}
+
+/* v135 (4): sotto i 340 px orario ed etichetta stanno uno sopra l'altro (affiancati l'etichetta andava a capo e un box diventava piu' alto degli altri) */
+@media (max-width:339px){
+#v-foto .fl-g>*{flex-direction:column;align-items:flex-start;gap:1px;padding:10px 14px}
+#v-foto .fl-g small{text-align:left}
+}
+
+/* ===== v136: valori toccabili, − e +, esposimetro, «torna a zero» ===== */
+#v-foto .fc-v .fc-vb{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;height:auto;min-height:0;padding:10px 12px 11px;border:0;border-radius:var(--fl-r-in);background:rgba(255,255,255,.1);color:#fff;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#v-foto .fc-v .fc-vb small{font-size:var(--t-note);color:rgba(255,255,255,.65)}
+#v-foto .fc-v .fc-vb b{font-size:var(--fl-v);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff}
+#v-foto .fc-v .fc-vb[aria-pressed=true]{background:var(--saffron)}
+#v-foto .fc-v .fc-vb[aria-pressed=true] small,#v-foto .fc-v .fc-vb[aria-pressed=true] b{color:var(--ink)}
+#v-foto .fc-pm{display:grid;grid-template-columns:var(--h-tap) minmax(0,1fr) var(--h-tap);align-items:center;gap:10px}
+#v-foto .fc-pm button{width:var(--h-tap);height:var(--h-tap);padding:0;border-radius:50%;font:700 26px/1 Arial,Helvetica,sans-serif}
+#v-foto .fc-scuro .fc-pm button:disabled{opacity:.3;cursor:default}
+#v-foto .fc-pm-t{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:center}
+#v-foto .fc-pm-t b{font-size:var(--fl-m)}
+#v-foto .fc-pm-t small{font-size:var(--t-note);color:rgba(255,255,255,.65);line-height:1.3}
+#v-foto .fc-es{display:grid;gap:6px;padding:12px 12px 10px;border-radius:var(--fl-r-in);background:rgba(255,255,255,.08)}
+#v-foto .fc-es-s{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.28) 100%)}
+#v-foto .fc-es-s::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:rgba(255,255,255,.7)}
+#v-foto .fc-es-a{position:absolute;top:-5px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:var(--saffron);box-shadow:0 0 0 2px var(--ink);transition:left .18s var(--ease)}
+#v-foto .fc-es.ok .fc-es-a{background:#fff}
+#v-foto .fc-es-n{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
+#v-foto .fc-es-t{margin:0;display:grid;gap:2px}
+#v-foto .fc-es-t b{font-size:var(--fl-m)}
+#v-foto .fc-es-t small{font-size:var(--t-note);color:rgba(255,255,255,.65);line-height:1.3}
+#v-foto .fc-zr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#v-foto .fc-zr span{flex:1 1 100%;font-size:var(--t-note);color:rgba(255,255,255,.65)}
+#v-foto .fc-zr button{min-height:var(--h-tap);padding:0 14px;font-size:calc(var(--t-sec) - 1px)}
+#v-foto .fc-zr .fc-auto{margin-left:auto;background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
