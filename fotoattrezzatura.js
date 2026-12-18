@@ -50,7 +50,19 @@ const lunaEsposizione = iso => iso > 0 ? { f: 11, tempoS: 1 / iso } : null;
 /* ---------- v112 · «Cosa scatto»: setup + scenario + momento -> punto di partenza per tempo, diaframma e ISO ----------
    Stima della luce dall'altezza del Sole (scelta A di Tommaso): niente nuvole, niente foschia, errore possibile di circa 2 stop. E' un punto di partenza, poi si controlla con l'esposimetro.
    ISO: si parte dal minimo della Z7 II (64) e si sale solo se il tempo diventa troppo lento. Stabilizzatore: Tommaso dichiara circa 5 stop a 50 mm; qui se ne usano 4, uno in meno di margine per i 45 MP. */
-const ISO_LISTA = [64, 100, 200, 400, 800, 1600, 3200, 6400], ISO_MAX = 6400;
+/* v132: la Z7 II arriva a ISO 25600 nell'intervallo normale (sopra ci sono i valori «estesi», che qui non si usano). I livelli di disturbo sono una REGOLA PRATICA per un sensore pieno formato da 45 MP, non una misura:
+   dipendono dal soggetto, da quanto si recupera in post e da come si guarda la foto. Fino a 1600 si considera pulita. */
+const ISO_LISTA = [64, 100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600], ISO_MAX = 25600;
+const LIVELLI_RUMORE = [
+  { liv: 0, da: 0, nome: "", testo: "" },
+  { liv: 1, da: 3200, nome: "Leggermente disturbata", testo: "Grana leggera, visibile solo ingrandendo al 100%. In una foto guardata intera non si nota." },
+  { liv: 2, da: 12800, nome: "Disturbata", testo: "Grana ben visibile anche in una foto intera e meno dettaglio nelle ombre. Una riduzione del disturbo in post aiuta." },
+  { liv: 3, da: 25600, nome: "Molto disturbata", testo: "Molta grana e colori impastati nelle ombre. Usala solo se non puoi fare altrimenti: con il cavalletto allunga il tempo e abbassa gli ISO." }
+];
+function rumore(iso) {
+  const n = Number(iso); if (!Number.isFinite(n) || n <= 0) return null;
+  let r = LIVELLI_RUMORE[0]; for (const l of LIVELLI_RUMORE) if (n >= l.da) r = l; return { liv: r.liv, nome: r.nome, testo: r.testo, iso: n };
+}
 const STOP_STAB_DICHIARATI = 5, STOP_STAB_USATI = 4;
 const manoLiberaStab = focale => focale > 0 ? (1 / (2 * focale)) * Math.pow(2, STOP_STAB_USATI) : null;
 const EV_PUNTI = [[-18, 0], [-12, 4], [-8, 7], [-4, 10], [0, 12], [6, 13], [15, 14], [30, 14.7], [50, 15]];   // altezza del Sole (gradi) -> EV a ISO 100
@@ -72,15 +84,36 @@ function trovaEsposizione(ev, o) {
   if (cand.length) { const n = cand[cand.length - 1]; return { N: n, iso, t: tempoDa(ev, n, iso), ok: true }; }
   const Nm = o.Nmin || N; return { N: Nm, iso, t: tempoDa(ev, Nm, iso), ok: false };
 }
-const SCENARI = [["stelle", "Stelle"], ["blu", "Ora blu"], ["dorata", "Luce dorata"], ["architettura", "Architettura"], ["strada", "Persone e strada"], ["acqua", "Acqua liscia"], ["luna", "Luna"]].map(([id, nome]) => ({ id, nome }));
-const CONSIGLIATO = { stelle: "26", blu: "26", dorata: "70180", architettura: "26", strada: "50", acqua: "26", luna: "70180" };
-const focaleRif = (idObi, scen) => idObi === "26" ? 26 : idObi === "50" ? 50 : (scen === "luna" ? 180 : scen === "dorata" ? 135 : 70);
+/* v132: gli scenari sono il RISULTATO che vuoi (ritratto, paesaggio, scie di luce…), non il momento della giornata: l'ora blu o la luce dorata non si scelgono, le decide l'orologio, e qui diventano una riga di contesto («Luce dorata: …»).
+   Stelle e Luna restano perche' sono il soggetto stesso della foto (e funzionano solo al buio, come dice l'avviso). */
+const SCENARI = [["ritratto", "Ritratto"], ["paesaggio", "Paesaggio"], ["architettura", "Architettura"], ["strada", "Persone e strada"], ["scie", "Scie di luce"], ["acqua", "Acqua liscia"], ["stelle", "Stelle"], ["luna", "Luna"]].map(([id, nome]) => ({ id, nome }));
+const CONSIGLIATO = { ritratto: "70180", paesaggio: "26", architettura: "26", strada: "50", scie: "26", acqua: "26", stelle: "26", luna: "70180" };
+const focaleRif = (idObi, scen) => idObi === "26" ? 26 : idObi === "50" ? 50 : (scen === "luna" ? 180 : scen === "ritratto" ? 135 : 70);
+const NOMI_FASCIA = { giorno: "Sole alto", dorata: "Luce dorata", blu: "Ora blu", crepuscolo: "Crepuscolo", notte: "Notte" };
+const fasciaLuceX = alt => alt > 6 ? "giorno" : alt > -4 ? "dorata" : alt > -8 ? "blu" : alt > -18 ? "crepuscolo" : "notte";
+/* una riga sulla luce che c'e' ADESSO, per i quattro scenari che cambiano con la luce */
+const CONTESTO = {
+  ritratto: { giorno: "Sole alto: ombre dure sotto occhi e naso. Cerca ombra aperta o metti il soggetto di spalle al Sole.", dorata: "Luce dorata: colori caldi e morbidi sul viso. Con il Sole alle spalle del soggetto (controluce) espone sul viso.", blu: "Ora blu: luce fredda e morbida, ma poca. Apri il diaframma e chiedi di stare fermi.", crepuscolo: "Quasi buio: serve una luce vicina (lampada, insegna) sul viso.", notte: "Buio: serve una luce vicina sul viso, o aspetta di trovarne una." },
+  paesaggio: { giorno: "Sole alto: cielo duro e poche ombre. Un filtro polarizzatore, se ce l'hai, scurisce il cielo.", dorata: "Luce dorata: la migliore per il paesaggio. Espone sui chiari per non bruciare il cielo.", blu: "Ora blu: cielo con colore e luci accese. Cavalletto e ISO bassi.", crepuscolo: "Cielo ormai scuro: restano solo le luci della città.", notte: "Buio: meglio le stelle o le scie di luce." },
+  architettura: { giorno: "Sole alto: facciate piatte, ma dettagli nitidi. Cerca le ombre degli archi e dei portici.", dorata: "Luce dorata: la pietra si scalda e le facciate prendono rilievo.", blu: "Ora blu: edifici illuminati contro un cielo blu. Il momento migliore, con il cavalletto.", crepuscolo: "Edifici illuminati su cielo scuro: cavalletto e tempi lunghi.", notte: "Edifici illuminati su cielo nero: cavalletto e ISO bassi." },
+  strada: { giorno: "Sole alto: contrasto forte. Cerca il lato in ombra e aspetta che il soggetto entri nella luce.", dorata: "Luce dorata: colori caldi e ombre lunghe, ideale per le persone.", blu: "Ora blu: poca luce, ma bella. Apri il diaframma o alza gli ISO.", crepuscolo: "Poca luce: cerca le fonti vicine (bancarelle, lampade).", notte: "Buio: solo dove ci sono luci. Alza gli ISO, ma guarda il disturbo." }
+};
+/* v132: esposizione «meglio»: prima ISO fino a 1600 (puliti) al diaframma preferito; poi si APRE il diaframma (se lo scenario lo permette) restando a ISO puliti; solo dopo si sale con gli ISO, e il risultato dice quanto disturbo c'e' */
+function esponiMeglio(ev, o) {
+  const Nmin = o.Nmin || 0, N0 = Math.max(o.N, Nmin), comodo = ISO_LISTA.filter(s => s <= (o.isoComodo || 1600)), apri = o.apri !== false;
+  for (const s of comodo) { const t = tempoDa(ev, N0, s); if (t <= o.tLento) return { N: N0, iso: s, t, ok: true, aperto: false }; }
+  if (apri) for (const n of FSTOP.filter(n => n >= Nmin - 1e-9 && n < N0 - 1e-9).sort((a, b) => b - a)) for (const s of comodo) { const t = tempoDa(ev, n, s); if (t <= o.tLento) return { N: n, iso: s, t, ok: true, aperto: true }; }
+  const Nf = apri && Nmin > 0 ? Math.min(N0, Nmin) : N0;
+  for (const s of ISO_LISTA.filter(s => s > (o.isoComodo || 1600))) { const t = tempoDa(ev, Nf, s); if (t <= o.tLento) return { N: Nf, iso: s, t, ok: true, aperto: Nf < N0 }; }
+  return { N: Nf, iso: ISO_MAX, t: tempoDa(ev, Nf, ISO_MAX), ok: false, aperto: Nf < N0 };
+}
 const LUNA_BASSA = 10;   // sotto questa altezza (gradi) la Luna e' «appena sorta»: lo stesso 10 della regola che abbassa l'esposizione di uno stop
 const NOTA_ESPOSIZIONE = "Stima dalla posizione del Sole, senza nuvole né foschia: può sbagliare di circa 2 stop. Controlla con l'esposimetro.";
 const TELEFONO = {
   stelle: ["Appoggia il telefono su un muretto o un treppiede e usa la modalità notte o astro, se c'è.", "Cielo sereno e lontano dalle luci."],
-  blu: ["Cielo blu e luci accese: telefono fermo, modalità notte se c'è.", "Tocca sulle luci e abbassa un po' l'esposizione."],
-  dorata: ["Luce calda e morbida: tocca il soggetto e abbassa un po' l'esposizione per non bruciare il cielo."],
+  ritratto: ["Tocca il viso per metterlo a fuoco e abbassa un po' la luminosità se il cielo brucia.", "Se c'è la modalità Ritratto, sfoca lo sfondo.", "Chiedi sempre prima di fotografare le persone."],
+  paesaggio: ["Tieni il telefono dritto e usa la griglia: l'orizzonte resta in piano.", "Tocca il cielo e abbassa un po' l'esposizione per non bruciarlo."],
+  scie: ["Telefono fermo su un appoggio e modalità notte, se c'è.", "Meglio una strada con traffico, da un punto alto."],
   architettura: ["Telefono dritto, senza inclinarlo: le linee verticali restano dritte.", "Usa la griglia dello schermo, se la attivi."],
   strada: ["Tocca il soggetto per mettere a fuoco e scatta subito: le persone si muovono.", "Chiedi sempre prima di fotografare le persone."],
   acqua: ["Se il telefono ha un effetto «lunga esposizione» (di solito sulle foto in movimento), tienilo fermo su un appoggio."],
@@ -89,14 +122,17 @@ const TELEFONO = {
 /* v117: dove cambia da telefono a telefono, per Android generico (Davide) parole che esistono su tutte le marche: «Notte», «Pro», «Lunga esposizione», dette con «se c'e'». Le altre righe valgono per tutti. */
 const TELEFONO_ANDROID = {
   stelle: ["Appoggia il telefono su un muretto o un treppiede e usa la modalità Notte (o Astrofotografia), se c'è.", "Cielo sereno e lontano dalle luci."],
-  blu: ["Cielo blu e luci accese: telefono fermo, modalità Notte se c'è.", "Tocca sulle luci e abbassa un po' l'esposizione."],
+  ritratto: ["Tocca il viso per metterlo a fuoco; la modalità Ritratto, se c'è, sfoca lo sfondo.", "Se il cielo brucia, abbassa un po' l'esposizione.", "Chiedi sempre prima di fotografare le persone."],
+  paesaggio: ["Tieni il telefono dritto e attiva la griglia: l'orizzonte resta in piano.", "Tocca il cielo e abbassa un po' l'esposizione per non bruciarlo."],
+  scie: ["Telefono fermo su un appoggio; modalità Notte o «Lunga esposizione», se c'è.", "Meglio una strada con traffico, da un punto alto."],
   acqua: ["Se la fotocamera ha «Lunga esposizione» o la modalità Pro, usala tenendo il telefono fermo su un appoggio."]
 };
 /* v118: iPhone di Giuditta (modello non noto): parole dell'iPhone (luna gialla, sole che si trascina, Lunga esposizione in Foto) e, dove dipende dal modello, «se ce l'ha» / «dall'iPhone 11». Niente numeri di posa. */
 const TELEFONO_IPHONE = {
   stelle: ["Appoggia l'iPhone su un muretto o un treppiede. Se ha la Modalità Notte (dall'iPhone 11) vedi i secondi accanto alla luna gialla in alto: con l'iPhone fermo possono salire.", "Cielo sereno e lontano dalle luci."],
-  blu: ["Cielo blu e luci accese: iPhone fermo; se in alto compare la luna gialla, la Modalità Notte è attiva.", "Tocca sulle luci e trascina il sole verso il basso per non bruciarle."],
-  dorata: ["Luce calda e morbida: tocca il soggetto e trascina il sole verso il basso per non bruciare il cielo."],
+  ritratto: ["Tocca il viso per metterlo a fuoco; se c'è la modalità Ritratto, sfoca lo sfondo.", "Trascina il sole verso il basso se il cielo brucia.", "Chiedi sempre prima di fotografare le persone."],
+  paesaggio: ["iPhone dritto: attiva la griglia (Impostazioni, Fotocamera, Griglia) e tieni l'orizzonte in piano.", "Tocca il cielo e trascina il sole verso il basso per non bruciarlo."],
+  scie: ["Con l'iPhone fermo su un appoggio scatta una Live Photo (icona dei cerchi); poi in Foto scorri la foto verso l'alto e scegli «Lunga esposizione».", "Funziona bene con le auto che passano."],
   architettura: ["iPhone dritto, senza inclinarlo: le linee verticali restano dritte.", "Attiva la griglia: Impostazioni, Fotocamera, Griglia."],
   strada: ["Tocca il soggetto per mettere a fuoco e scatta subito: le persone si muovono. Puoi scattare anche col tasto volume su.", "Chiedi sempre prima di fotografare le persone."],
   acqua: ["Con l'iPhone fermo su un appoggio scatta una Live Photo (icona dei cerchi); poi in Foto scorri la foto verso l'alto e scegli «Lunga esposizione».", "Funziona se l'acqua si muove."],
@@ -105,12 +141,37 @@ const TELEFONO_IPHONE = {
 /* v122: tempi voluti con il filtro ND (secondi) e valore del filtro scritto con 2 cifre significative (×510, non ×512: sul filtro non c'e' una precisione maggiore) */
 const TEMPI_ND = [1, 2, 4, 8, 15, 30], TEMPO_ND_BASE = 2;
 const fattoreTxt = f => "×" + Number(Number(f).toPrecision(2));
+/* ---------- v133 · filtro ND a valore scelto + «Le tue pose» ----------
+   Il filtro e' variabile (x2-x2000): si sceglie il valore che e' montato (1-11 stop) e l'app ricalcola diaframma, tempo e ISO con quella luce in meno.
+   Vale per i soggetti in cui il filtro ha senso (ritratto, paesaggio, architettura, strada, acqua); per stelle, Luna e scie di notte non si usa. */
+const ND_VALORI = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1000, 2000], ND_SCENARI = ["ritratto", "paesaggio", "architettura", "strada", "acqua"];
+const ndValido = f => ND_VALORI.includes(Number(f)) ? Number(f) : null;
+function ndVicino(x) { let best = ND_VALORI[0], d = Infinity; for (const v of ND_VALORI) { const e = Math.abs(Math.log2(v / x)); if (e < d) { d = e; best = v; } } return best; }
+/* valore di partenza quando accendi il filtro: per l'acqua quello che da' circa 2 s con questa luce; per gli altri x8 (3 stop) */
+function ndDefault(scen, sole) {
+  if (scen === "acqua" && sole && Number.isFinite(sole.alt)) { const base = tempoDa(evDaAltezza(sole.alt), 8, ISO_LISTA[0]); if (base > 0) return ndVicino(Math.min(ATTREZZATURA.nd.fattoreMax, Math.max(ATTREZZATURA.nd.fattoreMin, 2 / base))); }
+  return 8;
+}
+const POSE_PER_FASCIA = { giorno: ["strada", "paesaggio", "architettura", "ritratto", "acqua"], dorata: ["ritratto", "paesaggio", "strada", "architettura", "acqua"], blu: ["paesaggio", "architettura", "scie", "strada", "ritratto"], crepuscolo: ["architettura", "scie", "paesaggio", "strada", "ritratto"], notte: ["stelle", "luna", "scie", "paesaggio", "architettura", "strada"] };
+const POSE_CAV = { ritratto: false, paesaggio: true, architettura: true, strada: false, scie: true, acqua: true, stelle: true, luna: true };
+/* 5-6 impostazioni possibili per la luce di questo momento (ognuna col suo modo naturale di scattare: cavalletto per paesaggio, scie e acqua; a mano per ritratto e strada). Salta quelle che non si possono fare adesso (stelle di giorno, Luna sotto l'orizzonte). */
+function pose(ctx) {
+  ctx = ctx || {}; const sole = ctx.sole || {}, luna = ctx.luna || {}; if (!Number.isFinite(sole.alt)) return null;
+  const fascia = fasciaLuceX(sole.alt), out = [];
+  for (const s of POSE_PER_FASCIA[fascia]) {
+    const conND = s === "acqua" || (ND_SCENARI.includes(s) && !!ctx.nd), f = conND ? (s === "acqua" ? ndDefault(s, sole) : (ndValido(ctx.ndFattore) || ndDefault(s, sole))) : undefined;
+    const r = consiglio(s, { setup: "z7", sole, luna, cavalletto: POSE_CAV[s], nd: conND, ndFattore: f }); if (!r || r.adatto === false || !r.valori) continue;
+    out.push({ scen: s, nome: SCENARI.find(q => q.id === s).nome, valori: r.valori, rumore: r.rumore || null, nd: r.nd || null, avvisi: r.avvisi, obiettivo: CONSIGLIATO[s], focale: focaleRif(CONSIGLIATO[s], s), cavalletto: POSE_CAV[s] });
+    if (out.length >= 6) break;
+  }
+  return { fascia, nome: NOMI_FASCIA[fascia], pose: out };
+}
 /* ---------- v127 · profondità di campo e iperfocale (solo Z7 II) ----------
    H = f²/(N·c) + f;  vicino = s(H−f)/(H+s−2f);  lontano = s(H−f)/(H−s) (infinito se s ≥ H).  f = focale, N = diaframma, c = cerchio di confusione, s = distanza messa a fuoco (tutto in mm).
    c normale = 0,025 mm (foto guardate intere o stampate, la convenzione più usata sul pieno formato); «al 100%» = 2 pixel del sensore (0,0087 mm): più severo, per chi ingrandisce a pixel. */
 const DIST_LISTA = [0.5, 1, 2, 3, 5, 10, 20], COC_NORMALE = 0.025, FOCALI_ZOOM = [70, 100, 135, 180];
 const cocPixel = () => 2 * ATTREZZATURA.corpo.passoMicron / 1000;
-const DIST_SCENARIO = { blu: 10, dorata: 5, architettura: 10, strada: 3, acqua: 10 }, SCENARI_FUOCO = Object.keys(DIST_SCENARIO);
+const DIST_SCENARIO = { ritratto: 3, paesaggio: 10, architettura: 10, strada: 3, scie: 20, acqua: 10 }, SCENARI_FUOCO = Object.keys(DIST_SCENARIO);
 const numeroF = t => { const n = parseFloat(String(t == null ? "" : t).replace("f/", "").replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : null; };
 const iperfocale = (f, N, c) => (f > 0 && N > 0 && c > 0) ? f * f / (N * c) + f : null;
 function profondita(f, N, s, c) {
@@ -145,38 +206,63 @@ function consiglio(scen, ctx) {
   ctx = ctx || {}; const sc = SCENARI.find(s => s.id === scen); if (!sc) return null;
   const sole = ctx.sole || {}, luna = ctx.luna || {}; if (!Number.isFinite(sole.alt)) return null;
   const out = { scenario: scen, titolo: sc.nome, adatto: true, valori: null, montare: [], righe: [], avvisi: [] }, alt = sole.alt, ev = evDaAltezza(alt);
+  const ndF = ctx.nd && ND_SCENARI.includes(scen) ? (ndValido(ctx.ndFattore) || (scen !== "acqua" ? 8 : null)) : null, evEff = ndF ? ev - Math.log2(ndF) : ev;   // v133: con il filtro montato entra meno luce
   // il momento e' adatto a questo scenario?
   let senzaValori = false;
   if (scen === "stelle" && alt > -18) { out.adatto = false; senzaValori = true; out.avvisi.push("Non è abbastanza buio: il Sole è a " + gradiSole(alt) + ", per le stelle serve il buio vero (18° sotto)."); }
-  if (scen === "blu" && !(alt <= -4 && alt > -8)) { out.adatto = false; out.avvisi.push("L'ora blu è con il Sole tra 4° e 8° sotto l'orizzonte: ora è a " + gradiSole(alt) + "."); }
-  if (scen === "dorata" && !(alt > -4 && alt <= 6)) { out.adatto = false; out.avvisi.push("La luce dorata è con il Sole tra 4° sotto e 6° sopra l'orizzonte: ora è a " + gradiSole(alt) + "."); }
+  if (scen === "scie" && alt > -4) { out.adatto = false; senzaValori = true; out.avvisi.push("Le scie di luce si fanno con le luci accese e il cielo scuro (Sole almeno 4° sotto l'orizzonte): ora è a " + gradiSole(alt) + "."); }
   if (scen === "luna" && !luna.sopra) { out.adatto = false; senzaValori = true; out.avvisi.push("La Luna è sotto l'orizzonte."); }
   if (scen === "stelle" && luna.sopra && luna.illum > 0.5) out.avvisi.push("La Luna alta schiarisce il cielo: si vedono meno stelle.");
   if (ctx.setup !== "z7") { const speciale = ctx.telefono === "android" ? TELEFONO_ANDROID : ctx.telefono === "iphone" ? TELEFONO_IPHONE : null; out.righe = ((speciale && speciale[scen]) || TELEFONO[scen] || []).slice(); return out; }
   const idObi = ATTREZZATURA.obiettivi.some(o => o.id === ctx.obiettivo) ? ctx.obiettivo : CONSIGLIATO[scen], lens = ATTREZZATURA.obiettivi.find(o => o.id === idObi), cav = !!ctx.cavalletto, foc = focaleRif(idObi, scen), tMano = manoLiberaStab(foc);
-  out.montare.push(lens.nome); if (idObi !== CONSIGLIATO[scen]) out.avvisi.push("Per questo scenario sarebbe meglio il " + ATTREZZATURA.obiettivi.find(o => o.id === CONSIGLIATO[scen]).nome + ".");
-  const dai = (N, tLento) => trovaEsposizione(ev, { N, tLento, Nmin: lens.f });
-  const metti = r => { out.valori = { f: fTxt(r.N), t: fmtPosa(arrotondaTempo(r.t)), iso: "ISO " + r.iso }; if (!r.ok) out.avvisi.push("Troppo buio per questo scatto, anche con ISO " + ISO_MAX + " e il diaframma tutto aperto." + (cav ? "" : " Con il cavalletto puoi allungare il tempo e abbassare gli ISO.")); };
+  out.montare.push(lens.nome); if (scen !== "ritratto" && idObi !== CONSIGLIATO[scen]) out.avvisi.push("Per questo scenario sarebbe meglio il " + ATTREZZATURA.obiettivi.find(o => o.id === CONSIGLIATO[scen]).nome + ".");
+  let ultimo = null; const dai = (N, tLento, apri) => { ultimo = { N, tLento, apri }; return esponiMeglio(evEff, { N, tLento, Nmin: lens.f, apri }); };
+  const fascia = fasciaLuceX(alt); if (CONTESTO[scen]) out.contesto = { fascia, nome: NOMI_FASCIA[fascia], testo: CONTESTO[scen][fascia] };   // v132: la luce di adesso, come contesto (non si sceglie)
+  const metti = r => {
+    out.valori = { f: fTxt(r.N), t: fmtPosa(arrotondaTempo(r.t)), iso: "ISO " + r.iso };
+    if (!r.ok) out.avvisi.push("Troppo buio per questo scatto, anche con ISO " + ISO_MAX + " e il diaframma tutto aperto." + (cav ? "" : " Con il cavalletto puoi allungare il tempo e abbassare gli ISO."));
+    else if (r.aperto) out.righe.push("Ho aperto il diaframma a " + fTxt(r.N) + " per tenere gli ISO bassi: la zona nitida si riduce.");
+    if (ndF && ultimo) {   // v133: filtro a valore scelto: dice cosa cambia e avvisa se con questa luce e' troppo scuro
+      const r0 = esponiMeglio(ev, { N: ultimo.N, tLento: ultimo.tLento, Nmin: lens.f, apri: ultimo.apri });
+      out.nd = { modo: "fisso", fattore: ndF, testo: "×" + ndF, stop: Math.round(Math.log2(ndF) * 10) / 10, min: ATTREZZATURA.nd.fattoreMin, max: ATTREZZATURA.nd.fattoreMax }; out.montare.push("ND");
+      if (r0.N === r.N && r0.iso === r.iso) out.righe.push("Senza il filtro il tempo sarebbe " + fmtPosa(arrotondaTempo(r0.t)) + ": con ×" + ndF + " diventa " + fmtPosa(arrotondaTempo(r.t)) + ".");
+      if (r.iso > 1600 && r0.iso <= 1600) out.avvisi.push("Con questa luce il filtro ND ×" + ndF + " è troppo scuro: servono ISO " + r.iso + ". Togli il filtro o scegli un valore più basso.");
+    }
+  };
   if (scen === "stelle") {
     const t = Math.min(posaStelle(foc, lens.f, ATTREZZATURA.corpo.passoMicron), MAX_POSA_S), iso = luna.sopra && luna.illum > 0.5 ? 1600 : 3200;
     if (!senzaValori) out.valori = { f: fTxt(lens.f), t: fmtPosa(t), iso: "ISO " + iso };
     if (cav) out.montare.push("cavalletto"); out.righe.push("Stelle puntiformi fino a " + fmtPosa(t) + " con questo obiettivo.", "Messa a fuoco manuale su una stella o su una luce lontana.");
     if (!cav) out.avvisi.push("Senza cavalletto non reggi " + fmtPosa(t) + ": appoggia la fotocamera su un muretto.");
-  } else if (scen === "blu") {
-    metti(dai(cav ? 8 : 4, cav ? 4 : tMano)); if (cav) out.montare.push("cavalletto");
-    out.righe.push("Espone per le luci accese, non per il cielo.", cav ? "Autoscatto o telecomando per non muovere la fotocamera." : "Senza cavalletto: appoggia la fotocamera e usa lo stabilizzatore.");
-  } else if (scen === "dorata") {
-    metti(dai(5.6, 1 / 125)); out.righe.push("Luce bassa e calda: espone sui chiari per non bruciare il cielo.", "Il 70-180 per i dettagli, il 50 mm per le persone.");
+  } else if (scen === "ritratto") {
+    metti(dai(2.8, foc >= 100 ? 1 / 250 : 1 / 125, true));
+    out.righe.push("Metti a fuoco sull'occhio più vicino all'obiettivo.", foc >= 100 ? "A 135 mm il viso è naturale e lo sfondo molto sfocato; il 50 mm serve per il mezzo busto in spazi stretti." : "Il 50 mm è per mezzo busto e ambienti stretti; il 70-180 a 135 mm sfoca di più lo sfondo.", "Chiedi sempre prima di fotografare le persone.");
+  } else if (scen === "paesaggio") {
+    metti(dai(cav ? 8 : 5.6, cav ? 4 : tMano, !cav)); if (cav) out.montare.push("cavalletto");
+    out.righe.push("Metti a fuoco a circa un terzo della scena, o all'iperfocale (vedi «Messa a fuoco»).", "Fotocamera in piano: l'orizzonte resta dritto.");
   } else if (scen === "architettura") {
-    metti(dai(cav ? 8 : 5.6, cav ? 2 : tMano)); if (cav) out.montare.push("cavalletto");
+    metti(dai(cav ? 8 : 5.6, cav ? 2 : tMano, !cav)); if (cav) out.montare.push("cavalletto");
     out.righe.push("Fotocamera in piano: le linee verticali restano dritte.", "f/8 è il punto più nitido; oltre f/11 con 45 MP perde nitidezza.");
   } else if (scen === "strada") {
-    metti(dai(4, 1 / 250)); out.righe.push("Almeno 1/250 s per soggetti in movimento.", "Chiedi sempre prima di fotografare le persone.");
+    metti(dai(4, 1 / 250, true)); out.righe.push("Almeno 1/250 s per soggetti in movimento.", "Chiedi sempre prima di fotografare le persone.");
+  } else if (scen === "scie") {
+    if (!senzaValori) { const t = alt > -8 ? 8 : 15; out.valori = { f: "f/11", t: fmtPosa(t), iso: "ISO 64" }; }
+    if (cav) out.montare.push("cavalletto"); else out.avvisi.push("Senza cavalletto le scie non si fanno: appoggia la fotocamera su un muretto stabile.");
+    out.righe.push("Autoscatto o telecomando: non toccare la fotocamera durante la posa.", "Più il tempo è lungo, più scie: con il traffico 10-30 s. Se le luci bruciano, chiudi a f/16.", "Valori di partenza per fari e luci stradali: si aggiustano guardando lo schermo.");
   } else if (scen === "acqua") {
     /* v122: il filtro e' VARIABILE (ND 2-2000: da 1 a circa 11 stop): l'app dice a che valore girarlo per il tempo voluto (1, 2, 4, 8, 15 o 30 s), non «ND 2000» fisso */
     if (cav) out.montare.push("cavalletto"); const N0 = Math.max(8, lens.f), base = tempoDa(ev, N0, ISO_LISTA[0]), ND = ATTREZZATURA.nd, TARGET = TEMPI_ND.includes(ctx.ndTempo) ? ctx.ndTempo : TEMPO_ND_BASE;
     const senza = fmtPosa(arrotondaTempo(base)), valoriSenza = () => { out.valori = { f: fTxt(N0), t: senza, iso: "ISO " + ISO_LISTA[0] }; };
-    if (!ctx.nd) { valoriSenza(); if (base < 1) out.avvisi.push("Senza filtro ND il tempo è " + senza + ": l'acqua non si liscia."); else out.righe.push("Il tempo è già " + senza + ": l'acqua si liscia anche senza filtro."); }
+    if (ndF) {   // v133: valore del filtro scelto: il tempo e' il risultato (non il contrario)
+      const t = base * ndF, serve = 2 / base, serveTxt = serve >= ND.fattoreMin && serve <= ND.fattoreMax ? "×" + ndVicino(serve) : null;
+      out.valori = { f: fTxt(N0), t: t <= 30 ? fmtPosa(arrotondaTempo(t)) : fmtPosa(Math.round(t)), iso: "ISO " + ISO_LISTA[0] };
+      out.nd = { modo: "fisso", fattore: ndF, testo: "×" + ndF, stop: Math.round(Math.log2(ndF) * 10) / 10, min: ND.fattoreMin, max: ND.fattoreMax }; out.montare.push("ND");
+      if (t < 0.5) out.avvisi.push("Con ×" + ndF + " il tempo è " + out.valori.t + ": l'acqua non si liscia." + (serveTxt ? " Per circa 2 s gira a " + serveTxt + "." : " Con questa luce non basta nemmeno ×" + ND.fattoreMax + "."));
+      else { out.righe.push("L'acqua diventa liscia e le persone che passano spariscono."); if (serveTxt && Math.abs(Math.log2(t / 2)) > 1) out.righe.push("Per circa 2 s servirebbe " + serveTxt + "."); }
+      if (t > 30) out.avvisi.push("Il tempo supera i 30 s: serve la posa B (Bulb). Scegli un valore più basso.");
+      if (idObi === "26" && ndF >= 300) out.righe.push("Con il 26 mm e il filtro molto chiuso può comparire una banda scura a X: se la vedi, riapri un poco il filtro e accetta un tempo più corto.");
+    }
+    else if (!ctx.nd) { valoriSenza(); if (base < 1) out.avvisi.push("Senza filtro ND il tempo è " + senza + ": l'acqua non si liscia."); else out.righe.push("Il tempo è già " + senza + ": l'acqua si liscia anche senza filtro."); }
     else {
       let N = N0, f = TARGET / base;
       if (f <= 1) { valoriSenza(); out.righe.push("Non serve il filtro: senza è già " + senza + ", più dei " + fmtPosa(TARGET) + " voluti."); }
@@ -201,10 +287,11 @@ function consiglio(scen, ctx) {
     out.righe.push("Regola «Looney 11»: f/11 e tempo = 1/ISO, corretta per la fase.", "Misura sulla Luna: l'esposizione automatica la sovraespone."); if (idObi === "26") out.avvisi.push("Con il 26 mm la Luna è un puntino: meglio il 70-180 a 180 mm.");
     if (luna.sopra && Number.isFinite(luna.alt) && luna.alt < LUNA_BASSA) out.avvisi.push("La Luna è appena sopra l'orizzonte (" + Math.max(0, Math.round(luna.alt)) + "°): bassa e rossastra, con aria e foschia davanti. Aspetta che salga per una luce più pulita.");
   }
-  if (!cav && (scen === "blu" || scen === "architettura") && out.valori && ev < 8) out.avvisi.push("Col cavalletto potresti scendere con gli ISO.");
+  if (!cav && (scen === "paesaggio" || scen === "architettura") && out.valori && ev < 8) out.avvisi.push("Col cavalletto potresti scendere con gli ISO.");
+  if (out.valori) { const rum = rumore(String(out.valori.iso).replace("ISO ", "")); if (rum && rum.liv > 0) out.rumore = rum; }   // v132
   return out;
 }
-const EXTRA = { FOCALI_ZOOM, DIST_LISTA, DIST_SCENARIO, SCENARI_FUOCO, COC_NORMALE, cocPixel, numeroF, iperfocale, profondita, fmtDist, fuoco, TEMPI_ND, TEMPO_ND_BASE, fattoreTxt, LUNA_BASSA, ISO_LISTA, ISO_MAX, STOP_STAB_DICHIARATI, STOP_STAB_USATI, manoLiberaStab, evDaAltezza, tempoDa, arrotondaTempo, trovaEsposizione, SCENARI, CONSIGLIATO, focaleRif, NOTA_ESPOSIZIONE, consiglio };
+const EXTRA = { ND_VALORI, ND_SCENARI, ndValido, ndVicino, ndDefault, POSE_PER_FASCIA, POSE_CAV, pose, CONTESTO, NOMI_FASCIA, esponiMeglio, LIVELLI_RUMORE, rumore, FOCALI_ZOOM, DIST_LISTA, DIST_SCENARIO, SCENARI_FUOCO, COC_NORMALE, cocPixel, numeroF, iperfocale, profondita, fmtDist, fuoco, TEMPI_ND, TEMPO_ND_BASE, fattoreTxt, LUNA_BASSA, ISO_LISTA, ISO_MAX, STOP_STAB_DICHIARATI, STOP_STAB_USATI, manoLiberaStab, evDaAltezza, tempoDa, arrotondaTempo, trovaEsposizione, SCENARI, CONSIGLIATO, focaleRif, NOTA_ESPOSIZIONE, consiglio };
 const API = Object.assign({ ATTREZZATURA, MAX_POSA_S, posaStelle, posa500, manoLibera, conND, stopND, fmtPosa, stelleTabella, lunaEsposizione  }, EXTRA);
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoAttrezzatura = API;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1560,3 +1560,81 @@ div.fs-tra:active{scale:1}
 .fc-dist{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .fc-dist button{flex:none;min-width:0;padding:0;font-size:var(--t-sec)}
 .fc-dist-c{display:block}
+
+/* ===== v131: accordion (Luce, Luna e stelle · Dove scattare) e linea del tempo ===== */
+.fl-acc{padding:0}
+.fl-acc>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:12px 16px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.fl-acc>summary::-webkit-details-marker{display:none}
+.fl-acc-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.fl-acc-t b{font-size:var(--t-sec);color:var(--sec);text-transform:uppercase;letter-spacing:.06em}
+.fl-acc-t small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--t-body);line-height:1.3;color:var(--text)}
+.fl-acc-ch{flex:none;width:10px;height:10px;margin-right:4px;border:solid var(--sec);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .25s var(--ease)}
+.fl-acc[open]>summary .fl-acc-ch{rotate:225deg}
+.fl-acc-c{padding:0 16px 16px}
+.fl-acc-c .fl-w{margin:0 0 10px;padding:14px;background:var(--bg)}
+.fl-acc-c .fl-r{margin:0 0 10px}
+.fl-acc-c .fl-r .fl-w{margin:0}
+.fl-acc-c>:last-child{margin-bottom:0}
+.fl-dv{gap:0}
+.fl-dv-r,.fl-dv-ora{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:stretch;padding-bottom:8px}
+.fl-dv>:last-child{padding-bottom:0}
+.fl-dv-rail{position:relative}
+.fl-dv-rail::before{content:"";position:absolute;left:50%;top:0;bottom:-8px;width:2px;margin-left:-1px;background:var(--mute)}
+.fl-dv>:first-child .fl-dv-rail::before{top:50%}
+.fl-dv>:last-child .fl-dv-rail::before{bottom:50%}
+.fl-dv-rail i{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#FFE9B8;box-shadow:0 0 0 3px #fff,inset 0 0 0 1.5px rgba(18,18,18,.35)}
+.fl-dv-rail i.b{background:#4F7BD9}.fl-dv-rail i.o{background:var(--accent)}.fl-dv-rail i.d{background:#FFE9B8}.fl-dv-rail i.nt{background:#2A2C2F}.fl-dv-rail i.vuoto{background:#fff;box-shadow:0 0 0 3px #fff,inset 0 0 0 1.5px var(--ctl)}
+.fl-dv-ora{align-items:center}
+.fl-dv-ora .fl-dv-rail{align-self:stretch}
+.fl-dv-ora .fl-dv-rail i{width:20px;height:20px;margin:-10px 0 0 -10px;background:var(--saffron);box-shadow:0 0 0 3px #fff,0 0 0 5px var(--saffron)}
+.fl-dv-oraT{display:inline-flex;align-items:baseline;gap:8px;justify-self:start;padding:6px 14px;border-radius:999px;background:var(--saffron);color:var(--on);font-size:var(--t-sec);font-weight:700;font-variant-numeric:tabular-nums}
+.fl-dv-oraT b{font-size:var(--t-sec)}
+.fl-dv-r.passata .fl-dv-b{opacity:.55}
+.fl-dv-r.passata .fl-dv-rail i{opacity:.55}
+
+/* v132: avviso di disturbo (ISO alti), tre livelli: leggermente / disturbata / molto disturbata */
+.fc-rum{display:grid;gap:2px;margin:0;padding:10px 12px;border-radius:12px;font-size:var(--t-sec);line-height:1.3}
+.fc-rum b{font-size:var(--t-sec)}
+.fc-rum small{display:block;font-size:var(--t-note);line-height:1.3;color:inherit;opacity:.85}
+.fc-scuro .fc-rum.l1{background:#FFF3D6;color:#6B4A00}
+.fc-scuro .fc-rum.l2{background:#FFD9B0;color:#6B2F00}
+.fc-scuro .fc-rum.l3{background:#F7C6C1;color:#6E1410}
+.fc-scuro .fc-rum small{color:inherit}
+.fc-ctx{display:grid;gap:2px;margin:0;font-size:var(--t-sec);line-height:1.35;color:rgba(255,255,255,.85)}
+.fc-ctx b{font-size:var(--t-note);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+
+/* ===== v133: filtro ND con i suoi valori (in Attrezzatura) e accordion «Le tue pose» ===== */
+.fc-ndv{display:grid;gap:6px}
+.fc-ndf{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.fc-ndf button{min-width:0;padding:0 2px}
+.fl-ps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fl-ps-q{margin:0 0 10px;font-size:var(--t-sec);color:var(--sec)}
+.fl-ps-b{display:grid;gap:4px;width:100%;padding:10px 12px;border:0;border-radius:16px;background:var(--bg);text-align:left;font:inherit;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fl-ps-b:active{scale:.985}
+.fl-ps-n{font-size:var(--t-body);font-weight:700;line-height:1.2}
+.fl-ps-v{display:flex;flex-wrap:wrap;gap:4px 14px;font-variant-numeric:tabular-nums}
+.fl-ps-v b{font-size:20px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+.fl-ps-v b.rum{padding:0 6px;border-radius:8px}
+.fl-ps-v b.rum.l1{background:#FFF3D6;color:#6B4A00}.fl-ps-v b.rum.l2{background:#FFD9B0;color:#6B2F00}.fl-ps-v b.rum.l3{background:#F7C6C1;color:#6E1410}
+.fl-ps-b small{font-size:var(--t-note);color:var(--sec);line-height:1.3}
+.fl-pose .fl-t{margin-top:10px}
+@media (max-width:389px){.fc-ndf{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fl-acc-c .fs-nota{margin:12px 0 0}   /* la nota dentro un accordion non ha il rientro delle note di pagina (era rientrata e attaccata all'ultima posa) */
+
+/* ===== v134: animazioni della pagina Foto (spente con «riduci movimento») ===== */
+@media (prefers-reduced-motion:no-preference){
+@keyframes fl-entra{from{opacity:0;transform:translateY(16px)}}
+@keyframes fl-voce{from{opacity:0;transform:translateY(8px)}}
+@keyframes fl-batti{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--saffron)}50%{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(255,122,0,.22)}}
+.fl.fl-ent>:not(.fl-modo):not(.fl-sel){animation:fl-entra .5s var(--ease) both;animation-delay:calc(0s - var(--ent-t,0ms))}
+.fl.fl-ent>:nth-child(3){animation-delay:calc(0.04s - var(--ent-t,0ms))}.fl.fl-ent>:nth-child(4){animation-delay:calc(0.10s - var(--ent-t,0ms))}.fl.fl-ent>:nth-child(5){animation-delay:calc(0.16s - var(--ent-t,0ms))}.fl.fl-ent>:nth-child(6){animation-delay:calc(0.22s - var(--ent-t,0ms))}.fl.fl-ent>:nth-child(7){animation-delay:calc(0.28s - var(--ent-t,0ms))}.fl.fl-ent>:nth-child(8){animation-delay:calc(0.34s - var(--ent-t,0ms))}.fl.fl-ent>:nth-child(9){animation-delay:calc(0.40s - var(--ent-t,0ms))}
+.fl.fl-ent>:nth-child(n+10){animation-delay:calc(.42s - var(--ent-t,0ms))}
+.fl-acc.apre .fl-ps>li,.fl-acc.apre .fl-dv>*,.fl-acc.apre .fl-acc-c>.fl-w,.fl-acc.apre .fl-acc-c>.fl-r,.fl-acc.apre .fl-acc-c>.fl-t{animation:fl-voce .4s var(--ease) both}
+.fl-acc.apre .fl-ps>li:nth-child(1),.fl-acc.apre .fl-dv>:nth-child(1),.fl-acc.apre .fl-acc-c>:nth-child(1){animation-delay:0.06s}.fl-acc.apre .fl-ps>li:nth-child(2),.fl-acc.apre .fl-dv>:nth-child(2),.fl-acc.apre .fl-acc-c>:nth-child(2){animation-delay:0.11s}.fl-acc.apre .fl-ps>li:nth-child(3),.fl-acc.apre .fl-dv>:nth-child(3),.fl-acc.apre .fl-acc-c>:nth-child(3){animation-delay:0.16s}.fl-acc.apre .fl-ps>li:nth-child(4),.fl-acc.apre .fl-dv>:nth-child(4),.fl-acc.apre .fl-acc-c>:nth-child(4){animation-delay:0.21s}.fl-acc.apre .fl-ps>li:nth-child(5),.fl-acc.apre .fl-dv>:nth-child(5),.fl-acc.apre .fl-acc-c>:nth-child(5){animation-delay:0.26s}.fl-acc.apre .fl-ps>li:nth-child(6),.fl-acc.apre .fl-dv>:nth-child(6),.fl-acc.apre .fl-acc-c>:nth-child(6){animation-delay:0.31s}.fl-acc.apre .fl-ps>li:nth-child(7),.fl-acc.apre .fl-dv>:nth-child(7),.fl-acc.apre .fl-acc-c>:nth-child(7){animation-delay:0.36s}.fl-acc.apre .fl-ps>li:nth-child(8),.fl-acc.apre .fl-dv>:nth-child(8),.fl-acc.apre .fl-acc-c>:nth-child(8){animation-delay:0.41s}
+.fl-acc.chiude>summary .fl-acc-ch{rotate:45deg}
+.fl-modo button,.fl-sel button,.fc-scuro button,.fl-ps-b,.fl-dv-b{transition:scale .16s var(--ease),background-color .22s,color .22s,box-shadow .22s}
+.fl-modo button:active,.fl-sel button:active,.fc-scuro button:active{scale:.94}
+.fl-segno{transition:left .14s var(--ease)}
+.fl-bar.trascina .fl-segno{transition:none}
+.fl-dv-ora .fl-dv-rail i{animation:fl-batti 2.4s ease-in-out infinite}
+}

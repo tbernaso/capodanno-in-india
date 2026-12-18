@@ -11,14 +11,32 @@ const API = { visibile, versione, PERSONE };
 function avvia() {
   const F = root.FotoLuce, doc = root.document; if (!F || !doc) return;
   let el = null, sel = null, modo = "giorno", luogo = null, ora = null, cosa = {}, giornoS = null, gps = null, gpsStato = "";
+  const aperti = new Set();   // v131: accordion aperti (si ricordano mentre l'app e' aperta, anche cambiando giorno)
   const bus = { stato: "spenta", h: null, ev: [], t: null, ultimo: 0 };   // v126: bussola (solo in memoria)   // v110: «Il mio scatto» = modo + luogo + ora scelti (in memoria, si azzerano quando si entra in Foto)
   const chiMem = () => { try { return root.localStorage.getItem("chi") || ""; } catch { return ""; } };
   const I = n => `<svg class="i"><use href="#i-${n}"/></svg>`;   // icone dell'app (le stesse della barra)
-  function disegna() {
+  /* v134 · animazioni della pagina Foto (stesso linguaggio del resto dell'app; tutte spente con «riduci movimento»):
+     entrata a cascata dei blocchi quando cambi modo, giorno o luogo (mai sulle ridisegnate silenziose: GPS, bussola, cambio nome),
+     accordion che si aprono e chiudono scorrendo, valori che «battono» quando cambiano, tasto scelto che fa un piccolo «pop». */
+  const movOk = () => { try { return !(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch { return true; } };
+  const EASE = "cubic-bezier(.2,.7,.2,1)"; let entraDa = 0;
+  function disegna(anima) {
     if (!el) return; const y = el.scrollTop;
-    el.innerHTML = `<div class="top"><span class="marchio"><span>Foto</span></span><span class="vc"></span></div><section class="fl">${F.html(Date.now(), I, modo === "scatto" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, ...cosa })}</section>`;
+    el.innerHTML = `<div class="top"><span class="marchio"><span>Foto</span></span><span class="vc"></span></div><section class="fl">${F.html(Date.now(), I, modo === "scatto" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, aperti: [...aperti], ...cosa })}</section>`;
     const a = el.querySelector(".fl-sel [aria-selected=true]"); if (a && a.scrollIntoView) { try { a.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} }
     el.scrollTop = y; aggiornaBussola();
+    if (anima) entraDa = Date.now();   // un ridisegno silenzioso (la risposta del GPS) subito dopo non cancella l'entrata: la fa proseguire da dove era
+    const tr = Date.now() - entraDa;
+    if (tr < 1100 && movOk()) { const f = el.querySelector(".fl"); if (f && f.classList) { f.style.setProperty("--ent-t", Math.max(0, tr) + "ms"); f.classList.add("fl-ent"); root.setTimeout(() => f.classList.remove("fl-ent"), 1150 - tr); } }
+  }
+  /* v134 · cosa e' cambiato: i valori letti prima e dopo (stessa posizione = stesso valore), i tasti accesi prima e dopo */
+  const LETTI = "[data-fs-ris] .fs-luce, [data-fc] .fc-v b, [data-fc] .fl-ps-v b, [data-fs-ris] .fs-l b";
+  const lettura = () => el ? [...el.querySelectorAll(LETTI)].map(n => n.textContent) : [];
+  const accesi = () => el ? new Set([...el.querySelectorAll("[data-fs-ris] [aria-pressed=true], [data-fc] [aria-pressed=true]")].map(b => { const a = [...b.attributes].find(x => x.name.indexOf("data-") === 0); return a ? a.name + "=" + a.value : ""; })) : new Set();
+  function segnaCambi(prima, accPrima) {
+    if (!el || !movOk()) return;
+    [...el.querySelectorAll(LETTI)].forEach((n, i) => { if (prima[i] !== undefined && prima[i] !== n.textContent && n.animate) n.animate([{ opacity: .2, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: EASE }); });
+    el.querySelectorAll("[data-fs-ris] [aria-pressed=true], [data-fc] [aria-pressed=true]").forEach(b => { const a = [...b.attributes].find(x => x.name.indexOf("data-") === 0); if (a && !accPrima.has(a.name + "=" + a.value) && b.animate) b.animate([{ transform: "scale(.88)" }, { transform: "scale(1.05)", offset: .6 }, { transform: "none" }], { duration: 340, easing: EASE }); });
   }
   /* ---------- v126 · bussola: la freccia di dove guardi e le frasi «40° a destra» (il disegno si vede anche senza) ---------- */
   function aggiornaBussola() {
@@ -53,8 +71,10 @@ function avvia() {
   /* cursore e scorciatoie ridisegnano solo il risultato (non la pagina), cosi' il cursore non perde il dito */
   function aggiornaScatto() {
     if (!el) return; const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps), r = el.querySelector("[data-fs-ris]"); if (!r) return;
+    const prima = lettura(), accPrima = accesi();
     r.innerHTML = F.htmlRisultatoScatto(d, l, ora, I, gps); aggiornaBussola();
-    const cs = el.querySelector("[data-fc]"); if (cs) cs.innerHTML = F.htmlCosaScatto(d, l, ora, { ...cosa, gps }, versione(chiMem()));
+    const cs = el.querySelector("[data-fc]"); if (cs) cs.innerHTML = F.htmlCosaEPose(d, l, ora, { ...cosa, gps, aperti: [...aperti] }, versione(chiMem()));
+    segnaCambi(prima, accPrima);
     const eo = el.querySelector("[data-fs-ora]"); if (eo) eo.textContent = F.fmtOra(ora);
     const ad = el.querySelector("[data-fs-adesso]"); if (ad) ad.setAttribute("aria-pressed", String(F.adessoVale(Date.now(), d, l, ora, gps)));   // v125: «Adesso» si accende solo quando sei sul momento attuale
     const br = el.querySelector("[data-fs-barra]");   // v121: la barra della luce e' il comando dell'ora; il segno e i valori letti dal telefono seguono
@@ -70,29 +90,53 @@ function avvia() {
         () => { gpsStato = "no"; if (modo === "scatto") disegna(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
     } catch { gpsStato = "no"; }
   }
+  /* v131: «Dove scattare» (pagina Giorno) segue l'orologio: il riepilogo da chiuso e il segno «Adesso» nell'elenco; cambia solo se qualcosa e' cambiato */
+  function aggiornaDove() {
+    const ul = el && el.querySelector("[data-dv-lista]"), sint = el && el.querySelector("[data-dv-sint]"); if (!ul || !sint) return;
+    const t = Date.now(), d = F.giornoScelto(t, sel), cur = el.querySelector(".fl-sel [aria-selected=true]");
+    if (cur && cur.dataset.fl !== d) { disegna(); return; }   // passata la mezzanotte (e non hai scelto un giorno a mano) la pagina intera passa al giorno nuovo: mai due giorni insieme
+    const sp = el.querySelector("[data-ps-sint]"), ps = el.querySelector("[data-ps-lista]");
+    if (sp && ps) { const P = F.datiPose(d, F.luogoDelGiorno(d), F.oraAttuale(t), null, {}); if (P) { const pq = el.querySelector("[data-ps-q]"), q2 = F.quandoPose(P, F.etichettaPoseGiorno(d, t)); if (pq && pq.textContent !== q2) pq.textContent = q2; const s2 = F.sintesiPose(P); if (sp.textContent !== s2) sp.textContent = s2; const tmp2 = doc.createElement("template"); tmp2.innerHTML = F.righePose(P); if (tmp2.innerHTML !== ps.outerHTML) ps.outerHTML = F.righePose(P); } }
+    const s = F.sintesiDove(d, t), h = F.htmlDoveLista(d, t); if (sint.textContent !== s) sint.textContent = s;
+    const tmp = doc.createElement("template"); tmp.innerHTML = h; if (h && tmp.innerHTML !== ul.outerHTML) ul.outerHTML = h;
+  }
   API.mount = e => {
     el = e; el.classList.add("sp");
+    /* v134 · accordion: si aprono e chiudono scorrendo (l'altezza, con il contenuto che sfuma); senza animazioni resta il comportamento normale di <details> */
+    el.addEventListener("click", ev => {
+      const s = ev.target && ev.target.closest ? ev.target.closest("details[data-acc] > summary") : null; if (!s) return;
+      const det = s.parentNode, c = det.querySelector(".fl-acc-c"); if (!c || !c.animate || !movOk()) return; ev.preventDefault();
+      if (det._an) { det._an.cancel(); det._an = null; c.style.overflow = ""; if (det.classList.contains("chiude")) { det.classList.remove("chiude"); return; } }
+      const fine = fn => { c.style.overflow = "hidden"; const a = det._an = c.animate(fn.k, { duration: fn.ms, easing: EASE }); a.onfinish = () => { if (det._an === a) { det._an = null; c.style.overflow = ""; fn.dopo(); } }; };
+      if (det.open) { const h = c.offsetHeight; det.classList.add("chiude"); fine({ ms: 240, k: [{ height: h + "px", paddingBottom: "16px", opacity: 1 }, { height: "0px", paddingBottom: "0px", opacity: 0 }], dopo: () => { det.open = false; det.classList.remove("chiude"); } }); }
+      else { det.open = true; det.classList.add("apre"); const h = c.scrollHeight; root.setTimeout(() => det.classList.remove("apre"), 900); fine({ ms: 320, k: [{ height: "0px", paddingBottom: "0px", opacity: 0 }, { height: h + "px", paddingBottom: "16px", opacity: 1 }], dopo: () => {} }); }
+    });
     el.addEventListener("click", ev => {
       const t = ev.target.closest ? ev.target : null; if (!t) return;
-      const m = t.closest("[data-fm]"); if (m) { modo = m.dataset.fm === "scatto" ? "scatto" : "giorno"; if (modo === "scatto") { if (ora === null) ora = F.oraAttuale(); chiediGps(); } else bussolaOff(); disegna(); return; }
-      const g = t.closest("[data-fl]"); if (g) { sel = g.dataset.fl; luogo = null; if (modo === "scatto" && ora === null) ora = F.oraAttuale(); disegna(); return; }   // un altro giorno: il luogo torna quello del giorno, l'ora resta
-      const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); chiediGps(); disegna(); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
+      const m = t.closest("[data-fm]"); if (m) { modo = m.dataset.fm === "scatto" ? "scatto" : "giorno"; if (modo === "scatto") { if (ora === null) ora = F.oraAttuale(); chiediGps(); } else bussolaOff(); disegna(true); return; }
+      const g = t.closest("[data-fl]"); if (g) { sel = g.dataset.fl; luogo = null; if (modo === "scatto" && ora === null) ora = F.oraAttuale(); disegna(true); return; }   // un altro giorno: il luogo torna quello del giorno, l'ora resta
+      const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
       const bu = t.closest("[data-fs-bussola]"); if (bu) { if (bus.stato === "ok" || bus.stato === "cerco") bussolaOff(); else bussolaOn(); return; }   // v126
-      const adesso = t.closest("[data-fs-adesso]"); if (adesso) { ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)
-      const va = t.closest("[data-fs-vai]"); if (va) { ora = Number(va.dataset.fsVai); const dd = va.dataset.fsVaig, l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(F.giornoScelto(Date.now(), giornoS), gps); if (dd && F.giorniDi(l).includes(dd)) giornoS = dd; disegna(); return; }   // v124: il conto alla rovescia porta all'ora dell'evento
+      const adesso = t.closest("[data-fs-adesso]"); if (adesso) { ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(true); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)
+      const va = t.closest("[data-fs-vai]"); if (va) { ora = Number(va.dataset.fsVai); const dd = va.dataset.fsVaig, l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(F.giornoScelto(Date.now(), giornoS), gps); if (dd && F.giorniDi(l).includes(dd)) giornoS = dd; disegna(true); return; }   // v124: il conto alla rovescia porta all'ora dell'evento
       const pa = t.closest("[data-fs-passo]"); if (pa) { if (ev.detail === 0) passo(Number(pa.dataset.fsPasso)); return; }   // detail 0 = da tastiera; col dito il passo parte da pointerdown (e si ripete tenendo premuto)
-      const sc = t.closest("[data-fc-sc]"); if (sc) { cosa = { ...cosa, scenario: sc.dataset.fcSc, obiettivo: undefined, distanza: undefined, focale: undefined }; aggiornaScatto(); return; }   // un altro scenario: l'obiettivo torna quello consigliato
+      const sc = t.closest("[data-fc-sc]"); if (sc) { cosa = { ...cosa, scenario: sc.dataset.fcSc, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined }; aggiornaScatto(); return; }   // un altro scenario: l'obiettivo torna quello consigliato
       const di = t.closest("[data-fc-dist]"); if (di) { cosa = { ...cosa, distanza: Number(di.dataset.fcDist) }; aggiornaScatto(); return; }   // v127: distanza del soggetto
       const fo = t.closest("[data-fc-foc]"); if (fo) { cosa = { ...cosa, focale: Number(fo.dataset.fcFoc) }; aggiornaScatto(); return; }   // v127: focale del 70-180
       const co = t.closest("[data-fc-coc]"); if (co) { cosa = { ...cosa, coc: co.dataset.fcCoc === "pix" ? "pix" : "norm" }; aggiornaScatto(); return; }
-      const nt = t.closest("[data-fc-ndt]"); if (nt) { cosa = { ...cosa, ndTempo: Number(nt.dataset.fcNdt) }; aggiornaScatto(); return; }
+      const nf = t.closest("[data-fc-ndf]"); if (nf) { cosa = { ...cosa, ndFattore: Number(nf.dataset.fcNdf) }; aggiornaScatto(); return; }   // v133: valore del filtro ND scelto
+      const po = t.closest("[data-pose]"); if (po) {   // v133: una posa dell'accordion «Le tue pose»: in «Il mio scatto» sceglie lo scenario, dalla pagina Giorno porta a «Il mio scatto» all'ora attuale
+        const scen = po.dataset.pose, vaiSu = () => { const c = el.querySelector(".fc-scuro"); if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} } };
+        if (modo === "scatto") { cosa = { ...cosa, scenario: scen, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined }; aggiornaScatto(); vaiSu(); return; }
+        modo = "scatto"; ora = F.oraAttuale(); luogo = null; giornoS = null; cosa = { ...cosa, scenario: scen, obiettivo: undefined, distanza: undefined, focale: undefined, ndFattore: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
+      const nt = t.closest("[data-fc-ndt]"); if (nt) { cosa = { ...cosa, ndTempo: Number(nt.dataset.fcNdt), ndFattore: undefined }; aggiornaScatto(); return; }
       const st = t.closest("[data-fc-set]"); if (st) { cosa = { ...cosa, setup: st.dataset.fcSet }; aggiornaScatto(); return; }
       const ob = t.closest("[data-fc-obi]"); if (ob) { cosa = { ...cosa, obiettivo: ob.dataset.fcObi, focale: undefined }; aggiornaScatto(); }
     });
     el.addEventListener("change", ev => {
       const t = ev.target; if (!t || !t.matches) return;
-      if (t.matches("[data-fs=luogo]")) { luogo = t.value; giornoS = F.giornoPerLuogo(luogo, Date.now()); disegna(); }
-      else if (t.matches("[data-fs=giorno]")) { giornoS = t.value; disegna(); }
+      if (t.matches("[data-fs=luogo]")) { luogo = t.value; giornoS = F.giornoPerLuogo(luogo, Date.now()); disegna(true); }
+      else if (t.matches("[data-fs=giorno]")) { giornoS = t.value; disegna(true); }
       else if (t.matches("[data-fc-cav]")) { cosa = { ...cosa, cavalletto: t.checked }; aggiornaScatto(); }
       else if (t.matches("[data-fc-nd]")) { cosa = { ...cosa, nd: t.checked }; aggiornaScatto(); }
     });
@@ -110,17 +154,18 @@ function avvia() {
     });
     el.addEventListener("pointermove", ev => {
       if (!dr || ev.pointerId !== dr.id) return;
-      if (!dr.mosso) { if (Math.abs(ev.clientX - dr.x0) < 6 || Math.abs(ev.clientX - dr.x0) < Math.abs(ev.clientY - dr.y0)) return; dr.mosso = true; try { dr.b.setPointerCapture(ev.pointerId); } catch {} }
+      if (!dr.mosso) { if (Math.abs(ev.clientX - dr.x0) < 6 || Math.abs(ev.clientX - dr.x0) < Math.abs(ev.clientY - dr.y0)) return; dr.mosso = true; dr.b.classList.add("trascina"); try { dr.b.setPointerCapture(ev.pointerId); } catch {} }
       imposta(dalla(dr.b, ev.clientX));
     });
-    el.addEventListener("pointerup", ev => { ferma(); if (dr && ev.pointerId === dr.id) { if (!dr.mosso) imposta(dalla(dr.b, ev.clientX)); dr = null; } });
-    el.addEventListener("pointercancel", () => { ferma(); dr = null; });
+    el.addEventListener("pointerup", ev => { ferma(); if (dr && ev.pointerId === dr.id) { if (!dr.mosso) imposta(dalla(dr.b, ev.clientX)); dr.b.classList.remove("trascina"); dr = null; } });
+    el.addEventListener("pointercancel", () => { ferma(); if (dr) dr.b.classList.remove("trascina"); dr = null; });
     /* v124: il conto alla rovescia si aggiorna da solo ogni 15 secondi (solo quella riga, mai la pagina: il dito sulla barra non si perde) */
     const giro = root.setInterval(() => {
-      if (!el || !el.isConnected || modo !== "scatto" || doc.hidden) return; const w = el.querySelector("[data-fs-tra-w]"); if (!w) return;
+      if (!el || !el.isConnected || doc.hidden) return; if (modo === "giorno") { aggiornaDove(); return; } if (modo !== "scatto") return; const w = el.querySelector("[data-fs-tra-w]"); if (!w) return;
       const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps), h = F.htmlTra(Date.now(), l, gps); if (w.innerHTML !== h) w.innerHTML = h;
       const ad = el.querySelector("[data-fs-adesso]"); if (ad) ad.setAttribute("aria-pressed", String(F.adessoVale(Date.now(), d, l, ora, gps)));   // v125: passati 5 minuti si spegne da solo
     }, 15000); if (giro && giro.unref) giro.unref();
+    el.addEventListener("toggle", ev => { const t = ev.target; if (t && t.matches && t.matches("details[data-acc]")) { if (t.open) aperti.add(t.dataset.acc); else aperti.delete(t.dataset.acc); } }, true);   // v131: «toggle» non risale: si ascolta in cattura
     el.addEventListener("keydown", ev => {
       const b = ev.target && ev.target.closest ? ev.target.closest("[data-fs-barra]") : null; if (!b) return;
       const k = ev.key, dm = k === "ArrowRight" || k === "ArrowUp" ? F.PASSO : k === "ArrowLeft" || k === "ArrowDown" ? -F.PASSO : k === "PageUp" ? 60 : k === "PageDown" ? -60 : 0;
@@ -131,7 +176,7 @@ function avvia() {
   doc.addEventListener("sezione", e => { if (e.detail !== "foto") bussolaOff(); });   // v126: fuori da Foto il sensore si spegne
   doc.addEventListener("visibilitychange", () => { if (doc.hidden) bussolaOff(); });
   doc.addEventListener("chi-cambiato", () => { if (el) disegna(); });   // se cambi nome in «Chi sei?» la pagina si rifa
-  doc.addEventListener("sezione", e => { if (e.detail === "foto") { sel = null; modo = "giorno"; luogo = null; ora = null; cosa = {}; giornoS = null; disegna(); } });   // ogni volta che si entra riparte da oggi
+  doc.addEventListener("sezione", e => { if (e.detail === "foto") { sel = null; modo = "giorno"; luogo = null; ora = null; cosa = {}; giornoS = null; disegna(true); } });   // ogni volta che si entra riparte da oggi
 }
 if (typeof module !== "undefined" && module.exports) module.exports = API; else { root.FotoUI = API; if (root.document) avvia(); }
 })(typeof window !== "undefined" ? window : globalThis);
