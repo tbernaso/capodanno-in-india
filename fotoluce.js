@@ -190,6 +190,112 @@ function cittaVicina(c) {   // la tappa del viaggio piu' vicina al luogo (per «
   const R = Math.PI / 180, km = (a, b) => 6371 * Math.acos(Math.min(1, Math.sin(a[0] * R) * Math.sin(b[0] * R) + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.cos((a[1] - b[1]) * R)));
   let best = null; for (const [n, p] of Object.entries(O.CITTA)) { const k = km(c, p); if (!best || k < best.k) best = { n, k }; } return best ? best.n : null;
 }
+/* v137 · tipo di scena di ogni luogo (classificazione nostra, non della ricerca): e' lo scenario di «Il mio scatto» che quel posto richiama. «folla» = monumenti molto affollati: di giorno ha senso anche la lunga esposizione (filtro ND) per far sparire chi passa. */
+const SCENA_LUOGO = {
+  "l-jama": "architettura", "l-cittavecchia": "strada", "l-forterosso": "architettura", "l-rajghat": "paesaggio", "l-lotus": "architettura", "l-bangla": "architettura", "l-indiagate": "architettura", "l-parlamento": "architettura", "l-qutub": "architettura", "l-humayun": "architettura", "l-mercatodelhi": "strada", "l-khari": "strada", "l-chandni": "strada", "l-lodhi": "paesaggio", "l-dilli": "strada",
+  "l-jsforte": "architettura", "l-haveli": "architettura", "l-gadi": "paesaggio", "l-deserto": "paesaggio", "l-jsliberoo": "strada", "l-badabagh": "paesaggio", "l-kuldhara": "architettura",
+  "l-mehran": "architettura", "l-jaswant": "architettura", "l-bluecity": "strada", "l-ranakpur": "architettura", "l-udcity": "architettura", "l-jagdish": "architettura", "l-sahelion": "paesaggio", "l-miniature": "ritratto", "l-pichola": "paesaggio", "l-bagore": "architettura", "l-sardar": "strada", "l-toorji": "architettura", "l-ambrai": "paesaggio", "l-fateh": "paesaggio",
+  "l-amber": "architettura", "l-hawa": "architettura", "l-citypalace": "architettura", "l-jantar": "architettura", "l-fatehpur": "architettura", "l-taj": "architettura", "l-agrafort": "architettura", "l-mercatojp": "strada", "l-galtaji": "architettura", "l-itimad": "architettura", "l-mehtab": "paesaggio", "l-sadar": "strada", "l-albert": "architettura", "l-panna": "architettura",
+  "l-ghat": "strada", "l-aarti": "strada", "l-barcavara": "paesaggio", "l-yoga": "ritratto", "l-assi": "strada", "l-vicolivara": "strada", "l-sarnath": "architettura"
+};
+const FOLLA = new Set(["l-taj", "l-jama", "l-forterosso", "l-indiagate", "l-qutub", "l-humayun", "l-hawa", "l-amber", "l-citypalace", "l-mehran", "l-jsforte", "l-udcity", "l-agrafort", "l-fatehpur"]);
+const nomeScena = id => { const s = X && X.SCENARI ? X.SCENARI.find(q => q.id === id) : null; return s ? s.nome : ""; };
+function scenaDi(x) {
+  const id = SCENA_LUOGO[x.id]; if (!id || !nomeScena(id)) return null;
+  const altro = FOLLA.has(x.id) && ["giorno pieno", "luce dorata"].includes(x.luceNome) ? "lunga" : "";   // la lunga esposizione serve con la luce (di notte non c'e' la gente da cancellare ne' il filtro)
+  return { id, nome: nomeScena(id), altro: altro ? nomeScena(altro) : "" };
+}
+let _motore; const motore = () => { if (_motore !== undefined) return _motore; try { _motore = root.Motore || (typeof require !== "undefined" ? require("./motore.js") : null); } catch { _motore = null; } return _motore; };
+function linkLuogo(l) { const M = motore(); return M && Array.isArray(l.coord) ? M.linkMappa(l.coord[0], l.coord[1], M.zoomLuogo(l)) : null; }   // lo stesso link «Apri in Guru Maps» delle schede dei luoghi
+/* ---------- v139 · regole per chi fotografa e orari dei luoghi (da una ricerca su fonti pubbliche) ----------
+   Entra SOLO cio' che la ricerca dava con affidabilita' alta o media, con una fonte, e senza fonti discordanti: il resto resta fuori (meglio nessuna nota di una nota sbagliata).
+   Esclusi apposta: orari di Jama Masjid, Lotus Temple, Bada Bagh e Mehtab Bagh (fonti diverse tra loro o non ufficiali), il cavalletto alla Tomba di Humayun (solo un blog) e tutto cio' che la ricerca dava con affidabilita' bassa.
+   cav/drone/extra = frasi mostrate nella riga del luogo; orari = apertura e chiusura in minuti (o in funzione di alba e tramonto); chiuso = giorni della settimana di chiusura (0 domenica ... 6 sabato). */
+const REGOLE_LUOGO = {
+  "l-taj": { cav: "cavalletto vietato, solo con autorizzazione ASI", drone: "drone vietato", extra: "niente foto dentro il mausoleo", orari: { da: L => L.alba - 30, a: L => L.tramonto - 30, testo: "da 30 minuti prima dell'alba a 30 minuti prima del tramonto" }, chiuso: [5] },
+  "l-qutub": { cav: "cavalletto solo con permesso scritto ASI", drone: "drone vietato senza autorizzazione" },
+  "l-forterosso": { cav: "cavalletto solo con permesso scritto ASI" },
+  "l-lotus": { extra: "foto ok fuori, vietate nella sala di preghiera", chiuso: [1] },
+  "l-mehran": { cav: "treppiede da lavoro: serve permesso preventivo", orari: { da: () => 540, a: () => 1020, testo: "09:00–17:00 (la biglietteria chiude alle 17:00)" } },
+  "l-jama": { extra: "chiuso ai turisti durante le preghiere" },
+  "l-bangla": { orari: { testo: "aperto 24 ore" } },
+  "l-lodhi": { orari: { da: () => 360, a: () => 1200, testo: "06:00–20:00" } },
+  "l-kuldhara": { orari: { da: () => 480, a: L => Math.min(1080, L.tramonto), testo: "08:00–18:00, il cancello chiude al tramonto" } },
+  "l-ranakpur": { orari: { da: () => 720, a: () => 1020, testo: "turisti 12:00–17:00 (la mattina è riservata alla preghiera)" } },
+  "l-amber": { orari: { da: () => 480, a: () => 1050, testo: "08:00–17:30" } },
+  "l-yoga": { extra: "inizia circa alle 05:30, prima dell'alba" },
+  "l-assi": { extra: "l'aarti del mattino è circa 05:30–06:00" }
+};
+const GIORNO_SETT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+function noteLuogo(id, d, L) {   // le note di un luogo per un giorno: righe da mostrare, orari numerici (se ci sono) e se quel giorno e' chiuso
+  const r = REGOLE_LUOGO[id]; if (!r) return null;
+  const [y, m, g] = String(d).split("-").map(Number), dow = new Date(Date.UTC(y, m - 1, g)).getUTCDay(), chiusoOggi = !!(r.chiuso && r.chiuso.includes(dow));
+  let orari = null;
+  if (r.orari) { orari = { testo: r.orari.testo, da: null, a: null }; if (r.orari.da && L && Number.isFinite(L.alba) && Number.isFinite(L.tramonto)) { const da = r.orari.da(L), a = r.orari.a(L); if (Number.isFinite(da) && Number.isFinite(a) && a > da) { orari.da = Math.round(da); orari.a = Math.round(a); } } }
+  const righe = [r.cav, r.drone, r.extra, orari ? (/^aperto/.test(orari.testo) ? "" : "orari: ") + orari.testo : "", r.chiuso ? "chiuso il " + r.chiuso.map(k => GIORNO_SETT[k]).join(" e il ") : ""].filter(Boolean);
+  return { righe, orari, chiusoOggi, giorniChiuso: r.chiuso ? r.chiuso.map(k => GIORNO_SETT[k]) : [] };
+}
+/* la fascia consigliata dalla ricerca contro l'orario di apertura: dice se esce dall'orario (non la sposta) */
+function avvisoOrario(w, orari) {
+  if (!w || !orari || orari.da == null) return "";
+  if (w.a <= orari.da || w.da >= orari.a) return "La fascia consigliata è fuori orario: apre alle " + A.fmt(orari.da) + ", chiude alle " + A.fmt(orari.a) + ".";
+  if (w.da < orari.da - 4) return "La fascia comincia prima dell'apertura (" + A.fmt(orari.da) + ").";
+  if (w.a > orari.a + 4) return "La fascia finisce dopo la chiusura (" + A.fmt(orari.a) + ").";
+  return "";
+}
+/* ---------- v140 · facciate: a che ora il Sole le illumina ----------
+   Per ogni monumento la direzione verso cui guarda la facciata (azimut: 0 = Nord, 90 = Est, 180 = Sud, 270 = Ovest) e il margine di errore (tol, in gradi).
+   NON sono misurati sulla mappa e la ricerca (Perplexity) non li ha trovati: sono DEDOTTI da fatti d'architettura che si conoscono bene (mausoleo quadrato orientato sui punti cardinali, facciata sulla strada a est, ghat sulla riva ovest del fiume)
+   e, per la moschea, dalla direzione della Mecca calcolata (da Delhi 266,6°: la sala di preghiera ha la facciata sul cortile a est, circa 87°). Sono in elenco solo i luoghi di cui si e' sicuri della direzione; gli altri non hanno facciata (nessun dato inventato).
+   Un orientamento sbagliato di 10° sposta i confini della luce anche di un'ora: per questo c'e' il margine e gli orari sono «di massima». facce[0] e' la principale. */
+const FACCIATE = {
+  "l-taj": { tol: 5, base: "il mausoleo è quadrato, con quattro facce uguali, e guarda quasi esattamente ai punti cardinali; dal giardino si vede la faccia Sud", facce: [["Sud", 180], ["Est", 90], ["Ovest", 270], ["Nord", 0]] },
+  "l-humayun": { tol: 5, base: "la tomba è quadrata e il giardino è orientato sui punti cardinali; si entra dal lato Ovest", facce: [["Ovest", 270], ["Sud", 180], ["Est", 90], ["Nord", 0]] },
+  "l-hawa": { tol: 10, base: "la facciata dei mille finestrini guarda a Est, sulla strada", facce: [["Est", 90]] },
+  "l-jama": { tol: 10, base: "la sala di preghiera guarda a Est, sul cortile: il muro opposto è verso la Mecca (267° da qui)", facce: [["Est", 87]] },
+  "l-forterosso": { tol: 10, base: "il Lahori Gate, ingresso principale, guarda a Ovest", facce: [["Ovest", 270]] },
+  "l-udcity": { tol: 20, base: "il palazzo si affaccia a Ovest, sul lago Pichola", facce: [["Ovest, sul lago", 270]] },
+  "l-ghat": { tol: 25, base: "i ghat sono sulla riva ovest del Gange e guardano a Est, verso il fiume e l'alba", facce: [["Est, sul fiume", 90]] },
+  "l-assi": { tol: 25, base: "i ghat sono sulla riva ovest del Gange e guardano a Est, verso il fiume e l'alba", facce: [["Est, sul fiume", 90]] },
+  "l-barcavara": { tol: 25, base: "dalla barca si guardano i ghat sulla riva ovest: guardano a Est e prendono il Sole che sorge", facce: [["Est, sul fiume", 90]] }
+};
+const FAC_SOGLIE = { frontale: 35, trequarti: 70, radente: 90 }, FAC_NOME = { frontale: "luce frontale", trequarti: "luce di tre quarti", radente: "luce radente", ombra: "in ombra", basso: "Sole quasi all'orizzonte", buio: "buio" }, FAC_CORTO = { frontale: "frontale", trequarti: "di tre quarti", radente: "radente" };
+const FAC_CONSIGLIO = { frontale: "Sole di fronte: colori pieni e poche ombre, ma il rilievo si appiattisce.", trequarti: "Sole di lato: ombre morbide che danno volume e colore alla pietra.", radente: "Luce radente: la superficie si riempie di texture, ma la facciata resta scura.", ombra: "Il Sole è alle spalle del monumento: la facciata è in ombra. Meglio la silhouette o i dettagli.", basso: "Il Sole è appena sopra l'orizzonte: la luce sulla facciata è debole e molto calda. Contano di più i colori del cielo.", buio: "Il Sole è sotto l'orizzonte: niente luce diretta sulla facciata." };
+const angDiff = (a, b) => { const d = Math.abs((((a - b) % 360) + 360) % 360); return d > 180 ? 360 - d : d; };
+function luceFaccia(sole, az) {   // com'e' la luce su una facciata che guarda verso az: frontale / tre quarti / radente / ombra / buio (+ se e' vicina a un limite)
+  if (!sole || !Number.isFinite(sole.az) || !Number.isFinite(sole.alt) || sole.alt <= -0.833) return { id: "buio", delta: null, limite: false };
+  if (sole.alt <= 2) return { id: "basso", delta: null, limite: false };   // sopra l'orizzonte ma troppo basso per illuminare la facciata in modo utile: non e' «buio»
+  const delta = angDiff(sole.az, az); if (delta >= 90) return { id: "ombra", delta, limite: false };
+  const id = delta <= FAC_SOGLIE.frontale ? "frontale" : delta <= FAC_SOGLIE.trequarti ? "trequarti" : "radente";
+  return { id, delta, limite: Object.values(FAC_SOGLIE).some(s => Math.abs(delta - s) < 5) };
+}
+function luogoPerId(id) { const G = root.GUIDA; if (!G) return null; for (const t of Object.values(G)) for (const l of t.luoghi) if (l.id === id && Array.isArray(l.coord) && l.coord.length === 2) return l; return null; }
+const _facCache = new Map();
+function finestreFaccia(id, d, k) {   // le fasce del giorno in cui il Sole illumina la faccia k: [{ c, da, a }] (a passi di 5 minuti, solo luce con il Sole sopra 2°)
+  const F = FACCIATE[id], l = luogoPerId(id), faccia = F && F.facce[k || 0]; if (!F || !l || !faccia) return [];
+  const key = id + "|" + d + "|" + (k || 0); if (_facCache.has(key)) return _facCache.get(key);
+  const seq = []; for (let m = 0; m < 1440; m += 5) { const mo = A.momento(l.coord[0], l.coord[1], d, m, O.TZ); seq.push({ m, c: mo ? luceFaccia(mo.sole, faccia[1]).id : "buio" }); }
+  const out = []; let cur = null;
+  for (const s of seq) { if (cur && cur.c === s.c) cur.a = s.m + 5; else { if (cur) out.push(cur); cur = { c: s.c, da: s.m, a: s.m + 5 }; } } if (cur) out.push(cur);
+  const fin = out.filter(w => ["frontale", "trequarti", "radente"].includes(w.c) && w.a - w.da >= 10); _facCache.set(key, fin); return fin;
+}
+function testoFinestreFaccia(fin) {   // «di tre quarti 08:30–09:50 e 14:15–16:50 · frontale 09:50–14:15»
+  const gr = []; for (const w of fin) { let g = gr.find(x => x.c === w.c); if (!g) { g = { c: w.c, r: [] }; gr.push(g); } g.r.push(A.fmt(w.da) + "–" + A.fmt(Math.min(1435, w.a))); }
+  return gr.map(g => FAC_CORTO[g.c] + " " + g.r.join(" e ")).join(" · ");
+}
+function htmlFacciataDove(id, d) {   // una riga sotto il luogo in «Dove scattare»: la faccia principale
+  const F = FACCIATE[id]; if (!F) return ""; const fin = finestreFaccia(id, d, 0); if (!fin.length) return "";
+  return `<small class="fl-dv-fa"><b>Facciata ${esc(F.facce[0][0])}</b> (±${F.tol}°): ${esc(testoFinestreFaccia(fin))}</small>`;
+}
+function htmlFacciataScatto(mon, d, luogo, minuti) {   // in «Il mio scatto»: com'e' la luce sulla/e facciata/e a quell'ora; solo se arrivi da un luogo di «Dove scattare» e sei nella sua citta'
+  const F = FACCIATE[mon], l = F ? luogoPerId(mon) : null; if (!F || !l || cittaVicina(l.coord) !== luogo) return "";
+  const mo = A.momento(l.coord[0], l.coord[1], d, minuti, O.TZ); if (!mo) return "";
+  const fc = F.facce.map(([nome, az]) => Object.assign({ nome }, luceFaccia(mo.sole, az))), prima = fc[0];
+  const accese = fc.filter(x => ["frontale", "trequarti", "radente"].includes(x.id)).sort((a, b) => a.delta - b.delta);
+  const testo = fc.length > 1 ? (accese.length ? accese.map(x => x.nome + ": " + FAC_NOME[x.id]).join(" · ") : FAC_NOME[prima.id]) : prima.nome + ": " + FAC_NOME[prima.id];
+  const guida = accese.length ? accese[0].id : prima.id;
+  return `<p class="fs-fac"><b>${esc(l.nome)}</b> · ${esc(testo)}${prima.limite && fc.length === 1 ? " (al limite)" : ""}<small>${esc(FAC_CONSIGLIO[guida])} ${esc(F.base[0].toUpperCase() + F.base.slice(1))}. Orientamento dedotto (±${F.tol}°), non misurato.</small></p>`;
+}
 function doveScattare(d) {
   const G = root.GUIDA, PR = root.PRATICO || {}, g = O.perData(d); if (!G || !g || !g.id) return [];
   const out = [];
@@ -203,7 +309,7 @@ function doveScattare(d) {
     const coer = w => { const c = doveSei(w); return !c || c === citta || (PASSAGGIO[citta] || []).includes(d) || (giornoTrasferimento && w.orologio); };
     const tutte = finestreDa(p.m, d, L), buone = tutte.filter(coer), fin = buone.length ? buone.concat(tutte.filter(w => !coer(w))) : tutte, w = fin[0] || null, coerente = !w || coer(w), ora = w ? Math.min(1435, Math.round((w.da + w.a) / 2 / 5) * 5) : null;
     const mo = w ? A.momento(l.coord[0], l.coord[1], d, ora, O.TZ) : null;
-    out.push({ id: l.id, nome: l.nome, livello: l.livello, citta, finestre: fin, ora, luceNome: mo ? mo.luceNome : "", testo: p.m || "", aperto: p.a !== false, conf: p.c || "", coerente, doveSei: w ? doveSei(w) : null });
+    out.push({ id: l.id, nome: l.nome, livello: l.livello, link: linkLuogo(l), regole: noteLuogo(l.id, d, L), citta, finestre: fin, ora, luceNome: mo ? mo.luceNome : "", testo: p.m || "", aperto: p.a !== false, conf: p.c || "", coerente, doveSei: w ? doveSei(w) : null });
   }
   return out.sort((a, b) => (a.coerente === b.coerente ? 0 : a.coerente ? -1 : 1) || (a.finestre[0] ? a.finestre[0].da : 9999) - (b.finestre[0] ? b.finestre[0].da : 9999) || a.nome.localeCompare(b.nome, "it"));
 }
@@ -244,7 +350,11 @@ function rigaDove(x, d, ad) {
   if (!w || !x.citta) return `<li class="fl-dv-r">${rail("vuoto")}<div class="fl-dv-s"><b>${esc(x.nome)}</b><small>${esc(x.testo || "Nessun consiglio sul momento.")}</small></div></li>`;
   const sotto = [x.luceNome, w.orologio ? "orario indicativo" : "", altra, dentro ? "adesso" : "", passata ? "già passato" : "", x.aperto ? "" : "potrebbe non essere visitabile", x.conf === "bassa" ? "consiglio poco sicuro" : ""].filter(Boolean).join(" · ");
   const avv = x.coerente ? "" : `<small class="fl-dv-av">Non coincide con il programma: a quell'ora sei a ${esc(x.doveSei)}, non ${/^[AEIOU]/.test(x.citta) ? "ad " : "a "}${esc(x.citta)}.</small>`;
-  return `<li class="fl-dv-r${passata ? " passata" : ""}">${rail(fase)}<button type="button" class="fl-dv-b${dentro ? " ora" : ""}" data-dv data-dv-l="${esc(x.citta)}" data-dv-g="${d}" data-dv-o="${x.ora}" aria-label="${esc(x.nome + ", " + fmFin(w) + ". Tocca per vedere le condizioni a quell'ora in Il mio scatto.")}"><span class="fl-dv-o">${esc(A.fmt(w.da))}<small>${esc("–" + A.fmt(w.a))}</small></span><span class="fl-dv-t"><b>${esc(x.nome)}</b>${sotto ? `<small>${esc(sotto)}</small>` : ""}${avv}</span></button></li>`;
+  const rg = x.regole, inf = rg && rg.righe.length ? `<small class="fl-dv-inf">${esc(rg.righe.join(" · "))}</small>` : "";
+  const chi = rg && rg.chiusoOggi ? `<small class="fl-dv-av">Oggi è chiuso (${esc(GIORNO_SETT[new Date(d + "T00:00:00Z").getUTCDay()])}).</small>` : "", fuoriOr = avvisoOrario(w, rg && rg.orari), fo = fuoriOr ? `<small class="fl-dv-av">${esc(fuoriOr)}</small>` : "";
+  const sc = scenaDi(x), pill = sc ? `<span class="fl-dv-sc"><i>${esc(sc.nome)}</i>${sc.altro ? `<i class="alt">+ ${esc(sc.altro.toLowerCase())}</i>` : ""}</span>` : "";
+  const pin = x.link ? `<a class="fl-dv-go" href="${esc(x.link)}" aria-label="${esc("Apri " + x.nome + " in Guru Maps")}"><svg class="i" aria-hidden="true"><use href="#i-posizione"/></svg></a>` : "";
+  return `<li class="fl-dv-r${passata ? " passata" : ""}">${rail(fase)}<div class="fl-dv-c"><button type="button" class="fl-dv-b${dentro ? " ora" : ""}" data-dv data-dv-l="${esc(x.citta)}" data-dv-g="${d}" data-dv-o="${x.ora}"${sc ? ` data-dv-s="${sc.id}"` : ""} data-dv-id="${esc(x.id)}" aria-label="${esc(x.nome + (sc ? ", " + sc.nome.toLowerCase() : "") + ", " + fmFin(w) + ". Tocca per vedere le condizioni a quell'ora in Il mio scatto.")}"><span class="fl-dv-o">${esc(A.fmt(w.da))}<small>${esc("–" + A.fmt(w.a))}</small></span><span class="fl-dv-t"><b>${esc(x.nome)}</b>${pill}${sotto ? `<small>${esc(sotto)}</small>` : ""}${inf}${htmlFacciataDove(x.id, d)}${chi}${fo}${avv}</span></button>${pin}</div></li>`;
 }
 function htmlDoveLista(d, ms) {
   const lista = doveScattare(d); if (!lista.length) return "";
@@ -255,7 +365,7 @@ function htmlDoveLista(d, ms) {
 }
 function widgetDove(d, I, ms, aperti) {
   const lista = htmlDoveLista(d, ms); if (!lista) return "";
-  return accordion("dove", "Dove scattare", esc(sintesiDove(d, ms)), lista + `<p class="fs-nota">Il momento viene dalla ricerca sui luoghi, l'orario dal Sole del posto. Tocca un luogo per vedere luce e numeri a quell'ora.</p>`, aperti, "fl-dove", "data-dv-sint");
+  return accordion("dove", "Dove scattare", esc(sintesiDove(d, ms)), lista + `<p class="fs-nota">Il momento viene dalla ricerca sui luoghi, l'orario dal Sole del posto. Tocca un luogo per vedere luce e numeri a quell'ora; il pin lo apre in Guru Maps (coordinate da controllare). Regole e orari vengono da fonti pubbliche: riconfermali sul posto. Le facciate sono orientate secondo l'architettura nota, non misurate: gli orari della luce sono di massima.</p>`, aperti, "fl-dove", "data-dv-sint");
 }
 /* ---------- v133 · «Le tue pose»: 5-6 impostazioni possibili per la luce di questo momento (Z7 II), con il filtro ND scelto in Attrezzatura ---------- */
 function datiPose(d, luogo, minuti, gps, opz) {
@@ -287,8 +397,65 @@ function widgetPose() {
     <p class="fl-leg"><span>${a.obiettivi.map(o => esc(o.nome)).join(" · ")} · cavalletto</span></p></section>`;
 }
 function giorniScelta(oggi) { const t = dateViaggio(); return { lista: t, sel: t.includes(oggi) ? oggi : (oggi < t[0] ? t[0] : t[t.length - 1]) }; }
-function selettore(lista, sel) {
-  return `<div class="fl-sel" role="tablist" aria-label="Giorno">${lista.map(d => `<button type="button" role="tab" data-fl="${d}" aria-selected="${d === sel}"><small>${esc(dataIt(d).split(" ")[0])}</small><b>${esc(String(+d.slice(8)))}</b></button>`).join("")}</div>`;
+function selettore(lista, sel, oggi) {   // v137: sel nullo = nessun giorno scelto: e' acceso «Adesso» (la dashboard) e il giorno di oggi ha solo un puntino
+  return `<div class="fl-sel" role="tablist" aria-label="Giorno"><button type="button" role="tab" class="fl-ora-ad" data-fl-now aria-selected="${sel === null}" aria-label="Adesso"><small>Adesso</small><b><svg class="i" aria-hidden="true"><use href="#i-orologio"/></svg></b></button>${lista.map(d => `<button type="button" role="tab" data-fl="${d}" aria-selected="${d === sel}"${d === oggi ? ' aria-current="date"' : ""}><small>${esc(dataIt(d).split(" ")[0])}</small><b>${esc(String(+d.slice(8)))}</b></button>`).join("")}</div>`;
+}
+
+/* ---------- v137 · dashboard «Adesso»: le informazioni chiave del momento, sopra gli accordion, finche' non scegli un giorno dalle card ----------
+   Ogni elemento e' un tasto: porta nell'esperienza che c'era gia' («Il mio scatto» a quel momento, oppure apre l'accordion giusto). */
+/* v138 · il cielo (nuvole, visibilita') dalle previsioni di Open-Meteo: solo per le 7 citta' del programma, solo dove c'e' la previsione oraria (circa 16 giorni, serve la rete almeno una volta) */
+const meteo = () => root.Meteo && root.Meteo.cielo && root.Meteo.CITTA ? root.Meteo : null;
+function cieloDi(luogo, d, minuti) { const Met = meteo(); if (!Met || !Met.CITTA.includes(luogo)) return null; const c = Met.cielo(luogo, d, minuti); return c ? Object.assign({ lettura: Met.letturaCielo(c) }, c) : null; }
+function htmlCieloScatto(d, luogo, minuti) {   // una riga in «Il mio scatto»: com'e' il cielo previsto in quel momento (vuota se non c'e')
+  const c = cieloDi(luogo, d, minuti); return c && c.lettura ? `<p class="fs-cielo"><b>Cielo previsto:</b> ${esc(c.lettura.titolo)}${c.lettura.dati ? " · " + esc(c.lettura.dati) : ""}</p>` : "";
+}
+function tesseraCielo(luogo, oggi, min, ms) {
+  const Met = meteo(); if (!Met || !Met.CITTA.includes(luogo)) return "";
+  const dati = Met.dati ? Met.dati() : null, c = cieloDi(luogo, oggi, min);
+  const box = (b, sub) => `<div class="db-t db-w db-cielo" role="group" aria-label="Cielo adesso"><span class="db-e">Cielo adesso</span><b>${esc(b)}</b>${sub.map(s => `<small>${esc(s)}</small>`).join("")}</div>`;
+  if (!dati) return box("Non ancora scaricato", ["Serve la rete: si scarica da solo appena c'è."]);
+  if (!c || !c.lettura) return box("Previsione oraria non ancora scaricata", ["Si aggiorna alla prossima connessione."]);
+  const sub = [c.lettura.dati, c.lettura.testo];
+  // il prossimo momento che conta per la luce: alba, tramonto o l'alba di domani
+  const cc = cit(luogo), L0 = cc ? A.luce(cc[0], cc[1], oggi, O.TZ) : null, dom = A.dataSuccessiva(oggi), L1 = cc && dom ? A.luce(cc[0], cc[1], dom, O.TZ) : null;
+  const ev = [[L0 && L0.alba, "All'alba", oggi], [L0 && L0.tramonto, "Al tramonto", oggi], [L1 && L1.alba, "All'alba di domani", dom]].find(e => Number.isFinite(e[0]) && e[0] > min);
+  if (ev) { const k = cieloDi(luogo, ev[2], ev[0]); if (k && k.lettura) sub.push(ev[1] + " (" + A.fmt(ev[0]) + "): " + k.lettura.titolo.toLowerCase() + (k.lettura.dati ? " · " + k.lettura.dati : "")); }
+  if (dati && Number.isFinite(dati.ts) && ms - dati.ts > 24 * 3600000 && Met.quandoIst) sub.push("Previsione salvata il " + Met.quandoIst(dati.ts));
+  return box(c.lettura.titolo, sub);
+}
+function htmlDashboard(ms, d, generica) {
+  const t = Number.isFinite(ms) ? ms : Date.now(), oggi = O.dataIst(t), luogo = luogoDelGiorno(d), c = cit(luogo); if (!c) return "";
+  const ad = adessoIndia(t), min = Math.floor(ad), mo = A.momento(c[0], c[1], oggi, min, O.TZ), L = A.luce(c[0], c[1], oggi, O.TZ); if (!mo || !L) return "";
+  const gBar = { mattina: L.alba != null ? { alba: L.alba, blu: L.bluMattina, oro: L.oroMattina } : null, sera: L.tramonto != null ? { tramonto: L.tramonto, oro: L.oroSera, blu: L.bluSera, buio: L.notteInizio } : null };
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+  const tile = (et, val, sub, attr, mod) => `<button type="button" class="db-t${mod ? " " + mod : ""}" ${attr}><span class="db-e">${esc(et)}</span><b>${esc(val)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</button>`;
+  // la luce adesso e tra quanto cambia
+  const p = prossimiEventi(t, luogo), e = p && p.eventi[0], q = p && p.eventi[1];
+  let tra = "";
+  if (e) {
+    const corpo = `<span class="db-tra-n">${esc(fmtTra(e.tra))}</span><span class="db-tra-t">${esc(e.t)} · ${esc(e.alle)}</span>${q ? `<small>poi ${esc(q.t)} ${esc(q.alle)}</small>` : ""}`;
+    tra = giorniDi(luogo).includes(e.data) ? `<button type="button" class="db-tra" data-db-scatto data-db-l="${esc(luogo)}" data-db-g="${e.data}" data-db-o="${e.minuto}" aria-label="${esc(fmtTra(e.tra) + ": " + e.t + " alle " + e.alle + ". Tocca per vedere le condizioni a quell'ora.")}">${corpo}</button>` : `<div class="db-tra" role="status">${corpo}</div>`;
+  }
+  const hero = `<section class="db-h"><p class="db-e">Adesso · ${esc(nomeLuogo(luogo))} · ${esc(A.fmt(min))}</p><b class="db-luce">${esc(cap(mo.luceNome))}</b><div class="db-bar">${barraLuce(gBar, segnoOra(ad), 0)}</div>${tra}</section>`;
+  // Sole, Luna, tramonto, stelle
+  const so = mo.sole, lu = mo.luna, ill = Math.round(lu.illum * 100);
+  const tSole = tile("Sole", so.sopra ? gradi(so.alt) : "Sotto", so.sopra ? "verso " + so.punto + " · sopra l'orizzonte" : gradi(-so.alt) + " sotto l'orizzonte", "data-db-scatto");
+  const gl = (giorno(d) || {}).luna, tLuna = tile("Luna", (gl ? pct(gl.illum) : ill + "%"), (gl ? gl.nome : lu.nome) + " · " + (lu.sopra ? "alta " + gradi(Math.max(0, lu.alt)) : "sotto l'orizzonte"), 'data-db-acc="luce"');   // la percentuale e' quella dell'accordion «Luce, Luna e stelle» (stesso giorno), l'altezza e' di adesso
+  const tTram = tile(L.tramonto != null && min < L.tramonto ? "Tramonto" : "Alba", A.fmt(L.tramonto != null && min < L.tramonto ? L.tramonto : (L.alba != null ? L.alba : 0)), (L.alba != null ? "alba " + A.fmt(L.alba) : "") + (L.oroSera ? " · dorata " + fmR(L.oroSera) : ""), 'data-db-acc="luce"');
+  const C = A.stelle(c[0], c[1], oggi, O.TZ), qs = C && C.senzaLuna, [da, aa] = C ? (qs || C.buio) : [null, null];
+  const tStelle = C ? tile("Stelle", A.fmt(da) + "–" + fm(aa), qs ? "senza Luna" : "con Luna", 'data-db-acc="luce"') : "";
+  // che scena conviene adesso (e i numeri, per chi ha la Z7 II)
+  const scen = scenarioPerMomento({ luce: mo.luce, lunaSopra: lu.sopra, lunaDati: lu }), nomeSc = nomeScena(scen);
+  let subSc = "Tocca per i consigli";
+  if (X && X.consiglio) {
+    const r = X.consiglio(scen, { setup: generica ? "tel" : "z7", cavalletto: true, sole: so, luna: lu });
+    if (r && r.valori && !generica) subSc = r.valori.f + " · " + r.valori.t + " · " + r.valori.iso;
+    else if (r && r.contesto) subSc = r.contesto.testo;
+  }
+  const tScena = nomeSc ? tile("Adesso conviene", nomeSc, subSc, `data-db-scatto data-db-s="${scen}"`, "db-w") : "";
+  const dove = sintesiDove(d, t), lista = doveScattare(d);
+  const tDove = lista.length ? tile("Dove scattare", dove, O.dataIst(t) === d ? "" : dataIt(d), 'data-db-acc="dove"', "db-w") : "";
+  return `<div class="db" data-db data-db-g="${d}" aria-label="Adesso, in sintesi">${hero}<div class="db-g">${tSole}${tLuna}${tTram}${tStelle}</div>${tScena}${tesseraCielo(luogo, oggi, min, t)}${tDove}</div>`;
 }
 function htmlGiorno(d, I, generica, ms, aperti) {
   const g = giorno(d); if (!g) return "";
@@ -384,12 +551,12 @@ function htmlDirezione(x) {
   const ds = `data-saz="${+x.soleAz.toFixed(1)}" data-salt="${+x.soleAlt.toFixed(1)}" data-ssopra="${x.soleSopra ? 1 : 0}" data-laz="${+x.lunaAz.toFixed(1)}" data-lalt="${+x.lunaAlt.toFixed(1)}" data-lsopra="${x.lunaSopra ? 1 : 0}"`;
   return `<div class="fs-dir" ${ds}><div class="fs-rosa">${rosaHtml(x)}</div><div class="fs-dir-t"><button type="button" class="fs-bus" data-fs-bussola aria-pressed="false">Bussola</button><p class="fs-dir-r" data-dir-sole hidden></p><p class="fs-dir-r" data-dir-luna hidden></p><small data-dir-stato>${esc(MSG_BUSSOLA.spenta)}</small><span class="fs-dir-l"><span><i class="s"></i>Sole</span><span><i class="m"></i>Luna</span></span></div></div>`;
 }
-function htmlRisultatoScatto(d, luogo, minuti, I, gps) {
+function htmlRisultatoScatto(d, luogo, minuti, I, gps, mon) {
   const x = scatto(d, luogo, minuti, gps), c = cit(luogo, gps); if (!x || !c) return `<p class="fs-nota">Nessun dato per questo momento.</p>`;
   const ic = n => I ? I(n) : "";
   return `<section class="fl-w fs-ris"><h3>${esc(nomeLuogo(luogo))} · ${esc(x.ora)}</h3><b class="fs-luce">${esc(x.luceNome)}</b>
     <ul class="fs-l"><li><span class="fl-ic">${ic("sole")}</span><div><b>Sole</b><small>${esc(x.sole)}</small></div></li>
-    <li><span class="fl-lu">${discoLuna(x.lunaDati)}</span><div><b>Luna</b><small>${esc(x.lunaFase)}</small><small>${esc(x.luna)}</small></div></li></ul>${htmlDirezione(x)}</section>`;
+    <li><span class="fl-lu">${discoLuna(x.lunaDati)}</span><div><b>Luna</b><small>${esc(x.lunaFase)}</small><small>${esc(x.luna)}</small></div></li></ul>${htmlDirezione(x)}${mon ? htmlFacciataScatto(mon, d, luogo, minuti) : ""}${htmlCieloScatto(d, luogo, minuti)}</section>`;
 }
 /* ---------- v113 · scheda «Cosa scatto»: setup + scenario -> punto di partenza (diaframma, tempo, ISO) per il momento scelto ---------- */
 const NOMI_OBI = { "26": "26 mm", "50": "50 mm", "70180": "70-180 mm" };
@@ -449,13 +616,13 @@ function htmlCosaEPose(d, luogo, minuti, opz, versione) {
 }
 function htmlScatto(d, I, opz, versione) {
   opz = opz || {}; const gps = opz.gps, luogo = luogoValido(opz.luogo, gps) ? opz.luogo : luogoIniziale(d, gps), minuti = Number.isFinite(opz.ora) ? Math.min(1440 - PASSO, Math.max(0, Math.round(opz.ora / PASSO) * PASSO)) : oraAttuale(opz.ms);
-  return `${htmlControlliScatto(d, luogo, minuti, gps, opz)}<div data-fc>${htmlCosaEPose(d, luogo, minuti, opz, versione)}</div><div data-fs-ris>${htmlRisultatoScatto(d, luogo, minuti, I, gps)}</div><p class="fs-nota">${esc(NOTA_SCATTO)}</p>`;
+  return `${htmlControlliScatto(d, luogo, minuti, gps, opz)}<div data-fc>${htmlCosaEPose(d, luogo, minuti, opz, versione)}</div><div data-fs-ris>${htmlRisultatoScatto(d, luogo, minuti, I, gps, opz.mon)}</div><p class="fs-nota">${esc(NOTA_SCATTO)}</p>`;
 }
 function html(ms, I, scelto, versione, opz) {
   I = I || (n => ""); const generica = versione === "android" ? "android" : versione === "generica", scatto_ = !!(opz && opz.modo === "scatto");   // v101: Giuditta e Davide (e chi non ha scelto un nome): niente attrezzatura
-  let d = giornoScelto(ms, scelto);
+  let d = giornoScelto(ms, scelto); const oggiD = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), lstD = giorniScelta(oggiD).lista, dash = !scatto_ && !lstD.includes(scelto) && lstD.includes(oggiD);   // la dashboard c'e' solo se oggi e' un giorno del viaggio   // v137: nessun giorno scelto dalle card = dashboard «Adesso»
   if (scatto_ && !scelto && opz.luogo && luogoValido(opz.luogo, opz.gps)) d = giornoPerLuogo(opz.luogo, ms);   // v119: un luogo scelto porta al suo giorno (oggi, se ci si e'; altrimenti il primo)
-  return `${selettoreModo(scatto_ ? "scatto" : "giorno")}${scatto_ ? htmlScatto(d, I, Object.assign({ ms }, opz), versione) : `${selettore(giorniScelta(O.dataIst(Number.isFinite(ms) ? ms : Date.now())).lista, d)}<div data-fl-corpo>${htmlGiorno(d, I, generica, ms, opz && opz.aperti)}</div>`}`;
+  return `${selettoreModo(scatto_ ? "scatto" : "giorno")}${scatto_ ? htmlScatto(d, I, Object.assign({ ms }, opz), versione) : `${selettore(giorniScelta(O.dataIst(Number.isFinite(ms) ? ms : Date.now())).lista, dash ? null : d, O.dataIst(Number.isFinite(ms) ? ms : Date.now()))}${dash ? htmlDashboard(ms, d, generica) : ""}<div data-fl-corpo>${htmlGiorno(d, I, generica, ms, opz && opz.aperti)}</div>`}`;
 }
 /* ---------- v109 · «Il mio scatto»: giorno + luogo + ora -> luce, Sole e Luna in quel momento (solo logica, la schermata viene dopo) ----------
    Scelte di Tommaso: luoghi = tutte e 8 le tappe; l'ora di partenza e' SEMPRE l'ora attuale in India (anche per i giorni diversi da oggi). Altezze geometriche, senza rifrazione. */
@@ -518,7 +685,7 @@ Object.assign(API, { htmlCosaScatto, scenarioPerMomento, opzCosa, fmtOra: m => A
 function passoManuale(man, par, dir, fmin) {   // v136: un passo di 1/3 di stop su uno dei tre valori (dir +1 = piu' luce)
   if (!X || !man || !["f", "t", "iso"].includes(par)) return man; const m = Object.assign({}, man); m[par] = X.passoMan(par, m[par], dir, fmin); return m;
 }
-Object.assign(API, { passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
+Object.assign(API, { FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
 API.html = html; API.htmlGiorno = htmlGiorno; API.selettore = selettore; API.giorniScelta = giorniScelta;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoLuce = API;
 })(typeof window !== "undefined" ? window : globalThis);

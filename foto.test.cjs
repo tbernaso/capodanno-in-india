@@ -32,7 +32,7 @@ test("v89 foto: 16 giorni del viaggio (non il 25/12 di solo volo), citta' dal pr
 test("v98 foto: dashboard con un tasto per ogni giorno (16), un solo giorno scelto, widget Luce/Luna/Stelle/Cosa fare/Le tue pose, offline (in cache), fuori da Utile", () => {
   const h = F.html(Date.UTC(2026, 11, 29, 3)); assert.ok(!/undefined|NaN/.test(h), "testo sporco");
   assert.equal((h.match(/ data-fl="/g) || []).length, 16, "un tasto per ogni giorno"); assert.equal((h.match(/aria-selected="true"/g) || []).length, 1);
-  assert.ok(h.includes('data-fl="2026-12-29" aria-selected="true"'), "all'apertura e' scelto il giorno di oggi");
+  assert.ok(h.includes('data-fl-now aria-selected="true"') && h.includes('data-fl="2026-12-29" aria-selected="false" aria-current="date"') && h.includes("data-db"), "v137: all'apertura nessun giorno e' scelto: e' acceso «Adesso» (dashboard) e oggi ha solo il segno");
   for (const x of ["Luce", "Luna", "Stelle", "Cosa fare", "fl-bar"]) assert.ok(h.includes(x), "manca " + x); assert.ok(!h.includes("Le tue pose"), "v136: «Le tue pose» sta solo in «Il mio scatto»");
   assert.ok(F.html(Date.UTC(2026, 11, 1, 3)).includes('data-fl="2026-12-26" aria-selected="true"'), "prima del viaggio parte dal primo giorno");
   assert.ok(F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-07").includes('data-fl="2027-01-07" aria-selected="true"'), "il giorno scelto col tocco");

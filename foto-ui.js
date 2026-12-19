@@ -72,7 +72,7 @@ function avvia() {
   function aggiornaScatto() {
     if (!el) return; const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps), r = el.querySelector("[data-fs-ris]"); if (!r) return;
     const prima = lettura(), accPrima = accesi();
-    r.innerHTML = F.htmlRisultatoScatto(d, l, ora, I, gps); aggiornaBussola();
+    r.innerHTML = F.htmlRisultatoScatto(d, l, ora, I, gps, cosa.mon); aggiornaBussola();
     const cs = el.querySelector("[data-fc]"); if (cs) cs.innerHTML = F.htmlCosaEPose(d, l, ora, { ...cosa, gps, aperti: [...aperti] }, versione(chiMem()));
     segnaCambi(prima, accPrima);
     const eo = el.querySelector("[data-fs-ora]"); if (eo) eo.textContent = F.fmtOra(ora);
@@ -91,10 +91,17 @@ function avvia() {
     } catch { gpsStato = "no"; }
   }
   /* v131: «Dove scattare» (pagina Giorno) segue l'orologio: il riepilogo da chiuso e il segno «Adesso» nell'elenco; cambia solo se qualcosa e' cambiato */
+  function aggiornaDash() {   // v137/v138: la dashboard «Adesso» segue l'orologio e le previsioni: si rifa solo se il testo e' cambiato
+    const db = el && el.querySelector("[data-db]"); if (!db) return; const v = versione(chiMem());
+    const nuovo = F.htmlDashboard(Date.now(), F.giornoScelto(Date.now(), null), v !== "tommaso" ? (v === "android" ? "android" : true) : false);
+    if (nuovo) { const tmp = doc.createElement("template"); tmp.innerHTML = nuovo; const n = tmp.content.firstElementChild; if (n && n.textContent !== db.textContent) db.replaceWith(n); }
+  }
   function aggiornaDove() {
+    aggiornaDash();
+    if (db) { const nuovo = F.htmlDashboard(Date.now(), F.giornoScelto(Date.now(), null), versione(chiMem()) !== "tommaso" ? (versione(chiMem()) === "android" ? "android" : true) : false); if (nuovo) { const tmp = doc.createElement("template"); tmp.innerHTML = nuovo; const n = tmp.content.firstElementChild; if (n && n.textContent !== db.textContent) { db.replaceWith(n); } } }
     const ul = el && el.querySelector("[data-dv-lista]"), sint = el && el.querySelector("[data-dv-sint]"); if (!ul || !sint) return;
     const t = Date.now(), d = F.giornoScelto(t, sel), cur = el.querySelector(".fl-sel [aria-selected=true]");
-    if (cur && cur.dataset.fl !== d) { disegna(); return; }   // passata la mezzanotte (e non hai scelto un giorno a mano) la pagina intera passa al giorno nuovo: mai due giorni insieme
+    if (cur && cur.dataset.fl && cur.dataset.fl !== d) { disegna(); return; }   // passata la mezzanotte (e non hai scelto un giorno a mano) la pagina intera passa al giorno nuovo: mai due giorni insieme
     const s = F.sintesiDove(d, t), h = F.htmlDoveLista(d, t); if (sint.textContent !== s) sint.textContent = s;
     const tmp = doc.createElement("template"); tmp.innerHTML = h; if (h && tmp.innerHTML !== ul.outerHTML) ul.outerHTML = h;
   }
@@ -112,10 +119,16 @@ function avvia() {
     el.addEventListener("click", ev => {
       const t = ev.target.closest ? ev.target : null; if (!t) return;
       const m = t.closest("[data-fm]"); if (m) { modo = m.dataset.fm === "scatto" ? "scatto" : "giorno"; if (modo === "scatto") { if (ora === null) ora = F.oraAttuale(); chiediGps(); } else bussolaOff(); disegna(true); return; }
+      if (t.closest("[data-fl-now]")) { sel = null; disegna(true); return; }   // v137: «Adesso» = nessun giorno scelto = dashboard
+      const dbs = t.closest("[data-db-scatto]"); if (dbs) {   // v137: un elemento della dashboard porta in «Il mio scatto» a quel momento (o a quell'ora, per il conto alla rovescia)
+        const sc2 = dbs.dataset.dbS; cosa = { ...cosa, mon: undefined }; modo = "scatto"; luogo = dbs.dataset.dbL || null; giornoS = dbs.dataset.dbG || null; ora = dbs.dataset.dbO !== undefined ? Number(dbs.dataset.dbO) : F.oraAttuale();
+        cosa = sc2 ? { ...cosa, man: undefined, scenario: sc2, ndFattore: undefined, ndTempo: undefined } : cosa; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
+      const dba = t.closest("[data-db-acc]"); if (dba) {   // v137: apre l'accordion giusto e ci scorre
+        const k = dba.dataset.dbAcc, det = el.querySelector('details[data-acc="' + k + '"]'); if (det) { if (!det.open) { const s = det.querySelector("summary"); if (s) s.click(); } try { det.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} } return; }
       const g = t.closest("[data-fl]"); if (g) { sel = g.dataset.fl; luogo = null; if (modo === "scatto" && ora === null) ora = F.oraAttuale(); disegna(true); return; }   // un altro giorno: il luogo torna quello del giorno, l'ora resta
-      const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
+      const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); cosa = { ...cosa, mon: dv.dataset.dvId || undefined }; if (dv.dataset.dvS) cosa = { ...cosa, man: undefined, scenario: dv.dataset.dvS, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
       const bu = t.closest("[data-fs-bussola]"); if (bu) { if (bus.stato === "ok" || bus.stato === "cerco") bussolaOff(); else bussolaOn(); return; }   // v126
-      const adesso = t.closest("[data-fs-adesso]"); if (adesso) { ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(true); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)
+      const adesso = t.closest("[data-fs-adesso]"); if (adesso) { cosa = { ...cosa, mon: undefined }; ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(true); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)
       const va = t.closest("[data-fs-vai]"); if (va) { ora = Number(va.dataset.fsVai); const dd = va.dataset.fsVaig, l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(F.giornoScelto(Date.now(), giornoS), gps); if (dd && F.giorniDi(l).includes(dd)) giornoS = dd; disegna(true); return; }   // v124: il conto alla rovescia porta all'ora dell'evento
       const pa = t.closest("[data-fs-passo]"); if (pa) { if (ev.detail === 0) passo(Number(pa.dataset.fsPasso)); return; }   // detail 0 = da tastiera; col dito il passo parte da pointerdown (e si ripete tenendo premuto)
       const pr = t.closest("[data-fc-par]"); if (pr) { cosa = { ...cosa, par: pr.dataset.fcPar }; aggiornaScatto(); return; }   // v136: quale dei tre valori cambi
@@ -137,7 +150,7 @@ function avvia() {
     });
     el.addEventListener("change", ev => {
       const t = ev.target; if (!t || !t.matches) return;
-      if (t.matches("[data-fs=luogo]")) { luogo = t.value; giornoS = F.giornoPerLuogo(luogo, Date.now()); disegna(true); }
+      if (t.matches("[data-fs=luogo]")) { cosa = { ...cosa, mon: undefined }; luogo = t.value; giornoS = F.giornoPerLuogo(luogo, Date.now()); disegna(true); }
       else if (t.matches("[data-fs=giorno]")) { giornoS = t.value; disegna(true); }
       else if (t.matches("[data-fc-cav]")) { cosa = { ...cosa, cavalletto: t.checked }; aggiornaScatto(); }
       else if (t.matches("[data-fc-nd]")) { cosa = { ...cosa, nd: t.checked }; aggiornaScatto(); }
@@ -175,6 +188,7 @@ function avvia() {
     });
     disegna();
   };
+  if (root.Meteo && root.Meteo.onCambia) root.Meteo.onCambia(() => { if (!el || !el.isConnected || doc.hidden) return; aggiornaDash(); if (modo === "scatto") aggiornaScatto(); });   // v138: sono arrivate (o sono cambiate) le previsioni
   doc.addEventListener("sezione", e => { if (e.detail !== "foto") bussolaOff(); });   // v126: fuori da Foto il sensore si spegne
   doc.addEventListener("visibilitychange", () => { if (doc.hidden) bussolaOff(); });
   doc.addEventListener("chi-cambiato", () => { if (el) disegna(); });   // se cambi nome in «Chi sei?» la pagina si rifa

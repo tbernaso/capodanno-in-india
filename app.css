@@ -1735,3 +1735,82 @@ div.fs-tra:active{scale:1}
 #v-foto .fc-zr span{flex:1 1 100%;font-size:var(--t-note);color:rgba(255,255,255,.65)}
 #v-foto .fc-zr button{min-height:var(--h-tap);padding:0 14px;font-size:calc(var(--t-sec) - 1px)}
 #v-foto .fc-zr .fc-auto{margin-left:auto;background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
+
+/* ===== v137: dashboard «Adesso», pin per aprire il luogo in Guru Maps, scena di ogni luogo ===== */
+#v-foto .fl-sel .fl-ora-ad{width:60px}
+#v-foto .fl-sel .fl-ora-ad b{display:grid;place-items:center;height:26px}
+#v-foto .fl-sel .fl-ora-ad .i{width:20px;height:20px}
+#v-foto .fl-sel [aria-current=date]:not([aria-selected=true])::after{content:"";width:5px;height:5px;margin-top:1px;border-radius:50%;background:var(--saffron)}
+#v-foto .fl-sel [aria-current=date]{gap:1px}
+/* dashboard */
+.db{display:grid;gap:10px;margin:0 var(--m) 12px}
+.db-h{padding:16px;border-radius:var(--r-card);background:var(--ink);color:#fff;display:grid;gap:10px}
+.db-e{margin:0;font-size:var(--t-note);font-weight:700;letter-spacing:.08em;line-height:1.2;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.db-luce{font-size:26px;line-height:1.05;letter-spacing:-.04em;color:var(--saffron)}
+.db-bar{margin-top:2px}
+.db-bar .fl-bar{height:14px;border-radius:7px}
+.db-bar .fl-ore{color:rgba(255,255,255,.6)}
+.db-tra{display:grid;gap:2px;width:100%;padding:12px 14px;border:0;border-radius:var(--fl-r-in);background:rgba(255,255,255,.1);color:#fff;font:inherit;text-align:left;-webkit-tap-highlight-color:transparent}
+button.db-tra{cursor:pointer}
+.db-tra-n{font-size:22px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+.db-tra-t{font-size:var(--fl-m);line-height:1.3}
+.db-tra small{font-size:var(--t-note);color:rgba(255,255,255,.65);line-height:1.3}
+.db-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.db-t{display:grid;align-content:start;gap:3px;min-width:0;padding:14px;border:0;border-radius:var(--r-card);background:#fff;color:var(--text);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.db-t .db-e{color:var(--sec)}
+.db-t b{font-size:var(--fl-v);letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.db-t small{font-size:var(--t-note);color:var(--sec);line-height:1.35}
+.db-w{grid-column:1/-1;background:var(--tint)}
+.db-w b{font-size:20px}
+.db-t:active,.db-tra:active{scale:.985}
+/* luogo: pin e scena */
+.fl-dv-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.fl-dv-go{display:grid;place-items:center;width:var(--h-tap);min-height:var(--h-tap);align-self:center;border-radius:50%;background:var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--line);-webkit-tap-highlight-color:transparent;text-decoration:none}
+.fl-dv-go .i{width:20px;height:20px}
+.fl-dv-go:active{scale:.94;background:var(--saffron);color:var(--on)}
+.fl-dv-b.ora ~ .fl-dv-go{background:var(--ink);color:var(--saffron);box-shadow:none}
+.fl-dv-sc{display:flex;flex-wrap:wrap;gap:4px}
+.fl-dv-sc i{font-style:normal;padding:2px 8px;border-radius:999px;background:var(--tint);color:var(--aink,#6B4A00);font-size:var(--t-note);font-weight:700;line-height:1.3}
+.fl-dv-sc i.alt{background:var(--fill);color:var(--sec);font-weight:400}
+.fl-dv-b.ora .fl-dv-sc i{background:rgba(255,255,255,.14);color:#fff}
+.fl-dv-b.ora .fl-dv-sc i.alt{background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
+@media (prefers-reduced-motion:no-preference){
+.db>*{animation:fl-voce .4s var(--ease) both}
+.db>:nth-child(2){animation-delay:.06s}.db>:nth-child(3){animation-delay:.12s}.db>:nth-child(4){animation-delay:.18s}
+}
+
+/* ===== v138: cielo (nuvole e visibilita') nella dashboard e in «Il mio scatto» ===== */
+.db-cielo{cursor:default;gap:4px}
+.db-cielo b{font-size:20px}
+.db-cielo small:nth-of-type(1){color:var(--text);font-size:calc(var(--t-sec) - 1px);font-variant-numeric:tabular-nums}
+.fs-ris .fs-cielo{margin:12px 0 0;padding-top:12px;border-top:1px solid rgba(18,18,18,.14);font-size:var(--t-sec);line-height:1.35;color:var(--text)}
+.fs-ris .fs-cielo b{font-size:var(--t-sec)}
+
+/* ===== v139: regole e orari dei luoghi ===== */
+.fl-dv-t small.fl-dv-inf{color:var(--text);font-size:var(--t-note);line-height:1.35}
+.fl-dv-b.ora .fl-dv-t small.fl-dv-inf{color:rgba(255,255,255,.85)}
+
+/* ===== v140: luce sulle facciate ===== */
+.fl-dv-t small.fl-dv-fa{color:var(--text);font-size:var(--t-note);line-height:1.35}
+.fl-dv-t small.fl-dv-fa b{font-size:inherit}
+.fl-dv-b.ora .fl-dv-t small.fl-dv-fa{color:rgba(255,255,255,.85)}
+.fs-ris .fs-fac{margin:12px 0 0;padding-top:12px;border-top:1px solid rgba(18,18,18,.14);font-size:var(--t-sec);line-height:1.35;color:var(--text);display:grid;gap:3px}
+.fs-ris .fs-fac b{font-size:var(--t-sec)}
+.fs-ris .fs-fac small{font-size:var(--t-note);color:var(--sec);line-height:1.4}
+
+.fl-dv-sc i{white-space:nowrap}
+
+/* v140 (2): su schermi stretti l'orario sta sopra il testo (a 320 px la riga e' larga 166 px: orario e testo affiancati non ci stanno) */
+.fl-dv-sc i{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:359px){
+#v-foto .fl-dv-b{grid-template-columns:minmax(0,1fr);gap:4px;align-items:start}
+#v-foto .fl-dv-o{flex-direction:row;align-items:baseline;gap:6px}
+}
+
+/* v140 (3): sotto i 420 px la colonna dell'orario si stringe (62 px bastano per «08:00»): lo spazio guadagnato serve alla pillola «+ lunga esposizione», che a 390 px veniva tagliata */
+@media (max-width:419px) and (min-width:360px){
+#v-foto .fl-dv-b{grid-template-columns:62px minmax(0,1fr);gap:8px;padding:8px 10px}
+}
+
+/* v140 (4): la pillola «+ lunga esposizione» puo' andare a capo su due righe (a 360 px non ci sta intera); mai tagliata */
+.fl-dv-sc i.alt{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}

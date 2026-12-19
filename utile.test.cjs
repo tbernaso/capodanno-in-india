@@ -16,7 +16,7 @@ test("meteo: l'indirizzo invia SOLO le coordinate delle 7 citta' del programma, 
   const u = new URL(Me.urlPrevisioni()), la = u.searchParams.get("latitude").split(",").map(Number), lo = u.searchParams.get("longitude").split(",").map(Number);
   assert.equal(u.origin, "https://api.open-meteo.com"); assert.equal(la.length, 7); assert.equal(lo.length, 7);
   Me.CITTA.forEach((c, i) => { assert.equal(la[i], O.CITTA[c][0], c); assert.equal(lo[i], O.CITTA[c][1], c); });
-  assert.deepEqual([...u.searchParams.keys()].sort(), ["daily", "forecast_days", "latitude", "longitude", "timezone"]); assert.equal(u.searchParams.get("forecast_days"), "16"); assert.equal(u.searchParams.get("timezone"), "Asia/Kolkata");
+  assert.deepEqual([...u.searchParams.keys()].sort(), ["daily", "forecast_days", "hourly", "latitude", "longitude", "timezone"], "v138: anche le ore (nuvole e visibilita')"); assert.equal(u.searchParams.get("forecast_days"), "16"); assert.equal(u.searchParams.get("timezone"), "Asia/Kolkata");
   assert.equal(Me.CITTA.length, 7); assert.ok(!Me.CITTA.includes("Ranakpur"));
 });
 test("meteo: la risposta tiene solo i giorni del viaggio e scarta i valori impossibili", () => {
