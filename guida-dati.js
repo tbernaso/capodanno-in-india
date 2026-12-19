@@ -1560,8 +1560,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     27.09502,
-     77.66885
+     27.095,
+     77.66278
     ],
     "precisione": "alta",
     "foto": {

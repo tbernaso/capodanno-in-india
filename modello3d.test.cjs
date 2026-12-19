@@ -1,0 +1,94 @@
+const test = require("node:test"); const assert = require("node:assert/strict"); const fs = require("node:fs");
+const A_ = "/mnt/data/app/", src = n => fs.readFileSync(A_ + n, "utf8");
+globalThis.window = globalThis; globalThis.Astro = require(A_ + "astro.js"); globalThis.Oggi = require(A_ + "oggi.js"); const M = require(A_ + "modello3d.js"); require(A_ + "guida-dati.js"); require(A_ + "pratico-dati.js");
+const C = [27.17508, 78.04218], dl = (e, n) => [C[0] + n / 110574, C[1] + e / (111320 * Math.cos(C[0] * Math.PI / 180))], sq = (cx, cy, h) => [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]].map(p => dl(p[0], p[1]));
+const cubo = (extra) => ({ id: "l-prova", nome: "Prova", centro: C, ingresso_azimut: { gradi: 180 }, corpi: [{ nome: "Cubo", forma: "prisma", vertici: sq(0, 0, 5), min_height: 0, height: 10, affidabilita: "misurato" }].concat(extra || []) });
+test("v147 modello3d: lettura e controllo del JSON (valori sbagliati si dicono, non si indovinano)", () => {
+  // height e' l'altezza del corpo, la cima e' min_height + height (esempio del prompt: cupola da 35 m, alta 17 -> cima 52)
+  assert.deepEqual(M.quote({ min_height: 35, height: 17 }), { z0: 35, z1: 52, avviso: "" }); assert.deepEqual(M.quote({ height: 7 }), { z0: 0, z1: 7, avviso: "" }); assert.ok(M.quote({ height: null }).salta && M.quote({ height: -3 }).salta && M.quote({}).salta, "altezza non nota: saltato");
+  const ok = M.valida({ versione: 1, monumenti: [cubo()] }); assert.equal(ok.ok, true); assert.equal(ok.modelli, 1);
+  const male = M.valida({ monumenti: [{ id: "a", centro: [999, 0], corpi: [] }, { id: "b", centro: C, corpi: [] }, { id: "b", centro: C, corpi: [{ nome: "x", forma: "boh", height: 3 }] }, { centro: C, corpi: [] }] }); assert.equal(male.ok, false); assert.ok(male.errori.some(e => /a: centro non valido/.test(e)) && male.errori.some(e => /b: nessun corpo$/.test(e)) && male.errori.some(e => /b: id doppio/.test(e)) && male.errori.some(e => /senza id/.test(e)), male.errori.join(" | "));
+  assert.equal(M.valida(null).ok, false); assert.equal(M.valida({}).ok, false);
+  const av = M.valida({ monumenti: [cubo([{ nome: "Lontano", forma: "prisma", vertici: sq(5000, 0, 5), height: 5 }, { nome: "Senza altezza", forma: "prisma", vertici: sq(20, 0, 3), height: null }, { nome: "Strano", forma: "cilindro", height: 5 }, { nome: "Non so", forma: "prisma", vertici: sq(20, 20, 3), height: 5, affidabilita: "non so" }, { nome: "Coordinate rotte", forma: "prisma", vertici: [[1, 2], [3, "x"], [5, 6]], height: 4 }]) ] });
+  assert.equal(av.ok, true); const t = av.avvisi.join(" | "); for (const q of ["Lontano: saltato (a piu' di 700 m", "Senza altezza: saltato (altezza non nota)", "Strano: saltato (cilindro senza centro e raggio)", "Non so: affidabilita «non so»", "Coordinate rotte: saltato (vertice con coordinate non valide)"]) assert.ok(t.includes(q), "manca: " + q + "  /  " + t);
+  assert.deepEqual(Object.keys(M.indice({ monumenti: [cubo(), { id: "x", centro: C, corpi: [{ forma: "prisma", height: 4 }] }] })), ["l-prova"], "indice: solo i monumenti con almeno un corpo utilizzabile");
+});
+test("v147 modello3d: costruzione dei volumi (coordinate -> metri, cupola sopra, miniatura sul disco di terreno, niente valori sporchi)", () => {
+  const m = M.costruisci(cubo([{ nome: "Cupola", forma: "cupola", centro: dl(0, 0), raggio: 3, min_height: 10, height: 4 }, { nome: "Torre", forma: "cilindro", centro: dl(12, 0), raggio: 1.5, height: 20 }])); assert.equal(m.nCorpi, 3); assert.ok(Math.abs(m.altezza - 20) < 1e-6, "la torre e' il punto piu' alto: " + m.altezza);
+  const xs = []; for (const t of m.tris.slice(0, 12)) for (const p of t.p) xs.push(p[0]); assert.ok(Math.abs(Math.min(...xs) + 5) < 0.1 && Math.abs(Math.max(...xs) - 5) < 0.1, "il cubo di ±5 m: " + Math.min(...xs) + " .. " + Math.max(...xs));
+  const cup = m.corpi.find(c => c.nome === "Cupola"); const zc = []; for (let i = cup.tris[0]; i < cup.tris[1]; i++) for (const p of m.tris[i].p) zc.push(p[2]); assert.ok(Math.abs(Math.min(...zc) - 10) < 1e-6 && Math.abs(Math.max(...zc) - 14) < 1e-6, "cupola da 10 a 14 m");
+  for (const t of m.tris) { for (const p of t.p) assert.ok(p.every(Number.isFinite)); for (const n of t.n) assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-6, "normali di lunghezza 1"); }
+  assert.ok(M.costruisci({ id: "x", centro: C, corpi: [{ forma: "prisma", height: null, vertici: sq(0, 0, 3) }] }) === null, "nessun corpo utilizzabile: nessun modello"); assert.equal(M.costruisci(null), null); assert.equal(M.costruisci({ centro: [1000, 0], corpi: [] }), null);
+  // poligono non convesso (una L): i triangoli coprono la sua area, nemmeno un metro quadro in piu'
+  const L = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]], tr = M.triangola(L), ar = tr.reduce((s, [a, b, c]) => s + Math.abs((L[b][0] - L[a][0]) * (L[c][1] - L[a][1]) - (L[b][1] - L[a][1]) * (L[c][0] - L[a][0])) / 2, 0); assert.ok(Math.abs(ar - 64) < 1e-6, "area della L = 64, trovato " + ar);
+});
+test("v147 modello3d: la luce e' fisica (ombra dalla parte opposta al Sole, lunga come l'altezza con il Sole a 45 gradi; faccia verso il Sole accesa, quella opposta spenta; di notte tutto scuro; il Sole piu' alto accorcia l'ombra)", () => {
+  const m = M.costruisci(cubo()), g = M.prepara(m, { w: 360, h: 360, yaw: 200, pitch: 60, zoom: 0.4 });
+  // per ogni pixel di terreno si ricava il punto del mondo e la luminosita'
+  const lum = (sole) => { const img = M.ombreggia(g, sole), out = []; const gb = m.tris[m.tris.length - 1].b; for (let i = 0; i < g.W * g.H; i++) { const id = g.ids[i]; if (id < 0) continue; const t = m.tris[id]; if (t.b !== gb) continue; const w0 = g.b0[i], w1 = g.b1[i], w2 = 1 - w0 - w1; out.push({ x: w0 * t.p[0][0] + w1 * t.p[1][0] + w2 * t.p[2][0], y: w0 * t.p[0][1] + w1 * t.p[1][1] + w2 * t.p[2][1], v: img.data[i * 4] + img.data[i * 4 + 1] + img.data[i * 4 + 2] }); } return out; };
+  const media = (L, f) => { const s = L.filter(f); return s.reduce((a, p) => a + p.v, 0) / Math.max(1, s.length); }, n = (L, f) => L.filter(f).length;
+  const est = lum({ az: 90, alt: 45 });   // Sole a Est, 45 gradi: ombra a Ovest, lunga 10 m (da x=-5 a x=-15)
+  assert.ok(n(est, p => p.x < -6 && p.x > -14 && Math.abs(p.y) < 3) > 30 && n(est, p => p.x > 6 && p.x < 14 && Math.abs(p.y) < 3) > 30, "il terreno si vede da entrambe le parti");
+  const ombra = media(est, p => p.x < -6 && p.x > -14 && Math.abs(p.y) < 3), luce = media(est, p => p.x > 6 && p.x < 14 && Math.abs(p.y) < 3); assert.ok(luce > ombra * 1.7, "luce " + luce.toFixed(0) + " contro ombra " + ombra.toFixed(0));
+  assert.ok(media(est, p => p.x < -17 && p.x > -24 && Math.abs(p.y) < 3) > ombra * 1.5, "oltre i 10 m l'ombra finisce"); assert.ok(media(est, p => Math.abs(p.x) > 8 && Math.abs(p.y) > 8 && p.x > 0) > ombra * 1.5, "fuori dalla striscia d'ombra il terreno e' acceso");
+  const alto = lum({ az: 90, alt: 70 }), ombraAlta = n(alto, p => p.x < -11 && p.x > -14 && Math.abs(p.y) < 3 && p.v < media(alto, q => q.x > 6) * .7); assert.ok(ombraAlta < 5, "col Sole a 70 gradi l'ombra a 6-9 m dalla parete non c'e' piu' (" + ombraAlta + " pixel)");
+  const ovest = lum({ az: 270, alt: 45 }); assert.ok(media(ovest, p => p.x > 6 && p.x < 14 && Math.abs(p.y) < 3) < media(ovest, p => p.x < -6 && p.x > -14 && Math.abs(p.y) < 3) * .6, "Sole a Ovest: l'ombra passa a Est");
+  const nottte = lum({ az: 0, alt: -20 }); assert.ok(Math.max(...nottte.map(p => p.v)) < Math.min(...est.filter(p => p.x > 6 && p.x < 14).map(p => p.v)) * .7, "di notte piu' scuro che al sole");
+  // il corpo: la faccia Est e' accesa col Sole a Est, quella Ovest no (si guarda dall'alto, di lato)
+  const gl = M.prepara(m, { w: 360, h: 360, yaw: 90, pitch: 20 }), im = M.ombreggia(gl, { az: 90, alt: 30 }); let acc = 0, spe = 0; for (let i = 0; i < gl.W * gl.H; i++) { const id = gl.ids[i]; if (id < 0 || id >= m.nTriBody) continue; const t = m.tris[id]; if (Math.abs(t.n[0][0] - 1) < 1e-6) acc = Math.max(acc, im.data[i * 4]); } const gl2 = M.prepara(m, { w: 360, h: 360, yaw: 270, pitch: 20 }), im2 = M.ombreggia(gl2, { az: 90, alt: 30 }); for (let i = 0; i < gl2.W * gl2.H; i++) { const id = gl2.ids[i]; if (id < 0 || id >= m.nTriBody) continue; const t = m.tris[id]; if (Math.abs(t.n[0][0] + 1) < 1e-6) spe = Math.max(spe, im2.data[i * 4]); } assert.ok(acc > spe * 2, "faccia verso il Sole " + acc + " contro faccia opposta " + spe);
+  // sempre valori validi e riproducibili
+  const a = M.render(m, { w: 120, h: 96, yaw: 10, pitch: 35, sole: { az: 130, alt: 12 } }), b = M.render(m, { w: 120, h: 96, yaw: 10, pitch: 35, sole: { az: 130, alt: 12 } }); assert.deepEqual(Buffer.from(a.data), Buffer.from(b.data), "stessi dati, stessa immagine"); assert.ok(a.data.every(v => Number.isFinite(v)));
+  const z = M.render(m, { w: 120, h: 96, yaw: 10, pitch: 35, sole: null }); assert.equal(z.data.length, 120 * 96 * 4);
+});
+test("v147 modello3d: il terreno e' largo almeno 3 volte l'altezza (le ombre lunghe del mattino non vengono tagliate)", () => {
+  const m = M.costruisci(cubo([{ nome: "Torre", forma: "cilindro", centro: dl(0, 20), raggio: 2, height: 50 }])); assert.ok(m.disco >= 150 - 1e-6, "terreno " + m.disco + " m per una torre di 50 m"); const c2 = M.costruisci(cubo()); assert.ok(c2.disco >= 30 - 1e-6 && c2.disco >= c2.R * 1.28 - 1e-6);
+});
+test("v147 modello3d: integrazione (nessun modello: l'app resta com'e'; con un modello compare Pianta | Modello 3D, il disegno e il giro; file in cache, in pagina e con le funzioni per la schermata)", () => {
+  const F = require(A_ + "fotoluce.js"); const MS = Date.UTC(2027, 0, 5, 4, 0);
+  delete globalThis.MODELLI3D; assert.equal(F.ha3D("l-taj"), false); let h = F.htmlSimulazione("l-taj", "2027-01-05", 600, false, "3d"); assert.ok(!h.includes("sim-vista") && !h.includes("data-sim-cv") && h.includes('class="sim-svg"'), "senza modello: solo la pianta, anche se si chiede il 3D");
+  globalThis.MODELLI3D = { "l-taj": cubo() }; try {
+    assert.equal(F.ha3D("l-taj"), true); assert.equal(F.ha3D("l-hawa"), false); h = F.htmlSimulazione("l-taj", "2027-01-05", 600, false, "pianta");
+    assert.ok(h.includes('data-sim-vista="pianta" aria-pressed="true"') && h.includes('data-sim-vista="3d" aria-pressed="false"') && h.includes('class="sim-svg"') && !h.includes("data-sim-cv"), "pianta: tasto acceso e disegno SVG");
+    const h3 = F.htmlSimulazione("l-taj", "2027-01-05", 600, false, "3d"); assert.ok(h3.includes('data-sim-vista="3d" aria-pressed="true"') && h3.includes("data-sim-cv") && h3.includes('data-sim-gira="-30"') && h3.includes('data-sim-gira="30"') && h3.includes("Trascina per girare") && !h3.includes('class="sim-svg"') && /aria-label="Modello 3D di Taj Mahal, con il Sole e le ombre alle 10:00"/.test(h3), "3D: canvas, tasti di giro, testo per chi non vede");
+    assert.ok(F.htmlSimOra("l-taj", "2027-01-05", 1050).includes("17:30") && F.htmlSimFig("l-taj", "2027-01-05", 600, "3d").includes("data-sim-ora"), "l'ora sotto il disegno si aggiorna da sola"); assert.ok(!/undefined|NaN|\bnull\b/.test(h3));
+  } finally { delete globalThis.MODELLI3D; }
+  const ui = src("foto-ui.js"); for (const q of ["function disegna3d()", "const simM = () =>", "M3.costruisci(root.MODELLI3D[sim.id])", "M3.prepara(sim.mod", "M3.ombreggia(sim.cam.g, S.sole)", 'data-sim-vista', 'data-sim-gira', '"pointerdown"', '"pointermove"', 'setPointerCapture', "const era = drag; drag = null; if (era && sim) disegna3d();", 'if (sim && sim.v === "3d") disegna3d();']) assert.ok(ui.includes(q), "foto-ui: manca " + q);
+  assert.ok(ui.indexOf("function disegna3d()") < ui.indexOf("function disegna(anima)") && ui.indexOf("const simM = () =>") < ui.indexOf("function disegna(anima)"), "disegna3d e simM stanno allo stesso livello di disegna (chiamate da piu' punti)");
+  const css = src("app.css"), i = css.indexOf("/* ===== v147"); assert.ok(i > 0); for (const q of [".sim-vista{", ".sim-cv{", "touch-action:none", "border-radius:18px", ".sim-gira{"]) assert.ok(css.slice(i).includes(q), "css " + q);
+  const sw = src("sw.js"), ix = src("index.html"); for (const f of ["modello3d.js", "modelli3d-dati.js"]) { assert.ok(sw.includes('"' + f + '"'), f + " in cache"); assert.ok(ix.includes('<script src="' + f + '"></script>'), f + " in pagina"); assert.ok(fs.existsSync(A_ + f)); }
+  assert.ok(ix.indexOf("modello3d.js") > ix.indexOf("fotoluce.js") && ix.indexOf("modello3d.js") < ix.indexOf("foto-ui.js"), "ordine degli script"); const dati = src("modelli3d-dati.js"); assert.ok(/root\.MODELLI3D = root\.MODELLI3D \|\| \{\}/.test(dati), "contenitore dei modelli");
+  assert.ok(!/fetch\(|XMLHttpRequest|https?:\/\//.test(src("modello3d.js").replace(/\/\*[^]*?\*\//g, "")), "nessuna rete");
+});
+
+test("v148 dorata: «Luce dorata nel programma» in «Luoghi» (per ogni giorno quanti luoghi in programma sono in luce dorata, il giorno piu' ricco segnato, le fasce del Sole; il tocco apre il giorno)", () => {
+  const F = require(A_ + "fotoluce.js"), tx = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim(), MSd = Date.UTC(2027, 0, 2, 4, 30);
+  const R = F.riepilogoDorata(); assert.equal(R.righe.length, 15, "i 15 giorni con luoghi in programma (il 10/1 non ne ha)"); assert.equal(R.luoghi, 60); assert.equal(R.totale, 22, "22 luoghi su 60 in luce dorata"); assert.equal(R.max, 4); assert.deepEqual(R.migliori, ["2027-01-02"], "il giorno piu' ricco: sab 02/01 a Udaipur");
+  const per = d => R.righe.find(r => r.d === d); assert.equal(per("2027-01-02").n, 4); assert.equal(per("2027-01-02").tot, 8); assert.deepEqual(per("2027-01-02").nomi.slice().sort(), ["Ambrai Ghat", "Bagore Ki Haveli", "Barca sul lago Pichola", "Fateh Sagar"]); assert.equal(per("2026-12-26").n, 0); assert.equal(per("2027-01-04").n, 0, "Jaipur il 4/1: nessuno");
+  // coerente con «Dove scattare»: stessi luoghi, stessa luce
+  for (const r of R.righe) assert.equal(r.n, F.doveScattare(r.d).filter(x => x.luceNome === "luce dorata" && !(x.regole && x.regole.chiusoOggi)).length, r.d); assert.ok(R.righe.every(r => r.n <= r.tot));
+  // le fasce dorate sono quelle del Sole della citta' del mattino e della sera
+  const g = F.TUTTI().find(x => x.data === "2027-01-02"); assert.deepEqual(per("2027-01-02").oroM, g.mattina.oro); assert.deepEqual(per("2027-01-02").oroS, g.sera.oro);
+  // la pagina
+  const h = F.html(MSd, n => "", undefined, "tommaso", { modo: "luoghi", aperti: [] }), i = h.indexOf('class="fl-w dor"'); assert.ok(i > 0 && h.indexOf("Luce dorata nel programma") > 0 && h.indexOf('class="fl-w dor"') < h.indexOf('data-acc="lu:'), "il riepilogo sta sopra i giorni");
+  const sez = tx(h.slice(i, h.indexOf("</section>", i))); assert.ok(sez.includes("Il giorno con più luce dorata è sab 02/01 (Udaipur): 4 luoghi su 8"), sez.slice(0, 200)); assert.ok(sez.includes("sab 02/01 Udaipur · oggi 4 più ricco") && sez.includes("dom 27/12 Delhi 2 su 8") && sez.includes("sab 26/12 Delhi — su 7"), sez.slice(0, 600));
+  assert.equal((h.match(/class="dor-r/g) || []).length, 15); assert.equal((h.match(/dor-best/g) || []).length, 1, "un solo giorno segnato"); assert.ok(h.includes('data-lu-vai="2027-01-02"') && h.includes('data-lu-vai="2027-01-06"') && h.includes("Delhi → Jaisalmer")); assert.ok(h.includes('style="width:100%"') && h.includes('style="width:0%"') && h.includes('style="width:25%"'), "barre in proporzione al giorno piu' ricco (1/4 = 25%)");
+  assert.ok(!/undefined|NaN|\bnull\b/.test(h), "niente valori sporchi"); for (const v of ["generica", "android"]) assert.ok(!/undefined|NaN|\bnull\b/.test(F.html(MSd, n => "", undefined, v, { modo: "luoghi", aperti: [] })), v);
+  // le altre pagine non cambiano
+  assert.ok(!F.html(MSd, n => "", "2027-01-02", "tommaso").includes("dor-r") && !F.html(MSd, n => "", null, "tommaso", { modo: "scatto", luogo: "Udaipur", ora: 600 }).includes("dor-r"), "solo in «Luoghi»");
+  // schermata e stile
+  const ui = src("foto-ui.js"); for (const q of ['const lv = t.closest("[data-lu-vai]")', 'aperti.add("lu:" + lv.dataset.luVai)', "scrollIntoView({ block: \"start\"", "const sa = t.closest(\"[data-sim]\")"]) assert.ok(ui.includes(q), "manca " + q); assert.ok(ui.indexOf("data-lu-vai") < ui.indexOf('t.closest("[data-sim]")'), "il tocco del riepilogo viene prima della simulazione");
+  const css = src("app.css"), k = css.indexOf("/* ===== v148"); assert.ok(k > 0); for (const q of [".dor-r{", ".dor-b i{", ".dor-best .dor-b i{", "overflow-wrap:anywhere", "@media (max-width:339px){.dor-r{grid-template-columns:minmax(0,92px) minmax(0,1fr) 58px"]) assert.ok(css.slice(k).includes(q), "css " + q);
+});
+
+test("v149 coordinate: dal file «Azimut facciate» una sola correzione e' sopra la soglia dei 100 m (Fatehpur Sikri: il punto era 600 m a est della Jama Masjid e del Buland Darwaza); le altre restano com'erano (regola della v144: si sposta solo oltre 100 m e se la correzione e' verificata)", () => {
+  const G = (() => { const o = {}; for (const t of Object.values(globalThis.GUIDA)) for (const l of t.luoghi) o[l.id] = l.coord; return o; })(), F = require(A_ + "fotoluce.js");
+  assert.deepEqual(G["l-fatehpur"], [27.095, 77.66278], "Jama Masjid / Buland Darwaza: Wikipedia e centro OSM della relazione 6761058 (27.09479, 77.66283) coincidono entro 25 m");
+  const m = (a, b) => { const R = 6371000, p = Math.PI / 180, x = Math.sin((b[0] - a[0]) * p / 2) ** 2 + Math.cos(a[0] * p) * Math.cos(b[0] * p) * Math.sin((b[1] - a[1]) * p / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+  assert.ok(m(G["l-fatehpur"], [27.09398, 77.66286]) < 130, "ora il luogo sta a ~110 m dal punto A misurato sul Buland Darwaza (prima 640 m)"); assert.ok(m(G["l-fatehpur"], [27.09479, 77.66283]) < 30);
+  // gli altri non si toccano: sotto i 100 m dal punto della ricerca
+  const resta = { "l-albert": [26.9117, 75.819], "l-bangla": [28.6267, 77.2089], "l-jaswant": [26.30389, 73.02528], "l-hawa": [26.9239, 75.8267], "l-citypalace": [26.9255, 75.8236], "l-taj": [27.1751, 78.0421] };
+  for (const [id, c] of Object.entries(resta)) assert.deepEqual(G[id], c, id + ": spostamento sotto i 100 m, non si tocca");
+  // il luogo resta nella sua citta' e la sua fascia/luce non cambia
+  const x = F.doveScattare("2027-01-05").find(y => y.id === "l-fatehpur"); assert.ok(x && x.citta === "Agra" && x.finestre[0].da === 480, "sempre il 5/1 da Agra, 08:00");
+  assert.equal(F.FACCIATE["l-fatehpur"].facce[0][1], 181, "l'azimut del Buland Darwaza (Street View, media) resta com'e'");
+});

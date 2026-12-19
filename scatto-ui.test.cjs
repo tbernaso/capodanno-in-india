@@ -298,7 +298,7 @@ test("v134 animazioni Foto: entrata a cascata, accordion che scorrono, valori ch
   assert.equal((b.match(/@media \(prefers-reduced-motion:no-preference\)/g) || []).length, 1);;
   assert.equal(b.indexOf("animation:"), b.indexOf("animation:fl-entra") , "nessuna animazione fuori dal blocco no-preference (la prima e' dentro)");
   for (const q of ["const movOk = ()", 'matchMedia("(prefers-reduced-motion: reduce)")', "function disegna(anima)", 'f.classList.add("fl-ent")', "entraDa = Date.now()", "function segnaCambi(prima, accPrima)", "n.animate([{ opacity: .2", "scale(.88)", 'details[data-acc] > summary', "if (!c || !c.animate || !movOk()) return; ev.preventDefault();", 'dr.b.classList.add("trascina")', 'dr.b.classList.remove("trascina")']) assert.ok(ui.includes(q), "js: " + q);
-  assert.equal((ui.match(/disegna\(true\)/g) || []).length, 10, "entrata solo dove cambi pagina, giorno o luogo (v137: + la scheda Adesso e il tocco sulla dashboard)");
+  assert.equal((ui.match(/disegna\(true\)/g) || []).length, 12, "entrata solo dove cambi pagina, giorno o luogo (v137: + la scheda Adesso e il tocco sulla dashboard; v146: + apri la simulazione e dalla simulazione a «Il mio scatto»; NON quando muovi il cursore dell'ora)");
   assert.ok(/navigator\.geolocation[^]*?if \(modo === "scatto"\) disegna\(\); },/.test(ui.replace(/\n/g, " ")) || ui.includes('if (modo === "scatto") disegna(); }'), "la risposta del GPS ridisegna senza animare");
   assert.ok(ui.includes('.fl-acc-c') && ui.includes("det.open = false") && ui.includes("det.classList.add(\"chiude\")"), "chiusura animata: <details> si chiude solo alla fine");
 });
@@ -558,4 +558,59 @@ test("v144 orientamenti misurati: 20 luoghi con facciata (OSM, Street View, sate
   assert.deepEqual(G["l-forterosso"], [28.6559, 77.23872]); assert.deepEqual(G["l-udcity"], [24.57603, 73.68349]); assert.deepEqual(G["l-itimad"], [27.19287, 78.03102]); assert.deepEqual(G["l-taj"], [27.1751, 78.0421], "il Taj era gia' a 10 m: non si tocca");
   for (const g of F.TUTTI()) { const ids = F.doveScattare(g.data).map(y => "dv:" + y.id), hh = F.htmlDoveLista(g.data, Date.UTC(2027, 0, 2, 5, 0), ids, false); assert.ok(!/undefined|NaN|\bnull\b/.test(hh), g.data); }
   assert.ok(!/non misurato/.test(F.htmlFacciataScatto("l-taj", "2027-01-05", "Agra", 600)), "il Taj e' misurato: non dice «dedotto»");
+});
+
+test("v145 luoghi: terzo modo «Luoghi» con tutti i luoghi divisi per giorno (accordion, uno aperto: oggi o il primo), in ordine di orario, con scena e luce; il tocco porta a «Il mio scatto» come in «Dove scattare»; il selettore a tre voci sta in tutte le larghezze", () => {
+  const IST = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h, mi) - 330 * 60000, tx = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+  const MSd = IST(2027, 1, 2, 10, 0), L = (o, v) => F.html(MSd, n => "", undefined, v || "tommaso", Object.assign({ modo: "luoghi" }, o)), h = L({ aperti: ["lu:2027-01-02"] });
+  // selettore
+  assert.equal((h.match(/data-fm="/g) || []).length, 3); assert.ok(h.includes('data-fm="luoghi" aria-pressed="true"') && h.includes('data-fm="giorno" aria-pressed="false"') && h.includes('data-fm="scatto" aria-pressed="false"'), "Luoghi acceso, gli altri no");
+  const g = F.html(MSd, n => "", "2027-01-02", "tommaso"), sc = F.html(MSd, n => "", null, "tommaso", { modo: "scatto", luogo: "Udaipur", ora: 600 }); assert.ok(g.includes('data-fm="giorno" aria-pressed="true"') && g.includes('data-fm="luoghi" aria-pressed="false"') && sc.includes('data-fm="scatto" aria-pressed="true"') && sc.includes('data-fm="luoghi" aria-pressed="false"'), "Giorno e Il mio scatto come prima");
+  // contenuto: tutti i giorni con luoghi, ognuno un accordion; nessun luogo perso
+  const giorniConLuoghi = F.TUTTI().filter(x => F.doveScattare(x.data).length), tot = giorniConLuoghi.reduce((n, x) => n + F.doveScattare(x.data).length, 0);
+  assert.equal((h.match(/data-acc="lu:/g) || []).length, giorniConLuoghi.length, "un accordion per ogni giorno con luoghi"); assert.equal((h.match(/class="lu-b[ "]/g) || []).length, tot, "tutti i luoghi, nessuno perso"); assert.ok(tot >= 55, "almeno 55 luoghi (" + tot + ")");
+  assert.equal((h.match(/data-acc="lu:[^"]+" open/g) || []).length, 1, "uno aperto"); assert.ok(h.includes('data-acc="lu:2027-01-02" open'), "quello di oggi");
+  assert.ok(tx(h).includes("sab 02/01 · oggi 8 luoghi · Udaipur") && tx(h).includes("lun 28/12 1 luogo · Delhi → Jaisalmer") && tx(h).includes("gio 31/12 4 luoghi · Jaisalmer → Jodhpur"), "intestazioni: giorno, quanti luoghi, citta' (con la partenza → arrivo nei giorni di viaggio)");
+  const k = h.indexOf('data-acc="lu:2027-01-02"'), g2 = tx(h.slice(k, h.indexOf("</details>", k))); assert.ok(g2.includes("08:00 City Palace di Udaipur Architettura · Giorno pieno") && g2.includes("17:25 Ambrai Ghat Paesaggio · Luce dorata"), g2.slice(0, 300));
+  const ord = [...h.slice(k, h.indexOf("</details>", k)).matchAll(/class="lu-o">(\d\d:\d\d)</g)].map(m => m[1]); assert.deepEqual(ord, ord.slice().sort(), "in ordine di orario");
+  // il tocco: gli stessi attributi di «Dove scattare» (il codice della schermata li gestisce uguale)
+  assert.ok(h.includes('data-sim="l-udcity" data-sim-g="2027-01-02"'), "v146: il tocco apre la simulazione del luogo (da li' si va a «Il mio scatto»)");
+  // luogo senza fascia: riga non toccabile, col testo della ricerca; giorno senza luoghi: nessun accordion
+  assert.ok(/class="lu-b lu-nd"/.test(h) && !/<button[^>]*lu-nd/.test(h), "senza fascia: non e' un tasto");
+  // chiuso: mostra il giorno scelto; il Taj il venerdi'
+  const v8 = L({ aperti: ["lu:2027-01-08"] }); assert.ok(!/fl-dv-ch-no/.test(v8.slice(v8.indexOf('data-acc="lu:2027-01-08"'), v8.indexOf("</details>", v8.indexOf('data-acc="lu:2027-01-08"')))), "8/1 a Varanasi: nessun luogo chiuso");
+  // valore di partenza: oggi, o il primo giorno prima del viaggio, o l'ultimo dopo
+  assert.equal(F.giornoLuoghiIniziale(IST(2026, 12, 19, 12, 0)), "2026-12-26"); assert.equal(F.giornoLuoghiIniziale(IST(2027, 1, 2, 12, 0)), "2027-01-02"); assert.equal(F.giornoLuoghiIniziale(IST(2027, 1, 20, 12, 0)), "2027-01-10");
+  // versioni e pulizia
+  for (const v of ["generica", "android", "tommaso"]) { const x = L({ aperti: F.TUTTI().map(y => "lu:" + y.data) }, v); assert.ok(!/undefined|NaN|\bnull\b/.test(x), v); assert.ok(v === "tommaso" || !/Z7|ISO \d|f\/\d/.test(x), v + ": niente numeri della Z7 II"); }
+  // codice della schermata e stile
+  const ui = src("foto-ui.js"); for (const q of ['m.dataset.fm === "luoghi" ? "luoghi" : "giorno"', 'aperti.add("lu:" + F.giornoLuoghiIniziale(Date.now()))']) assert.ok(ui.includes(q), "manca " + q);
+  const css = src("app.css"), i = css.indexOf("/* ===== v145"); assert.ok(i > 0); for (const q of [".fl-modo{grid-template-columns:repeat(3,minmax(0,1fr))}", ".lu-b{display:grid", ".lu-nd{", "/* v145 (2)", "@media (max-width:339px){.fl-modo{"]) assert.ok(css.slice(i).includes(q), "css " + q);
+});
+
+test("v146 simulazione: dove sta il Sole, ombre e facce in luce ora per ora; dal tocco in «Luoghi» o dal tasto in «Dove scattare»; l'ora si cambia con cursore, ±1 h, fascia e Adesso; porta a «Il mio scatto» con l'ora scelta", () => {
+  const tx = h => h.replace(/<h4[^>]*>/g, " ## ").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim(), IST = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h, mi) - 330 * 60000;
+  // Taj, 6/1 alle 08:30: Sole a SE a 15 gradi; Sud ed Est di tre quarti, Ovest e Nord in ombra; ombra verso NO lunga ~3,8 volte l'altezza
+  const S = F.simulazione("l-taj", "2027-01-06", 510); assert.equal(S.sole.punto, "SE"); assert.equal(Math.round(S.sole.alt), 15); assert.equal(S.ombra.punto, "NO"); assert.ok(Math.abs(S.ombra.rapporto - 3.8) < 0.15, String(S.ombra.rapporto));
+  assert.deepEqual(S.facce.map(f => f.nome + ":" + f.stato), ["Sud:trequarti", "Est:trequarti", "Ovest:ombra", "Nord:ombra"]);
+  // Sole all'orizzonte: niente ombra misurabile, facce «basso»; di notte: Sole sotto l'orizzonte
+  const b = F.simulazione("l-taj", "2027-01-05", 1050); assert.equal(b.ombra, null); assert.ok(b.facce.every(f => f.stato === "basso")); const n = F.simulazione("l-taj", "2027-01-05", 60); assert.equal(n.sole.sopra, false); assert.ok(n.facce.every(f => f.stato === "buio"));
+  // luogo senza orientamento: Sole e ombra, nessuna faccia, e lo dice
+  const q = F.simulazione("l-qutub", "2026-12-27", 600); assert.equal(q.facce.length, 0); assert.equal(q.orient, null); assert.ok(tx(F.htmlSimDet("l-qutub", "2026-12-27", 600, false)).includes("non c'è un orientamento da mostrare"));
+  // la frase che dice la coerenza con la fascia consigliata e la striscia della giornata
+  const dt = tx(F.htmlSimDet("l-taj", "2027-01-05", 1050, false)); assert.ok(dt.includes("Fascia consigliata 17:05–17:55 · ci sei dentro") && dt.includes("La giornata") && dt.includes("Disegno schematico"), dt.slice(0, 300));
+  const st = F.stricciaSim("l-taj", "2027-01-05").map(x => x.c.replace("st-", "")); assert.deepEqual(st, ["buio", "basso", "trequarti", "frontale", "trequarti", "basso", "buio"]);
+  assert.ok(F.stricciaSim("l-qutub", "2026-12-27").every(x => /^lc-/.test(x.c)), "senza orientamento: le fasi della luce");
+  // valori fuori posto
+  assert.equal(F.simulazione("l-boh", "2027-01-05", 600), null); assert.equal(F.simulazione("l-taj", "2027-01-05", NaN), null); assert.equal(F.htmlSimulazione("l-boh", "2027-01-05", 600, false), "");
+  // tutti i luoghi, tutti i giorni, 5 orari: mai vuoto o con valori sporchi
+  let n_ = 0; for (const g of F.TUTTI()) for (const x of F.doveScattare(g.data)) for (const m of [0, 360, 600, 1050, 1320]) { const h = F.htmlSimulazione(x.id, g.data, m, false); n_++; assert.ok(h && !/undefined|NaN|\bnull\b/.test(h), x.id + " " + g.data + " " + m); } assert.ok(n_ >= 295, String(n_));
+  // la schermata: titolo, cursore, tasti, svg
+  const full = F.htmlSimulazione("l-taj", "2027-01-06", 510, false); for (const k of ["data-sim-chiudi", 'data-sim-r', 'type="range"', 'data-sim-passo="-60"', 'data-sim-passo="60"', "data-sim-fascia=", "data-sim-scatto", 'class="sim-svg"', "Taj Mahal"]) assert.ok(full.includes(k), "manca " + k); assert.ok(!full.includes("data-sim-adesso"), "«Adesso» solo se e' il giorno di oggi");
+  // ingressi: tocco in «Luoghi» e tasto in «Dove scattare»
+  const lu = F.html(IST(2027, 1, 2, 10, 0), n => "", undefined, "tommaso", { modo: "luoghi", aperti: ["lu:2027-01-02"] }); assert.equal((lu.match(/class="lu-b" data-sim="/g) || []).length, 59); assert.ok(!/lu-b" data-dv/.test(lu));
+  const dv = F.htmlDoveLista("2027-01-05", IST(2027, 1, 5, 9, 0), [], false); assert.ok(/class="fl-dv-sm" data-sim="l-taj" data-sim-g="2027-01-05">Simulazione del Sole/.test(dv), "tasto nel pannello del luogo");
+  // la schermata e lo stile
+  const ui = src("foto-ui.js"); for (const q of ["sim = { id: sa.dataset.sim, g: sa.dataset.simG", "F.htmlSimulazione(sim.id, sim.g, sim.m", "function simImposta(m, ancheCursore)", 't.matches("[data-sim-r]")', "const mm = simM(); sim = null; modo = \"scatto\"", "ora = mm;", "if (e.detail === \"foto\") { sim = null;"]) assert.ok(ui.includes(q), "manca " + q);
+  const css = src("app.css"), i = css.indexOf("/* ===== v146"); assert.ok(i > 0); for (const q of [".sim-svg{", ".sim-f.frontale", ".sim-r{", ".sim-segno{", ".fl-dv-az>.fl-dv-sm{", "@media (max-width:339px){.sim-ora b"]) assert.ok(css.slice(i).includes(q), "css " + q);
 });
