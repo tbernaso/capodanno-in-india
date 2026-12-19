@@ -7,6 +7,8 @@
 const RAD = Math.PI / 180, M_LAT = 110574, mLon = lat => 111320 * Math.cos(lat * RAD), num = x => typeof x === "number" && Number.isFinite(x), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const FORME = ["prisma", "piattaforma", "scalinata", "cilindro", "cupola", "cono", "piramide"], COLORI = { prisma: [.90, .85, .76], piattaforma: [.84, .78, .68], scalinata: [.86, .80, .70], cilindro: [.94, .91, .84], cupola: [.96, .94, .90], cono: [.88, .78, .66], piramide: [.88, .78, .66] };
 const MAX_DIST = 700;   // un corpo a piu' di 700 m dal centro e' quasi sicuramente un errore di coordinate
+const segCross = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+const autoInt = P => { const n = P.length; for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (segCross(P[i], P[(i + 1) % n], P[j], P[(j + 1) % n])) return true; } return false; };
 const coordOk = p => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
 const loc = (p, c) => [(p[1] - c[1]) * mLon(c[0]), (p[0] - c[0]) * M_LAT];   // [lat, lon] -> metri [Est, Nord] dal centro
 const area2 = P => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; };
@@ -37,7 +39,9 @@ function quote(c) {   // come nel prompt: il corpo parte a min_height ed e' alto
 function corpo(c, centro) {   // un corpo del JSON -> { nome, forma, base: [[x,y]..] (antiorario), z0, z1, centro, raggio, avvisi[] } oppure { salta }
   const nome = String(c && c.nome || "corpo"), av = [], R = a => ({ salta: a, nome });
   if (!c || typeof c !== "object") return R("non e' un oggetto"); if (!FORME.includes(c.forma)) return R("forma sconosciuta: " + c.forma);
-  const q = quote(c); if (q.salta) return R(q.salta); if (q.avviso) av.push(q.avviso);
+  let q = quote(c), stimato = false;
+  if (q.salta && c.height == null && num(c.altezza_riferimento) && c.altezza_riferimento > 0) { const z0 = num(c.min_height) && c.min_height >= 0 ? c.min_height : 0; q = { z0, z1: z0 + c.altezza_riferimento, avviso: "" }; stimato = true; av.push("altezza stimata (" + c.altezza_riferimento + " m, dato di riferimento)"); }   // v150: «height null» non e' zero: se c'e' un'altezza di riferimento si usa, e il corpo resta marcato come stima
+  if (q.salta) return R(q.salta); if (q.avviso) av.push(q.avviso);
   if (c.affidabilita === "non so") av.push("affidabilita «non so»");
   let base = null, ctr = null, r = null; const forma = c.forma === "piattaforma" || c.forma === "scalinata" ? "prisma" : c.forma === "piramide" ? "cono" : c.forma;
   const lista = Array.isArray(c.vertici) ? c.vertici.filter(p => coordOk(p)) : [];
@@ -51,7 +55,8 @@ function corpo(c, centro) {   // un corpo del JSON -> { nome, forma, base: [[x,y
   if (!base && ctr && r > 0 && (forma === "cilindro" || forma === "cono")) base = cerchio(ctr, r, 24);
   const tutti = (base || []).concat(ctr ? [ctr] : []); if (tutti.some(p => Math.hypot(p[0], p[1]) > MAX_DIST)) return R("a piu' di " + MAX_DIST + " m dal centro: coordinate sbagliate?");
   if (base && Math.abs(area2(base)) < 0.5) return R("impronta quasi nulla");
-  return { nome, forma, base, z0: q.z0, z1: q.z1, centro: ctr, raggio: r, affidabilita: c.affidabilita || "", fonte: c.fonte || "", avvisi: av, lisci: forma === "cilindro" };
+  if (base && forma !== "cilindro" && autoInt(base)) return R("poligono con auto-intersezioni");
+  return { nome, forma, base, z0: q.z0, z1: q.z1, centro: ctr, raggio: r, affidabilita: c.affidabilita || "", fonte: c.fonte || "", avvisi: av, lisci: forma === "cilindro", stimato };
 }
 function valida(j) {   // { ok, errori[], avvisi[], modelli: n }
   const errori = [], avvisi = []; let n = 0;
@@ -81,7 +86,7 @@ function costruisci(m) {
   const cima = (base, z, col, b) => { for (const [i, j, k] of triangola(base)) T([base[i][0], base[i][1], z], [base[j][0], base[j][1], z], [base[k][0], base[k][1], z], [0, 0, 1], [0, 0, 1], [0, 0, 1], col, b); };
   for (const c of m.corpi) {
     const k = corpo(c, m.centro); if (k.salta) { avvisi.push(k.nome + ": " + k.salta); continue; } for (const a of k.avvisi) avvisi.push(k.nome + ": " + a);
-    const col = COLORI[c.forma] || COLORI.prisma, b = bi++, n0 = tris.length;
+    const col0 = COLORI[c.forma] || COLORI.prisma, col = k.stimato ? col0.map((v, i) => v * .5 + [.70, .78, .92][i] * .5) : col0, b = bi++, n0 = tris.length;   // i corpi con altezza stimata sono azzurrini: si vede a colpo d'occhio cosa e' dato e cosa no
     if (k.forma === "prisma" || k.forma === "cilindro") {
       const B = k.base, n = B.length;
       for (let i = 0; i < n; i++) {
@@ -99,14 +104,15 @@ function costruisci(m) {
       for (let a = 0; a <= ANE; a++) { const th = a / ANE * Math.PI / 2, rr = []; const rn = []; for (let s = 0; s < SEG; s++) { const ph = s / SEG * 2 * Math.PI, ct = Math.cos(th), st = Math.sin(th); rr.push([cx + r * ct * Math.cos(ph), cy + r * ct * Math.sin(ph), k.z0 + h * st]); const nx = ct * Math.cos(ph) / r, ny = ct * Math.sin(ph) / r, nz = st / h, l = Math.hypot(nx, ny, nz) || 1; rn.push([nx / l, ny / l, nz / l]); } V.push(rr); N.push(rn); }
       for (let a = 0; a < ANE; a++) for (let s = 0; s < SEG; s++) { const s2 = (s + 1) % SEG; T(V[a][s], V[a][s2], V[a + 1][s2], N[a][s], N[a][s2], N[a + 1][s2], col, b); T(V[a][s], V[a + 1][s2], V[a + 1][s], N[a][s], N[a + 1][s2], N[a + 1][s], col, b); }
     }
-    corpi.push({ nome: k.nome, forma: c.forma, z0: k.z0, z1: k.z1, tris: [n0, tris.length], affidabilita: k.affidabilita });
+    corpi.push({ nome: k.nome, forma: c.forma, z0: k.z0, z1: k.z1, tris: [n0, tris.length], affidabilita: k.affidabilita, stimato: k.stimato });
   }
   if (!tris.length) return null;
+  const core = []; for (const c of corpi) { let d = 0; for (let i = c.tris[0]; i < c.tris[1]; i++) for (const p of tris[i].p) d = Math.max(d, Math.hypot(p[0], p[1])); c.dist = d; if (d <= 150) core.push(c.tris); }   // v150: si inquadrano i corpi entro 150 m dal centro; quelli piu' lontani (porte, torri isolate) restano nel disegno ma non decidono lo zoom
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, maxZ = 0; for (const t of tris) for (const p of t.p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); maxZ = Math.max(maxZ, p[2]); }
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, R = Math.max(maxX - minX, maxY - minY, maxZ) / 2 * 1.08, RT = Math.max(R, 12);
   const RD = Math.max(RT * 1.28, maxZ * 3), disco = cerchio([cx, cy], RD, 40),   // il terreno e' largo almeno 3 volte l'altezza: con il Sole a 18 gradi un'ombra e' lunga 3 volte il suo oggetto
     gcol = [.80, .77, .68], gb = bi; for (const [i, j, k2] of triangola(disco)) T([disco[i][0], disco[i][1], 0], [disco[j][0], disco[j][1], 0], [disco[k2][0], disco[k2][1], 0], [0, 0, 1], [0, 0, 1], [0, 0, 1], gcol, gb);
-  return { id: m.id || "", nome: m.nome || "", centro: m.centro, ingresso: m.ingresso_azimut && num(m.ingresso_azimut.gradi) ? m.ingresso_azimut.gradi : null, tris, nCorpi: corpi.length, corpi, avvisi, mid: [cx, cy, maxZ / 2], R: RT, disco: RD, altezza: maxZ, nTriBody: tris.length - disco.length + 2 };
+  return { id: m.id || "", nome: m.nome || "", centro: m.centro, ingresso: m.ingresso_azimut && num(m.ingresso_azimut.gradi) ? m.ingresso_azimut.gradi : null, tris, nCorpi: corpi.length, corpi, avvisi, mid: [cx, cy, maxZ / 2], R: RT, disco: RD, altezza: maxZ, core: core.length ? core : null, nTriBody: tris.length - disco.length + 2 };
 }
 /* ---------- grafica ---------- */
 const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -126,7 +132,7 @@ function prepara(mod, o) {   // la parte che dipende solo dalla camera (non dal 
   let ux0 = 1e9, ux1 = -1e9, uy0 = 1e9, uy1 = -1e9; const pts = []; for (const t of mod.tris) if (t.b === mod.tris[mod.tris.length - 1].b) { for (const p of t.p) pts.push(p); } else for (const p of t.p) pts.push(p);
   for (const p of pts) { const q = proj(p); ux0 = Math.min(ux0, q[0]); ux1 = Math.max(ux1, q[0]); uy0 = Math.min(uy0, q[1]); uy1 = Math.max(uy1, q[1]); }
   // si inquadra l'edificio con un po' d'aria; il disco del terreno puo' uscire dai bordi
-  let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9; for (let i = 0; i < mod.nTriBody; i++) for (const p of mod.tris[i].p) { const q = proj(p); bx0 = Math.min(bx0, q[0]); bx1 = Math.max(bx1, q[0]); by0 = Math.min(by0, q[1]); by1 = Math.max(by1, q[1]); }
+  let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9; for (const [r0, r1] of (mod.core || [[0, mod.nTriBody]])) for (let i = r0; i < r1; i++) for (const p of mod.tris[i].p) { const q = proj(p); bx0 = Math.min(bx0, q[0]); bx1 = Math.max(bx1, q[0]); by0 = Math.min(by0, q[1]); by1 = Math.max(by1, q[1]); }
   const sc = Math.min(W * .86 / Math.max(1e-6, bx1 - bx0), H * .8 / Math.max(1e-6, by1 - by0)) * (o.zoom || 1), cx0 = (bx0 + bx1) / 2, cy0 = (by0 + by1) / 2;
   const scr = p => { const q = proj(p); return [W / 2 + (q[0] - cx0) * sc, H / 2 - (q[1] - cy0) * sc, q[2]]; };
   const depth = new Float32Array(W * H).fill(Infinity), ids = new Int32Array(W * H).fill(-1), b0 = new Float32Array(W * H), b1 = new Float32Array(W * H);

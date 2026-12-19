@@ -56,7 +56,7 @@ test("v147 modello3d: integrazione (nessun modello: l'app resta com'e'; con un m
   assert.ok(ui.indexOf("function disegna3d()") < ui.indexOf("function disegna(anima)") && ui.indexOf("const simM = () =>") < ui.indexOf("function disegna(anima)"), "disegna3d e simM stanno allo stesso livello di disegna (chiamate da piu' punti)");
   const css = src("app.css"), i = css.indexOf("/* ===== v147"); assert.ok(i > 0); for (const q of [".sim-vista{", ".sim-cv{", "touch-action:none", "border-radius:18px", ".sim-gira{"]) assert.ok(css.slice(i).includes(q), "css " + q);
   const sw = src("sw.js"), ix = src("index.html"); for (const f of ["modello3d.js", "modelli3d-dati.js"]) { assert.ok(sw.includes('"' + f + '"'), f + " in cache"); assert.ok(ix.includes('<script src="' + f + '"></script>'), f + " in pagina"); assert.ok(fs.existsSync(A_ + f)); }
-  assert.ok(ix.indexOf("modello3d.js") > ix.indexOf("fotoluce.js") && ix.indexOf("modello3d.js") < ix.indexOf("foto-ui.js"), "ordine degli script"); const dati = src("modelli3d-dati.js"); assert.ok(/root\.MODELLI3D = root\.MODELLI3D \|\| \{\}/.test(dati), "contenitore dei modelli");
+  assert.ok(ix.indexOf("modello3d.js") > ix.indexOf("fotoluce.js") && ix.indexOf("modello3d.js") < ix.indexOf("foto-ui.js"), "ordine degli script"); const dati = src("modelli3d-dati.js"); assert.ok(dati.includes("root.MODELLI3D = Object.assign(root.MODELLI3D || {},"), "contenitore dei modelli (unisce, non sovrascrive)");
   assert.ok(!/fetch\(|XMLHttpRequest|https?:\/\//.test(src("modello3d.js").replace(/\/\*[^]*?\*\//g, "")), "nessuna rete");
 });
 
@@ -91,4 +91,42 @@ test("v149 coordinate: dal file «Azimut facciate» una sola correzione e' sopra
   // il luogo resta nella sua citta' e la sua fascia/luce non cambia
   const x = F.doveScattare("2027-01-05").find(y => y.id === "l-fatehpur"); assert.ok(x && x.citta === "Agra" && x.finestre[0].da === 480, "sempre il 5/1 da Agra, 08:00");
   assert.equal(F.FACCIATE["l-fatehpur"].facce[0][1], 181, "l'azimut del Buland Darwaza (Street View, media) resta com'e'");
+});
+
+test("v150 dati 3D: Taj Mahal, Tomba di Humayun, Forte Rosso (Lahori Gate) e Fatehpur Sikri (Buland Darwaza) da OpenStreetMap/Wikipedia/ASI; centri e azimut coerenti con l'app; ogni corpo con fonte e affidabilita'; gli altri 6 monumenti restano alla sola pianta finche' non hanno le altezze", () => {
+  delete require.cache[require.resolve(A_ + "modelli3d-dati.js")]; delete globalThis.MODELLI3D; require(A_ + "modelli3d-dati.js"); const D = globalThis.MODELLI3D, F = require(A_ + "fotoluce.js");
+  try {
+    assert.deepEqual(Object.keys(D).sort(), ["l-fatehpur", "l-forterosso", "l-humayun", "l-taj"]);
+    const v = M.valida({ versione: 1, monumenti: Object.values(D) }); assert.equal(v.ok, true, v.errori.join(" | ")); assert.equal(v.modelli, 4);
+    const attesi = { "l-taj": [13, 68], "l-humayun": [7, 47], "l-forterosso": [7, 30], "l-fatehpur": [8, 48] };   // corpi disegnati e altezza massima in metri
+    for (const [id, [n, h]] of Object.entries(attesi)) { const m = M.costruisci(D[id]); assert.equal(m.nCorpi, n, id + ": corpi"); assert.ok(Math.abs(m.altezza - h) < 0.6, id + ": altezza " + m.altezza); assert.ok(m.core && m.core.length >= 1, id + ": inquadratura sul nucleo"); assert.ok(m.tris.length > 600); }
+    // il Taj: i due corpi senza altezza (moschea e jawab) sono dichiarati fuori
+    assert.deepEqual(D["l-taj"].lasciato_fuori.filter(x => /altezza non nota/.test(x)), ["Moschea (lato ovest) (altezza non nota)", "Jawab (lato est) (altezza non nota)"]);
+    // i centri sono quelli di guida-dati (entro 30 m) e l'azimut dell'ingresso quello della facciata principale gia' misurata
+    const G = {}; for (const t of Object.values(globalThis.GUIDA)) for (const l of t.luoghi) G[l.id] = l.coord;
+    const m_ = (a, b) => { const R = 6371000, p = Math.PI / 180, x = Math.sin((b[0] - a[0]) * p / 2) ** 2 + Math.cos(a[0] * p) * Math.cos(b[0] * p) * Math.sin((b[1] - a[1]) * p / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+    for (const id of Object.keys(attesi)) { assert.ok(m_(D[id].centro, G[id]) < 30, id + ": centro a " + Math.round(m_(D[id].centro, G[id])) + " m da guida-dati"); assert.equal(D[id].ingresso_azimut.gradi, F.FACCIATE[id].facce[0][1], id + ": azimut come in FACCIATE"); }
+    // ogni corpo dichiara la fonte e quanto ci si puo' fidare; nessun valore sporco
+    for (const m of Object.values(D)) for (const c of m.corpi) assert.ok(c.fonte && c.affidabilita, m.id + " · " + c.nome); assert.ok(!/undefined|NaN|\bnull\b/.test(JSON.stringify(D)), "niente valori sporchi");
+    // la regola «height = altezza del corpo, cima = min_height + height»: cupola del Taj 41 -> 60 m, pinnacolo 59 -> 68 m
+    const taj = D["l-taj"].corpi, cup = taj.find(c => c.nome === "Cupola principale"), pin = taj.find(c => /Pinnacolo/.test(c.nome)); assert.equal(cup.min_height + cup.height, 60); assert.equal(pin.min_height + pin.height, 68);
+    // nell'interfaccia: il tasto «Modello 3D» c'e' per i 4 e non per gli altri
+    for (const id of Object.keys(attesi)) assert.equal(F.ha3D(id), true, id); for (const id of ["l-udcity", "l-hawa", "l-jama", "l-mehran", "l-jagdish", "l-agrafort", "l-ghat"]) assert.equal(F.ha3D(id), false, id + ": senza dati resta la pianta");
+    assert.ok(F.htmlSimulazione("l-taj", "2027-01-05", 600, false, "pianta").includes('data-sim-vista="3d"') && !F.htmlSimulazione("l-udcity", "2027-01-02", 600, false, "pianta").includes("data-sim-vista"), "tasto Pianta | Modello 3D solo dove c'e' il modello");
+  } finally { delete globalThis.MODELLI3D; }
+});
+test("v150 motore: altezza di riferimento = stima dichiarata (colore diverso), poligoni con auto-intersezioni scartati, inquadratura sui corpi vicini al centro", () => {
+  // height null NON e' zero: con un'altezza di riferimento il corpo si disegna come stima; senza, si salta
+  const stima = cubo([{ nome: "Stima", forma: "prisma", vertici: sq(30, 0, 4), min_height: 0, height: null, altezza_riferimento: 15, affidabilita: "stimato da fonte scritta" }, { nome: "Niente", forma: "prisma", vertici: sq(-30, 0, 4), min_height: 0, height: null, affidabilita: "non so" }]);
+  const m = M.costruisci(stima), cs = m.corpi.find(c => c.nome === "Stima"); assert.ok(cs && cs.stimato === true && cs.z1 === 15, "stima a 15 m"); assert.ok(!m.corpi.some(c => c.nome === "Niente"), "senza altezza non si disegna"); assert.equal(m.corpi.find(c => c.nome === "Cubo").stimato, false);
+  const cStima = m.tris[cs.tris[0]].col, cNorm = m.tris[m.corpi.find(c => c.nome === "Cubo").tris[0]].col; assert.notDeepEqual(cStima, cNorm, "i corpi stimati hanno un altro colore");
+  assert.ok(M.valida({ monumenti: [stima] }).avvisi.some(a => /Stima: altezza stimata \(15 m/.test(a)) && M.valida({ monumenti: [stima] }).avvisi.some(a => /Niente: saltato \(altezza non nota\)/.test(a)));
+  assert.equal(M.quote({ height: null, altezza_riferimento: 15 }).salta, "altezza non nota", "quote() da sola non usa il riferimento: lo decide corpo()");
+  // «farfalla»: un poligono che si incrocia da solo si scarta e lo si dice; un quadrato no
+  const farf = cubo([{ nome: "Farfalla", forma: "prisma", vertici: [dl(20, 0), dl(30, 0), dl(30, 10), dl(25, -5), dl(20, 10)], height: 8 }, { nome: "Quadrato", forma: "prisma", vertici: sq(40, 0, 3), height: 8 }]);
+  assert.ok(M.valida({ monumenti: [farf] }).avvisi.some(a => /Farfalla: saltato \(poligono con auto-intersezioni\)/.test(a))); const mf = M.costruisci(farf); assert.ok(!mf.corpi.some(c => c.nome === "Farfalla") && mf.corpi.some(c => c.nome === "Quadrato"));
+  // inquadratura: solo i corpi entro 150 m dal centro decidono lo zoom; quello a 185 m si disegna ma non rimpicciolisce il resto
+  const lontano = cubo([{ nome: "Porta lontana", forma: "prisma", vertici: sq(185, 0, 5), height: 10 }]), ml = M.costruisci(lontano); assert.equal(ml.nCorpi, 2); assert.equal(ml.core.length, 1, "un solo corpo nel nucleo"); assert.equal(M.costruisci(cubo()).core.length, 1);
+  const vicino = M.prepara(M.costruisci(cubo()), { w: 340, h: 272, yaw: 180, pitch: 30 }), con = M.prepara(ml, { w: 340, h: 272, yaw: 180, pitch: 30 }); assert.ok(Math.abs(vicino.sc - con.sc) < 1e-6, "stesso zoom con o senza il corpo lontano: " + vicino.sc + " / " + con.sc);
+  assert.ok(src("modello3d.js").includes("const autoInt = P =>") && src("modello3d.js").includes("core: core.length ? core : null"), "il codice c'e'");
 });
