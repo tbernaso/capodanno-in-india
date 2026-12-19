@@ -34,7 +34,7 @@ test("v98 foto: dashboard con un tasto per ogni giorno (16), un solo giorno scel
   assert.equal((h.match(/ data-fl="/g) || []).length, 16, "un tasto per ogni giorno"); assert.equal((h.match(/aria-selected="true"/g) || []).length, 1);
   assert.ok(h.includes('data-fl-now aria-selected="true"') && h.includes('data-fl="2026-12-29" aria-selected="false" aria-current="date"') && h.includes("data-db"), "v137: all'apertura nessun giorno e' scelto: e' acceso «Adesso» (dashboard) e oggi ha solo il segno");
   for (const x of ["Luce", "Luna", "Stelle", "Cosa fare", "fl-bar"]) assert.ok(h.includes(x), "manca " + x); assert.ok(!h.includes("Le tue pose"), "v136: «Le tue pose» sta solo in «Il mio scatto»");
-  assert.ok(F.html(Date.UTC(2026, 11, 1, 3)).includes('data-fl="2026-12-26" aria-selected="true"'), "prima del viaggio parte dal primo giorno");
+  assert.ok(F.html(Date.UTC(2026, 11, 1, 3), undefined, "2026-12-26").includes('data-fl="2026-12-26" aria-selected="true"'), "prima del viaggio, scegliendo il primo giorno, e' quello"); assert.ok(F.html(Date.UTC(2026, 11, 1, 3)).includes("data-db") && F.html(Date.UTC(2026, 11, 1, 3)).includes('data-fl-now aria-selected="true"'), "v141: prima del viaggio si parte da «Adesso» (anteprima)");
   assert.ok(F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-07").includes('data-fl="2027-01-07" aria-selected="true"'), "il giorno scelto col tocco");
   assert.ok(F.html(Date.UTC(2026, 11, 29, 3), undefined, "2027-01-07").includes("Notte buona"), "il 7 gennaio e' una notte buona per le stelle");
   assert.ok(F.html(Date.UTC(2026, 11, 29, 3), undefined, "2030-05-05").includes('aria-selected="true"'), "un giorno non valido non rompe la pagina");

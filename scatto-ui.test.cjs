@@ -253,7 +253,7 @@ test("v131 accordion: «Luce, Luna e stelle» e «Dove scattare» sono accordion
   assert.ok(!/undefined|NaN/.test(o)); for (const v of ["generica", "android"]) assert.ok(acc(F.html(IST(d2, 17, 40), n => "", d2, v)).length === 2, v + ": ci sono anche per Giuditta e Davide"); assert.deepEqual(acc(F.html(IST(d2, 17, 40), n => "", d2, "tommaso", { modo: "scatto", luogo: "Udaipur", ora: 1000 })), ["pose:chiuso"], "in «Il mio scatto» c'e' solo «Le tue pose» (Luce e Dove scattare sono della pagina Giorno)");
   for (const gg of F.TUTTI()) for (const h of [2, 10, 19]) { const x = S(h, 0, gg.data, { aperti: ["luce", "dove"] }); assert.ok(!/undefined|NaN/.test(x), gg.data + " " + h); }
   // la schermata ricorda, ascolta «toggle» in cattura e aggiorna da solo il riepilogo
-  const ui = src("foto-ui.js"); for (const q of ["const aperti = new Set()", "aperti: [...aperti]", 'addEventListener("toggle"', "details[data-acc]", "aperti.add(t.dataset.acc)", "aperti.delete(t.dataset.acc)", "function aggiornaDove()", "F.sintesiDove(d, t)", "F.htmlDoveLista(d, t)", "cur.dataset.fl !== d) { disegna(); return; }", 'if (modo === "giorno") { aggiornaDove(); return; }']) assert.ok(ui.includes(q), "manca " + q); assert.ok(/addEventListener\("toggle"[^\n]*, true\)/.test(ui), "«toggle» non risale: si ascolta in cattura");
+  const ui = src("foto-ui.js"); for (const q of ["const aperti = new Set()", "aperti: [...aperti]", 'addEventListener("toggle"', "details[data-acc]", "aperti.add(t.dataset.acc)", "aperti.delete(t.dataset.acc)", "function aggiornaDove()", "F.sintesiDove(d, t)", "F.htmlDoveLista(d, t, [...aperti], gen)", "cur.dataset.fl !== d) { disegna(); return; }", 'if (modo === "giorno") { aggiornaDove(); return; }']) assert.ok(ui.includes(q), "manca " + q); assert.ok(/addEventListener\("toggle"[^\n]*, true\)/.test(ui), "«toggle» non risale: si ascolta in cattura");
   const css = src("app.css"); for (const q of [".fl-acc>summary{display:flex", ".fl-acc[open]>summary .fl-acc-ch{rotate:225deg}", ".fl-dv-rail::before{content:\"\"", ".fl-dv-oraT{display:inline-flex", ".fl-dv-r.passata .fl-dv-b{opacity:.55}"]) assert.ok(css.includes(q), "css: " + q);
 });
 
@@ -366,7 +366,7 @@ test("v137 dashboard «Adesso», pin e scena in «Dove scattare»: senza giorno 
   assert.ok(d.includes('data-db-scatto') && d.includes('data-db-acc="luce"') && d.includes('data-db-acc="dove"') && d.includes("Adesso conviene"), "elementi toccabili");
   assert.ok(!g.includes("data-db") && g.includes('data-fl="2027-01-02" aria-selected="true"') && g.includes('data-fl-now aria-selected="false"'), "con un giorno scelto: niente dashboard");
   assert.ok(!/Z7|26 mm|ISO \d|f\/\d/.test(gen.slice(gen.indexOf("data-db"), gen.indexOf("data-fl-corpo"))), "la versione generica non mostra numeri della Z7 II nella dashboard"); assert.ok(!/undefined|NaN/.test(d + g + gen));
-  assert.ok(!F.html(Date.UTC(2026, 11, 1, 3), n => "", undefined, "tommaso").includes("data-db"), "prima del viaggio niente dashboard: parte dal primo giorno");
+  assert.ok(F.html(Date.UTC(2026, 11, 1, 3), n => "", undefined, "tommaso").includes("data-db"), "v141: prima del viaggio c'e' l'anteprima"); assert.ok(!F.html(Date.UTC(2027, 0, 15, 3), n => "", undefined, "tommaso").includes("data-db"), "dopo il ritorno niente dashboard");
   const a = F.scenaDi({ id: "l-taj", luceNome: "giorno pieno" }), b = F.scenaDi({ id: "l-taj", luceNome: "notte" }), c = F.scenaDi({ id: "l-ghat", luceNome: "luce dorata" });
   assert.equal(a.id, "architettura"); assert.equal(a.altro, "Lunga esposizione", "monumento affollato di giorno: anche lunga esposizione"); assert.equal(b.altro, ""); assert.equal(c.id, "strada"); assert.equal(c.altro, ""); assert.equal(F.scenaDi({ id: "l-boh" }), null);
   const fl = src("fotoluce.js"); for (const q of ['class="fl-dv-go" href=', "guru://", "linkLuogo(l)", 'data-dv-s="${sc.id}"']) assert.ok(fl.includes(q) || q === "guru://", "manca " + q);
@@ -434,10 +434,10 @@ test("v139 regole e orari dei luoghi: solo dati con fonte e affidabilita' media/
 });
 
 test("v140 facciate: a che ora il Sole illumina la facciata (frontale / tre quarti / radente / ombra); solo 9 luoghi con orientamento dedotto e dichiarato tale; Sole basso non e' buio; mai dati inventati", () => {
-  const FA = F.FACCIATE; assert.equal(Object.keys(FA).length, 9);
-  for (const [id, f] of Object.entries(FA)) { assert.ok(f.tol >= 5 && f.tol <= 25, id + ": margine d'errore dichiarato"); assert.ok(f.base.length > 20, id + ": motivo scritto"); assert.ok(f.facce.length >= 1 && f.facce.every(([n, az]) => n && az >= 0 && az < 360), id); }
-  for (const id of ["l-sarnath", "l-amber", "l-mehran", "l-jsforte", "l-fatehpur", "l-cittavecchia", "l-sardar"]) assert.ok(!FA[id], id + ": senza un orientamento sicuro non c'e'");
-  assert.equal(FA["l-taj"].facce.length, 4); assert.deepEqual(FA["l-taj"].facce.map(f => f[1]), [180, 90, 270, 0]); assert.equal(FA["l-jama"].facce[0][1], 87, "moschea: facciata a 87 gradi = opposta alla Mecca (267 da Delhi)");
+  const FAC_COME_OK = k => ["osm", "utente", "street", "sat", "dedotto"].includes(k), FA = F.FACCIATE; assert.equal(Object.keys(FA).length, 20, "v144: 20 luoghi con orientamento");
+  for (const [id, f] of Object.entries(FA)) { assert.ok(f.tol >= 2 && f.tol <= 25 && FAC_COME_OK(f.m), id + ": margine d'errore e modo dichiarati"); assert.ok(f.base.length > 20, id + ": motivo scritto"); assert.ok(f.facce.length >= 1 && f.facce.every(([n, az]) => n && az >= 0 && az < 360), id); }
+  for (const id of ["l-sarnath", "l-jsforte", "l-cittavecchia", "l-sardar", "l-indiagate", "l-bagore", "l-toorji", "l-qutub", "l-lotus", "l-kuldhara", "l-citypalace", "l-jantar", "l-sahelion"]) assert.ok(!FA[id], id + ": senza un orientamento sicuro (o senza facciata) non c'e'");
+  assert.equal(FA["l-taj"].facce.length, 4); assert.deepEqual(FA["l-taj"].facce.map(f => f[1]), [179.6, 89.3, 270.1, 359.6], "misurati sul contorno OSM"); assert.equal(FA["l-jama"].facce[0][1], 86.3, "Jama Masjid: 86,3 misurato (prima 87 dedotto)"); assert.equal(FA["l-hawa"].facce[0][1], 103.8, "Hawa Mahal: la griglia di Jaipur e' ruotata di 14 gradi (prima 90)"); assert.equal(FA["l-forterosso"].facce[0][1], 272.4); assert.equal(FA["l-udcity"].facce[0][1], 265.5); assert.equal(FA["l-bangla"].facce[0][1], 33.3); assert.equal(FA["l-albert"].facce[0][1], 13.3); assert.equal(FA["l-ghat"].m, "dedotto", "i ghat restano dedotti e lo dicono");
   // luceFaccia: soglie e casi limite
   const S = (az, alt) => ({ az, alt }), LF = F.luceFaccia;
   assert.equal(LF(S(180, 40), 180).id, "frontale"); assert.equal(LF(S(180 + 35, 40), 180).id, "frontale"); assert.equal(LF(S(180 + 36, 40), 180).id, "trequarti"); assert.equal(LF(S(180 + 71, 40), 180).id, "radente"); assert.equal(LF(S(180 + 90, 40), 180).id, "ombra"); assert.equal(LF(S(0, 40), 180).id, "ombra");
@@ -447,19 +447,115 @@ test("v140 facciate: a che ora il Sole illumina la facciata (frontale / tre quar
   // finestre vere: Taj, faccia Sud: frontale a mezzogiorno, tre quarti la mattina e il pomeriggio; faccia Nord mai in luce
   const tx = (id, d, k) => F.testoFinestreFaccia(F.finestreFaccia(id, d, k));
   assert.match(tx("l-taj", "2027-01-05", 0), /^di tre quarti 07:\d\d–10:\d\d e 14:\d\d–17:\d\d · frontale 10:\d\d–14:\d\d$/); assert.equal(tx("l-taj", "2027-01-05", 3), "", "faccia Nord: mai in luce diretta in inverno"); assert.match(tx("l-taj", "2027-01-05", 1), /frontale 07:\d\d–08:\d\d/, "faccia Est: frontale all'alba");
-  assert.match(tx("l-hawa", "2027-01-04", 0), /^frontale 07:\d\d–08:\d\d · di tre quarti 08:\d\d–11:\d\d · radente 11:\d\d–12:\d\d$/, "Hawa Mahal (Est): la luce della mattina, poi alle spalle"); assert.equal(F.finestreFaccia("l-boh", "2027-01-04", 0).length, 0); assert.equal(F.finestreFaccia("l-taj", "2027-01-05", 9).length, 0);
+  assert.match(tx("l-hawa", "2027-01-04", 0), /^frontale 07:\d\d–09:\d\d · di tre quarti 09:\d\d–12:\d\d · radente 12:\d\d–13:\d\d$/, "Hawa Mahal (Est-Sud-Est, 103,8): la luce della mattina, poi di striscio"); assert.equal(F.finestreFaccia("l-boh", "2027-01-04", 0).length, 0); assert.equal(F.finestreFaccia("l-taj", "2027-01-05", 9).length, 0);
   assert.match(tx("l-forterosso", "2026-12-26", 0), /frontale 16:\d\d–17:\d\d/, "Lahori Gate (Ovest): frontale nel pomeriggio"); assert.match(tx("l-ghat", "2027-01-07", 0), /^frontale 07:\d\d–08:\d\d/, "ghat: frontale all'alba");
   const a = F.finestreFaccia("l-taj", "2027-01-05", 0), b = F.finestreFaccia("l-taj", "2027-01-05", 0); assert.equal(a, b, "il calcolo e' in cache");
   // in «Dove scattare»
-  const dv = F.htmlDoveLista("2027-01-05", Date.UTC(2027, 0, 5, 3, 0)); assert.ok(dv.includes('class="fl-dv-fa"') && dv.includes("<b>Facciata Sud</b> (±5°): di tre quarti") && dv.includes('data-dv-id="l-taj"'), "riga con la facciata");
-  assert.ok(!/undefined|NaN|null/.test(dv)); assert.ok(F.htmlFacciataDove("l-amber", "2027-01-04") === "" && F.htmlFacciataDove("l-boh", "2027-01-04") === "", "senza dati niente riga");
+  const dv = F.htmlDoveLista("2027-01-05", Date.UTC(2027, 0, 5, 3, 0)); assert.ok(dv.includes('class="fl-dv-fa"') && dv.includes("<b>Facciata Sud</b> (±2°): di tre quarti") && dv.includes('data-dv-id="l-taj"'), "riga con la facciata");
+  assert.ok(!/undefined|NaN|null/.test(dv)); assert.ok(F.htmlFacciataDove("l-qutub", "2027-01-04") === "" && F.htmlFacciataDove("l-boh", "2027-01-04") === "", "senza dati niente riga");
   for (const g of F.TUTTI()) { const x = F.htmlDoveLista(g.data, Date.UTC(2027, 0, 2, 5, 0)); assert.ok(!/undefined|NaN/.test(x), g.data); }
   // in «Il mio scatto»
   const T = (m, luogo) => F.htmlFacciataScatto("l-taj", "2027-01-05", luogo || "Agra", m);
-  assert.ok(T(600).includes("Sud: luce di tre quarti") && T(600).includes("Est: luce di tre quarti") && T(600).includes("Orientamento dedotto (±5°), non misurato."), T(600)); assert.ok(T(720).includes("Sud: luce frontale"), "mezzogiorno: la faccia Sud e' di fronte al Sole");
+  assert.ok(T(600).includes("Sud: luce di tre quarti") && T(600).includes("Est: luce di tre quarti") && T(600).includes("Orientamento misurato sul contorno dell&#39;edificio in OpenStreetMap (±2°)."), T(600)); assert.ok(T(720).includes("Sud: luce frontale"), "mezzogiorno: la faccia Sud e' di fronte al Sole");
   assert.ok(T(1050).includes("Sole quasi all&#39;orizzonte") && !/buio/.test(T(1050)), "17:30: il Sole e' ancora sopra l'orizzonte: non e' buio"); assert.ok(T(1200).includes("buio"), "20:00: notte"); assert.equal(T(600, "Delhi"), "", "se non sei nella citta' del monumento non si mostra"); assert.equal(F.htmlFacciataScatto("l-boh", "2027-01-05", "Agra", 600), ""); assert.equal(F.htmlFacciataScatto(undefined, "2027-01-05", "Agra", 600), "");
   const sc = F.html(Date.UTC(2027, 0, 5, 3, 0), n => "", null, "tommaso", { modo: "scatto", luogo: "Agra", ora: 600, mon: "l-taj" }); assert.ok(sc.includes('class="fs-fac"') && sc.includes("Taj Mahal"), "nella schermata"); const sc2 = F.html(Date.UTC(2027, 0, 5, 3, 0), n => "", null, "tommaso", { modo: "scatto", luogo: "Agra", ora: 600 }); assert.ok(!sc2.includes("fs-fac"), "senza arrivare da un luogo: niente");
   const gn = F.html(Date.UTC(2027, 0, 5, 3, 0), n => "", null, "generica", { modo: "scatto", luogo: "Agra", ora: 600, mon: "l-taj" }); assert.ok(!/undefined|NaN/.test(gn + sc));
   const ui = src("foto-ui.js"); for (const q of ["F.htmlRisultatoScatto(d, l, ora, I, gps, cosa.mon)", 'cosa = { ...cosa, mon: dv.dataset.dvId || undefined }', "cosa = { ...cosa, mon: undefined }; ora = F.oraAttuale()"]) assert.ok(ui.includes(q), "manca " + q);
   const css = src("app.css"); for (const q of [".fl-dv-t small.fl-dv-fa{", ".fs-ris .fs-fac{", "/* v140 (3)", "/* v140 (4)", ".fl-dv-sc i.alt{white-space:normal"]) assert.ok(css.includes(q), "css " + q);
+});
+
+test("v141 «Adesso» prima del viaggio: anteprima di Delhi com'e' adesso, con quanto manca alla partenza e il cielo previsto del primo giorno; durante il viaggio e dopo il ritorno non cambia niente", () => {
+  const IST = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h, mi) - 330 * 60000, H = (ms, v) => F.html(ms, n => "", undefined, v || "tommaso"), tx = h => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const a = H(IST(2026, 12, 19, 14, 35)); assert.ok(a.includes("data-db") && a.includes('data-fl-now aria-selected="true"') && (a.match(/aria-selected="true"/g) || []).length === 1, "dashboard e Adesso acceso");
+  assert.ok(tx(a).includes("Anteprima · Delhi adesso · 14:35") && tx(a).includes("Partenza tra 6 giorni · ven 25/12"), tx(a).slice(tx(a).indexOf("Anteprima"), tx(a).indexOf("Anteprima") + 120));
+  assert.ok(tx(H(IST(2026, 12, 24, 9, 0))).includes("Si parte domani") && tx(H(IST(2026, 12, 25, 9, 0))).includes("Si parte oggi") && !tx(H(IST(2026, 12, 25, 9, 0))).includes("Partenza tra"), "domani / oggi");
+  const g = H(IST(2026, 12, 29, 12, 0)); assert.ok(g.includes("data-db") && tx(g).includes("Adesso · Jaisalmer") && !g.includes("Anteprima") && !g.includes("Partenza tra"), "durante il viaggio come prima");
+  assert.ok(!H(IST(2027, 1, 15, 12, 0)).includes("data-db") && !H(IST(2027, 1, 11, 12, 0)).includes("Anteprima"), "dopo il ritorno niente");
+  assert.ok(!/undefined|NaN/.test(a + H(IST(2026, 12, 1, 14, 35), "generica") + H(IST(2026, 12, 25, 23, 50), "android")), "testo sporco");
+  assert.ok(!/Z7|ISO \d/.test(tx(H(IST(2026, 12, 19, 14, 35), "generica")).slice(tx(H(IST(2026, 12, 19, 14, 35), "generica")).indexOf("Anteprima"), tx(H(IST(2026, 12, 19, 14, 35), "generica")).indexOf("Dove scattare") + 20)), "la versione generica non ha numeri della Z7 II");
+  // cielo previsto del primo giorno (26/12) prima del viaggio
+  const Me = require(A_ + "meteo.js"), mem = () => { const q = {}; return { getItem: k => k in q ? q[k] : null, setItem: (k, v) => { q[k] = String(v); } }; };
+  const GG = ["2026-12-26", "2026-12-27"], ore = gg => ({ time: gg.flatMap(d => Array.from({ length: 24 }, (_, k) => d + "T" + String(k).padStart(2, "0") + ":00")), cloud_cover: gg.flatMap(() => Array.from({ length: 24 }, (_, k) => k === 7 ? 10 : k === 17 ? 50 : 30)), visibility: gg.flatMap(() => Array.from({ length: 24 }, (_, k) => k === 7 ? 3000 : 20000)) });
+  const risp = Me.CITTA.map((c, i) => ({ daily: { time: GG, weather_code: [1, 1], temperature_2m_max: [24, 24], temperature_2m_min: [9, 9], precipitation_probability_max: [5, 5] }, hourly: ore(GG) }));
+  const t0 = IST(2026, 12, 19, 14, 35), m = Me.crea({ ls: mem(), adesso: () => t0, fetch: async () => ({ ok: true, status: 200, json: async () => risp }) });
+  return m.aggiorna().then(() => {
+    try {
+      delete globalThis.Meteo; assert.equal(F.tesseraCieloAnteprima("Delhi", "2026-12-26"), "", "senza il modulo meteo: niente tessera");
+      globalThis.Meteo = Object.assign(Me.crea({ ls: mem(), adesso: () => t0 }), { CITTA: Me.CITTA, disponibileDa: Me.disponibileDa }); assert.ok(F.tesseraCieloAnteprima("Delhi", "2026-12-26").includes("Non ancora scaricato"), "senza dati: dice che serve la rete");
+      globalThis.Meteo = Object.assign(m, { CITTA: Me.CITTA, disponibileDa: Me.disponibileDa }); const c = F.tesseraCieloAnteprima("Delhi", "2026-12-26"); assert.ok(c.includes("Cielo previsto · sab 26/12 · Delhi") && /Alba \(07:\d\d\)/.test(c) && /Tramonto \(17:\d\d\)/.test(c) && c.includes("nuvole 10% · visibilità 3 km") && c.includes("nuvole 30% · visibilità 20 km"), tx(c));   // alba alle 07:12 = ora 7, tramonto alle 17:31 = ora 18 (si legge l'ora piu' vicina)
+      assert.ok(F.tesseraCieloAnteprima("Delhi", "2026-12-30").includes("La previsione per questo giorno arriva dal 15/12") || F.tesseraCieloAnteprima("Delhi", "2026-12-30").includes("Non ancora disponibile"), "giorno non coperto");
+      assert.ok(tx(H(t0)).includes("Cielo previsto"), "e compare nella dashboard");
+    } finally { delete globalThis.Meteo; }
+  });
+});
+
+test("v142 scheda del luogo: chiusa = essenziale (orario, nome, scena, verdetto sulla luce, avvisi), aperta = scatto consigliato, luce sulla facciata, regole e orari, tasti in fondo; il pin non sta piu' accanto al testo; si ricorda quale e' aperta", () => {
+  const MSd = Date.UTC(2027, 0, 5, 3, 0), tx = h => h.replace(/<h4>/g, " ## ").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
+  const x = (d, id) => F.doveScattare(d).find(y => y.id === id);
+  // verdetto: luce all'ora consigliata + facciata (solo dove l'orientamento e' noto)
+  assert.equal(F.verdettoLuogo(x("2027-01-05", "l-taj"), "2027-01-05"), "Luce dorata · Sole quasi all'orizzonte"); assert.equal(F.verdettoLuogo(x("2027-01-04", "l-hawa"), "2027-01-04"), "Giorno pieno · facciata frontale"); assert.equal(F.verdettoLuogo(x("2027-01-02", "l-udcity"), "2027-01-02"), "Giorno pieno · facciata in ombra"); assert.equal(F.verdettoLuogo(x("2027-01-05", "l-fatehpur"), "2027-01-05"), "Giorno pieno · facciata di tre quarti"); const lo = F.doveScattare("2026-12-26").find(y => y.id === "l-lotus"); assert.equal(F.verdettoLuogo(lo, "2026-12-26"), "Giorno pieno", "senza orientamento: solo la luce"); assert.equal(F.verdettoLuogo(x("2027-01-04", "l-mehran") || x("2027-01-01", "l-mehran"), "2027-01-01").includes("direzione di vista"), true, "Mehrangarh: non e' un muro, si dice «direzione di vista»");
+  // scatto consigliato: Z7 II con numeri, telefono con frasi, mai numeri per chi non ha la Z7 II
+  const sz = F.scattoLuogo(x("2027-01-05", "l-taj"), "2027-01-05", false); assert.equal(sz.ora, 1050); assert.match(sz.valori[0].testo, /^f\/8 · 1\/40 s · ISO 64$/); assert.equal(sz.valori.length, 2, "monumento affollato: anche la lunga esposizione"); assert.match(sz.valori[1].testo, /^f\/11 · 8 s · ISO 64$/); assert.ok(/filtro ND ×\d+/.test(sz.valori[1].extra) && sz.valori[1].nome.includes("cancellare le persone"));
+  const st = F.scattoLuogo(x("2027-01-05", "l-taj"), "2027-01-05", true); assert.equal(st.valori.length, 0); assert.ok(st.righe.length >= 1 && !/f\/\d|ISO|1\/\d/.test(st.righe.join(" ")), "telefono: niente numeri"); assert.equal(F.scattoLuogo({ id: "l-boh", ora: 600 }, "2027-01-05", false), null);
+  // scheda chiusa e aperta
+  const chiusa = F.htmlDoveLista("2027-01-05", MSd, [], false), aperta = F.htmlDoveLista("2027-01-05", MSd, ["dv:l-taj"], false);
+  assert.ok(chiusa.includes('data-dvt="l-taj" aria-expanded="false"') && chiusa.includes('id="dvp-l-taj" hidden') && !chiusa.includes("fl-dv-c aperta"), "chiusa");
+  assert.ok(aperta.includes('data-dvt="l-taj" aria-expanded="true"') && !aperta.includes('id="dvp-l-taj" hidden') && aperta.includes("fl-dv-c aperta") && aperta.includes('id="dvp-l-fatehpur" hidden'), "aperta solo quella scelta");
+  const li = h => { const k = h.indexOf('data-dvt="l-taj"'), a = h.lastIndexOf('<li class="fl-dv-r', k); return h.slice(a, h.indexOf("</li>", k)); }, tajA = tx(li(aperta)), tajC = tx(li(chiusa));
+  for (const q of ["Taj Mahal", "Architettura", "+ lunga esposizione", "Luce dorata · Sole quasi all'orizzonte", "La fascia finisce dopo la chiusura (17:08)."]) assert.ok(tajC.includes(q), "chiusa: " + q);
+  for (const q of ["## Scatto consigliato · alle 17:30", "f/8 · 1/40 s · ISO 64", "## Luce sulla facciata", "Facciata Sud (±2°)", "## Regole e orari", "cavalletto vietato, solo con autorizzazione ASI", "## Quando", "Indicazioni", "Il mio scatto"]) assert.ok(tajA.includes(q), "aperta: " + q);
+  assert.ok(li(chiusa).includes('data-dv-id="l-taj"') && li(chiusa).includes('class="fl-dv-sv"') && li(chiusa).includes('class="fl-dv-go"'), "i tasti ci sono anche a scheda chiusa (nascosti): il tocco su «Il mio scatto» funziona come prima");
+  assert.ok(li(chiusa).indexOf('class="fl-dv-b') < li(chiusa).indexOf('class="fl-dv-go"') && li(chiusa).indexOf('class="fl-dv-go"') > li(chiusa).indexOf('id="dvp-l-taj"'), "il pin sta dentro il pannello, non accanto al testo");
+  const hf = F.htmlDoveLista("2026-12-26", MSd, ["dv:l-qutub-no", "dv:l-cittavecchia"], false), k = hf.indexOf('data-dvt="l-cittavecchia"'), fx = tx(hf.slice(hf.lastIndexOf('<li class="fl-dv-r', k), hf.indexOf("</li>", k)));
+  assert.ok(fx.length > 0 && !fx.includes("## Luce sulla facciata") && !fx.includes("## Regole e orari"), "senza dati di facciata o regole: quelle sezioni non ci sono (nessun dato inventato)");
+  // versione generica: niente numeri della Z7 II nel pannello
+  const gen = tx(li(F.htmlDoveLista("2027-01-05", MSd, ["dv:l-taj"], true))); assert.ok(gen.includes("## Scatto consigliato") && !/f\/8|1\/40|ISO 64/.test(gen.slice(gen.indexOf("## Scatto consigliato"), gen.indexOf("## Luce sulla facciata"))), "generica: frasi, non numeri");
+  // tutte le giornate e tutte le schede aperte: niente testo sporco
+  for (const g of F.TUTTI()) { const ids = F.doveScattare(g.data).map(y => "dv:" + y.id), h = F.htmlDoveLista(g.data, Date.UTC(2027, 0, 2, 5, 0), ids, false); assert.ok(!/undefined|NaN|\bnull\b/.test(h), g.data); }
+  // schermata intera: dentro l'accordion, ricordata
+  const pg = F.html(Date.UTC(2027, 0, 5, 3, 0), n => "", "2027-01-05", "tommaso", { aperti: ["dove", "dv:l-taj"] }); assert.ok(pg.includes("fl-dv-c aperta") && pg.includes('data-acc="dove" open'));
+  assert.ok(!pg.includes("Guru Maps, coordinate da controllare") && pg.includes("Tocca un luogo per aprirlo. Regole e orari vengono da fonti pubbliche"), "nota breve");
+  const ui = src("foto-ui.js"); for (const q of ['closest("[data-dvt]")', "function apriLuogo(b)", 'aperti.add("dv:" + id)', 'aperti.delete("dv:" + id)', 'F.htmlDoveLista(d, t, [...aperti], gen)']) assert.ok(ui.includes(q), "manca " + q);
+  const css = src("app.css"); for (const q of [".fl-dv-c{display:block", ".fl-dv-p{padding", ".fl-dv-az{display:grid", ".fl-dv-chv{position:absolute", "/* v142 (2)"]) assert.ok(css.includes(q), "css " + q);
+});
+
+test("v143 facciata nella fascia consigliata: cosa trovi all'inizio, a meta' e alla fine della fascia (Sole, luce sulla facciata, verso dove cadono le ombre) e se quella fascia e' la luce migliore per la facciata (si / in parte / no); nessun verdetto dove l'orientamento non si conosce", () => {
+  const MSd = Date.UTC(2027, 0, 5, 3, 0), fm = m => Astro.fmt(m), best = (id, d) => F.migliorFaccia(id, d, 0).map(b => fm(b.da) + "–" + fm(b.a)).join(" e "), x = (d, id) => F.doveScattare(d).find(y => y.id === id);
+  // regola della luce migliore: tre quarti o frontale con il Sole tra 4 e 35 gradi
+  assert.deepEqual(F.MIGLIORE, { alt0: 4, alt1: 35 }); assert.equal(best("l-taj", "2027-01-05"), "07:35–10:50 e 14:00–17:15"); assert.equal(best("l-hawa", "2027-01-04"), "07:45–10:55"); assert.equal(best("l-udcity", "2027-01-02"), "14:35–17:35", "City Palace guarda a Ovest: la luce buona e' il pomeriggio"); assert.equal(best("l-boh", "2027-01-02"), ""); assert.deepEqual(F.migliorFaccia("l-taj", "2027-01-05", 9), [], "faccia che non c'e'");
+  assert.ok(F.migliorFaccia("l-taj", "2027-01-05", 0).every(b => b.a - b.da >= 15), "solo fasce di almeno 15 minuti"); assert.equal(F.migliorFaccia("l-taj", "2027-01-05", 3).length, 0, "faccia Nord: mai");
+  // momenti della fascia
+  const mo = (d, id) => F.righeMomenti(id, d, x(d, id).finestre[0], 0);
+  const t = mo("2027-01-05", "l-taj"); assert.equal(t.length, 3); assert.equal(t[0].testo, "17:05 · Sole a OSO, 6° · facciata di tre quarti · ombre verso ENE"); assert.equal(t[1].testo, "17:30 · Sole a OSO, 1° · Sole quasi all'orizzonte"); assert.equal(t[2].testo, "17:55 · Sole sotto l'orizzonte", "dopo il tramonto: non e' «buio»"); assert.ok(t.every(r => !/buio/.test(r.testo)));
+  const h = mo("2027-01-04", "l-hawa"); assert.equal(h.length, 2, "la luce non cambia a meta': frontale all'inizio, di tre quarti alla fine"); assert.match(h[0].testo, /^08:00 · Sole a ESE, 8° · facciata frontale · ombre verso ONO$/); assert.match(h[1].testo, /^11:00 · Sole a SSE, 36° · facciata di tre quarti · ombre verso NNO$/);
+  assert.deepEqual(F.righeMomenti("l-boh", "2027-01-04", { da: 480, a: 660 }, 0), []); assert.deepEqual(F.righeMomenti("l-taj", "2027-01-05", { da: 700, a: 600 }, 0), [], "fascia al contrario"); assert.deepEqual(F.campioniFaccia("l-taj", "2027-01-05", 600, 600, 0), []);
+  // verdetto
+  const v = (d, id) => F.verdettoFascia(id, d, x(d, id).finestre[0]);
+  assert.equal(v("2027-01-04", "l-hawa").esito, "si"); assert.equal(v("2026-12-26", "l-jama").esito, "si"); assert.equal(v("2027-01-05", "l-taj").esito, "parte"); assert.equal(v("2027-01-07", "l-ghat").esito, "parte"); assert.equal(v("2027-01-02", "l-udcity").esito, "no"); assert.equal(v("2026-12-26", "l-forterosso").esito, "no");
+  assert.match(v("2027-01-05", "l-taj").testo, /coincide solo in parte con la luce migliore per questa facciata, che è 07:35–10:50 e 14:00–17:15\.$/); assert.match(v("2027-01-02", "l-udcity").testo, /la luce migliore è 14:35–17:35: la fascia consigliata è un altro momento/); assert.match(v("2027-01-04", "l-hawa").testo, /è anche la luce migliore per questa facciata \(07:45–10:55\)\.$/);
+  assert.equal(F.verdettoFascia("l-qutub", "2027-01-05", { da: 480, a: 660 }), null, "senza orientamento: nessun verdetto"); assert.equal(F.verdettoFascia("l-taj", "2027-01-05", null), null);
+  // scheda chiusa: segno corto; aperta: momenti + verdetto + giornata intera + orientamento dedotto
+  const chiusa = F.htmlDoveLista("2027-01-05", MSd, [], false), aperta = F.htmlDoveLista("2027-01-05", MSd, ["dv:l-taj", "dv:l-fatehpur"], false), sez = (hh, id) => { const k = hh.indexOf('data-dvt="' + id + '"'); return hh.slice(hh.lastIndexOf('<li class="fl-dv-r', k), hh.indexOf("</li>", k)); };
+  assert.ok(sez(chiusa, "l-taj").includes("fl-dv-ch-parte") && sez(chiusa, "l-taj").includes("luce migliore solo in parte"), "segno sulla scheda chiusa"); const dl = F.htmlDoveLista("2026-12-26", MSd, [], false); assert.ok(dl.includes("data-dvt=\"l-lotus\"") && !/fl-dv-ch-(si|parte|no|mai|radente)/.test(sez(dl, "l-lotus")), "Lotus Temple (nessuna facciata): nessun segno");
+  const a = sez(aperta, "l-taj"); assert.ok(a.includes('<h4>Luce sulla facciata · Sud</h4>') && a.includes('class="fl-dv-mo"') && (a.match(/<p><b>1\d:\d\d<\/b>/g) || []).length === 3 && a.includes('class="fl-dv-vd parte"') && a.includes("Tutta la giornata") && a.includes("Orientamento misurato sul contorno dell&#39;edificio in OpenStreetMap (±2°): il mausoleo"), "sezione completa");
+  const dl2 = F.htmlDoveLista("2026-12-26", MSd, ["dv:l-lotus"], false); assert.ok(!sez(dl2, "l-lotus").includes("Luce sulla facciata") && !sez(dl2, "l-lotus").includes("fl-dv-vd"), "senza orientamento: la sezione non c'e'");
+  const g = F.htmlDoveLista("2027-01-05", MSd, ["dv:l-taj"], true); assert.ok(sez(g, "l-taj").includes("fl-dv-vd") && !/f\/\d|ISO \d/.test(sez(g, "l-taj").slice(sez(g, "l-taj").indexOf("Luce sulla facciata"))), "generica: la luce si vede, nessun numero della Z7 II");
+  for (const gg of F.TUTTI()) { const ids = F.doveScattare(gg.data).map(y => "dv:" + y.id), hh = F.htmlDoveLista(gg.data, Date.UTC(2027, 0, 2, 5, 0), ids, false); assert.ok(!/undefined|NaN|\bnull\b/.test(hh), gg.data); }
+  const css = src("app.css"), i = css.indexOf("/* ===== v143"); assert.ok(i > 0); for (const q of [".fl-dv-mo{", ".fl-dv-vd.si{", ".fl-dv-vd.parte{", ".fl-dv-vd.no{", ".fl-dv-ch-parte{"]) assert.ok(css.slice(i).includes(q), "css " + q);
+  const fl = src("fotoluce.js"); assert.ok(fl.includes('buio: "Sole sotto l\'orizzonte"') && fl.includes("«Luce migliore» e' una REGOLA MIA"), "la regola e' dichiarata come scelta mia");
+});
+
+test("v144 orientamenti misurati: 20 luoghi con facciata (OSM, Street View, satellite, punti A-B tuoi), ogni valore dichiara come e' stato ottenuto; i dati incerti restano fuori; «direzione di vista» dove non c'e' un muro; facciata mai/solo di striscio in luce; 3 coordinate corrette", () => {
+  const FA = F.FACCIATE, fm = Astro.fmt;
+  for (const id of ["l-indiagate", "l-bagore", "l-toorji", "l-qutub", "l-lotus", "l-kuldhara", "l-jsforte", "l-sarnath", "l-jantar", "l-sahelion", "l-citypalace"]) assert.ok(!FA[id], id + ": fuori (incerto o senza facciata)");
+  assert.equal(F.notaOrientamento(FA["l-taj"]), "Orientamento misurato sul contorno dell'edificio in OpenStreetMap (±2°)"); assert.equal(F.notaOrientamento(FA["l-bangla"]), "Orientamento misurato da te sulla mappa (±3°)"); assert.equal(F.notaOrientamento(FA["l-fatehpur"]), "Orientamento letto da Street View (±6°)"); assert.equal(F.notaOrientamento(FA["l-ghat"]), "Orientamento dedotto dall'architettura, non misurato (±25°)");
+  assert.deepEqual(["l-mehran", "l-amber"].map(i => !!FA[i].vista), [true, true]); assert.equal(F.parolaFac("l-amber", "Luce sulla facciata"), "Luce sulla direzione di vista"); assert.equal(F.parolaFac("l-taj", "Luce sulla facciata"), "Luce sulla facciata");
+  const x = (d, id) => F.doveScattare(d).find(y => y.id === id), v = (d, id) => F.verdettoFascia(id, d, x(d, id).finestre[0]);
+  assert.equal(v("2027-01-04", "l-albert").esito, "mai"); assert.match(v("2027-01-04", "l-albert").testo, /guarda a Nord: in questi giorni il Sole non la illumina mai direttamente/); assert.equal(v("2026-12-26", "l-bangla").esito, "radente"); assert.match(v("2026-12-26", "l-bangla").testo, /solo di striscio/); assert.equal(v("2027-01-04", "l-amber").esito, "si"); assert.match(v("2027-01-04", "l-amber").testo, /direzione di vista/); assert.equal(v("2027-01-05", "l-fatehpur").esito, "si"); assert.equal(v("2027-01-06", "l-itimad").esito, "no");
+  const lista = F.htmlDoveLista("2027-01-04", Date.UTC(2027, 0, 4, 3, 0), ["dv:l-albert"], false); assert.ok(lista.includes("facciata mai in luce diretta") && lista.includes("fl-dv-vd mai"), "scheda: segno e frase");
+  // i dati arrivano da guida-dati: coordinate corrette dove lo spostamento supera 100 m e la correzione e' verificata
+  const G = (() => { const o = {}; globalThis.window = globalThis; require(A_ + "guida-dati.js"); for (const t of Object.values(globalThis.GUIDA)) for (const l of t.luoghi) o[l.id] = l.coord; return o; })();
+  assert.deepEqual(G["l-forterosso"], [28.6559, 77.23872]); assert.deepEqual(G["l-udcity"], [24.57603, 73.68349]); assert.deepEqual(G["l-itimad"], [27.19287, 78.03102]); assert.deepEqual(G["l-taj"], [27.1751, 78.0421], "il Taj era gia' a 10 m: non si tocca");
+  for (const g of F.TUTTI()) { const ids = F.doveScattare(g.data).map(y => "dv:" + y.id), hh = F.htmlDoveLista(g.data, Date.UTC(2027, 0, 2, 5, 0), ids, false); assert.ok(!/undefined|NaN|\bnull\b/.test(hh), g.data); }
+  assert.ok(!/non misurato/.test(F.htmlFacciataScatto("l-taj", "2027-01-05", "Agra", 600)), "il Taj e' misurato: non dice «dedotto»");
 });

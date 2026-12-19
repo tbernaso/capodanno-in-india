@@ -91,6 +91,17 @@ function avvia() {
     } catch { gpsStato = "no"; }
   }
   /* v131: «Dove scattare» (pagina Giorno) segue l'orologio: il riepilogo da chiuso e il segno «Adesso» nell'elenco; cambia solo se qualcosa e' cambiato */
+  /* v142 · scheda del luogo in «Dove scattare»: chiusa = l'essenziale, aperta = tutto. Si ricorda finche' l'app e' aperta (come gli accordion): «dv:<id>» dentro lo stesso insieme. */
+  function apriLuogo(b) {
+    const id = b.dataset.dvt, p = el.querySelector("#dvp-" + id), c = b.closest(".fl-dv-c"); if (!p) return;
+    const apri = p.hidden; b.setAttribute("aria-expanded", String(apri)); if (c) c.classList.toggle("aperta", apri); if (apri) aperti.add("dv:" + id); else aperti.delete("dv:" + id);
+    const lab = b.getAttribute("aria-label"); if (lab) b.setAttribute("aria-label", lab.replace(apri ? "per aprire" : "per chiudere", apri ? "per chiudere" : "per aprire"));
+    if (!movOk() || !p.animate) { p.hidden = !apri; return; }
+    if (p._an) { p._an.cancel(); p._an = null; }
+    if (apri) { p.hidden = false; const h = p.scrollHeight; p._an = p.animate([{ height: "0px", opacity: 0 }, { height: h + "px", opacity: 1 }], { duration: 280, easing: EASE }); p._an.onfinish = () => { p._an = null; }; }
+    else { const h = p.offsetHeight; p._an = p.animate([{ height: h + "px", opacity: 1 }, { height: "0px", opacity: 0 }], { duration: 220, easing: EASE }); p._an.onfinish = () => { p._an = null; p.hidden = true; }; }
+    if (apri && p.querySelector) { try { root.setTimeout(() => { const r = p.getBoundingClientRect(); if (r.bottom > root.innerHeight - 90 && p.scrollIntoView) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 300); } catch {} }
+  }
   function aggiornaDash() {   // v137/v138: la dashboard «Adesso» segue l'orologio e le previsioni: si rifa solo se il testo e' cambiato
     const db = el && el.querySelector("[data-db]"); if (!db) return; const v = versione(chiMem());
     const nuovo = F.htmlDashboard(Date.now(), F.giornoScelto(Date.now(), null), v !== "tommaso" ? (v === "android" ? "android" : true) : false);
@@ -102,7 +113,8 @@ function avvia() {
     const ul = el && el.querySelector("[data-dv-lista]"), sint = el && el.querySelector("[data-dv-sint]"); if (!ul || !sint) return;
     const t = Date.now(), d = F.giornoScelto(t, sel), cur = el.querySelector(".fl-sel [aria-selected=true]");
     if (cur && cur.dataset.fl && cur.dataset.fl !== d) { disegna(); return; }   // passata la mezzanotte (e non hai scelto un giorno a mano) la pagina intera passa al giorno nuovo: mai due giorni insieme
-    const s = F.sintesiDove(d, t), h = F.htmlDoveLista(d, t); if (sint.textContent !== s) sint.textContent = s;
+    const vv = versione(chiMem()), gen = vv === "android" ? "android" : vv === "generica";
+    const s = F.sintesiDove(d, t), h = F.htmlDoveLista(d, t, [...aperti], gen); if (sint.textContent !== s) sint.textContent = s;
     const tmp = doc.createElement("template"); tmp.innerHTML = h; if (h && tmp.innerHTML !== ul.outerHTML) ul.outerHTML = h;
   }
   API.mount = e => {
@@ -126,6 +138,7 @@ function avvia() {
       const dba = t.closest("[data-db-acc]"); if (dba) {   // v137: apre l'accordion giusto e ci scorre
         const k = dba.dataset.dbAcc, det = el.querySelector('details[data-acc="' + k + '"]'); if (det) { if (!det.open) { const s = det.querySelector("summary"); if (s) s.click(); } try { det.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} } return; }
       const g = t.closest("[data-fl]"); if (g) { sel = g.dataset.fl; luogo = null; if (modo === "scatto" && ora === null) ora = F.oraAttuale(); disegna(true); return; }   // un altro giorno: il luogo torna quello del giorno, l'ora resta
+      const dt = t.closest("[data-dvt]"); if (dt) { apriLuogo(dt); return; }   // v142: la scheda del luogo si apre e si chiude
       const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); cosa = { ...cosa, mon: dv.dataset.dvId || undefined }; if (dv.dataset.dvS) cosa = { ...cosa, man: undefined, scenario: dv.dataset.dvS, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
       const bu = t.closest("[data-fs-bussola]"); if (bu) { if (bus.stato === "ok" || bus.stato === "cerco") bussolaOff(); else bussolaOn(); return; }   // v126
       const adesso = t.closest("[data-fs-adesso]"); if (adesso) { cosa = { ...cosa, mon: undefined }; ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(true); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)

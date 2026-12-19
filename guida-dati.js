@@ -3,7 +3,7 @@
    "curiosita": [{ t, fonte, verificata }]. fonte = la guida Lonely Planet "India del Nord" (edizione italiana, circa 2017).
    verificata = true: fatto storico riportato dal libro; false: leggenda, "si dice", o dato che puo' essere cambiato (locali, dune): l'app scrive «da verificare».
    Dove le fonti danno date diverse (Qutub Minar, Taj Mahal, Tomba di Humayun) si usano quelle della Lonely Planet; il dato dell'agenzia resta nel campo «verifica».
-   "coord": [lat, lon] scritte a memoria, NON ancora controllate su una fonte. "precisione": alta = monumento noto; media = punto da controllare; zona = un'area, non un punto.
+   "coord": [lat, lon] scritte a memoria, NON ancora controllate su una fonte (v144: Forte Rosso, City Palace di Udaipur e Itimad-ud-Daulah corrette con la ricerca sulle facciate: centro del contorno OpenStreetMap o del satellite, errore circa 10 m). "precisione": alta = monumento noto; media = punto da controllare; zona = un'area, non un punto.
    Il pulsante «Apri in Guru Maps» usa guru://show?place=lat,lon,zoom (zoom: 17 alta, 16 media, 14 zona; "zoom" sul luogo lo cambia). Da correggere con la verifica di Perplexity.
    "foto": {src, alt, autore, licenza, url} (o {src, alt, fonte, url} se autore e licenza non sono noti): foto da Wikimedia Commons, nella cartella dell'app; il credito si vede sotto la foto. */
 window.GUIDA = {
@@ -137,8 +137,8 @@ window.GUIDA = {
      }
     ],
     "coord": [
-     28.65625,
-     77.24096
+     28.6559,
+     77.23872
     ],
     "precisione": "alta",
     "foto": {
@@ -1017,8 +1017,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     24.576,
-     73.68
+     24.57603,
+     73.68349
     ],
     "precisione": "alta",
     "foto": {
@@ -1787,8 +1787,8 @@ window.GUIDA = {
     ],
     "verifica": "orari.",
     "coord": [
-     27.1888,
-     78.0258
+     27.19287,
+     78.03102
     ],
     "precisione": "alta"
    },
