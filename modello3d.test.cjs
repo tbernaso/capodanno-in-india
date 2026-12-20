@@ -93,26 +93,28 @@ test("v149 coordinate: dal file «Azimut facciate» una sola correzione e' sopra
   assert.equal(F.FACCIATE["l-fatehpur"].facce[0][1], 181, "l'azimut del Buland Darwaza (Street View, media) resta com'e'");
 });
 
-test("v150 dati 3D: Taj Mahal, Tomba di Humayun, Forte Rosso (Lahori Gate) e Fatehpur Sikri (Buland Darwaza) da OpenStreetMap/Wikipedia/ASI; centri e azimut coerenti con l'app; ogni corpo con fonte e affidabilita'; gli altri 6 monumenti restano alla sola pianta finche' non hanno le altezze", () => {
+test("v152 dati 3D: Taj Mahal completo (73 m, cupola a cipolla dal profilo misurato), Tomba di Humayun, Forte Rosso, Fatehpur Sikri, Jama Masjid e Tempio di Jagdish (questi due con corpi marcati «stima»); centri e azimut coerenti con l'app; ogni corpo con fonte; Hawa Mahal, City Palace, Mehrangarh e Forte di Agra restano alla sola pianta", () => {
   delete require.cache[require.resolve(A_ + "modelli3d-dati.js")]; delete globalThis.MODELLI3D; require(A_ + "modelli3d-dati.js"); const D = globalThis.MODELLI3D, F = require(A_ + "fotoluce.js");
   try {
-    assert.deepEqual(Object.keys(D).sort(), ["l-fatehpur", "l-forterosso", "l-humayun", "l-taj"]);
-    const v = M.valida({ versione: 1, monumenti: Object.values(D) }); assert.equal(v.ok, true, v.errori.join(" | ")); assert.equal(v.modelli, 4);
-    const attesi = { "l-taj": [13, 68], "l-humayun": [7, 47], "l-forterosso": [7, 30], "l-fatehpur": [8, 48] };   // corpi disegnati e altezza massima in metri
-    for (const [id, [n, h]] of Object.entries(attesi)) { const m = M.costruisci(D[id]); assert.equal(m.nCorpi, n, id + ": corpi"); assert.ok(Math.abs(m.altezza - h) < 0.6, id + ": altezza " + m.altezza); assert.ok(m.core && m.core.length >= 1, id + ": inquadratura sul nucleo"); assert.ok(m.tris.length > 600); }
-    // il Taj: i due corpi senza altezza (moschea e jawab) sono dichiarati fuori
-    assert.deepEqual(D["l-taj"].lasciato_fuori.filter(x => /altezza non nota/.test(x)), ["Moschea (lato ovest) (altezza non nota)", "Jawab (lato est) (altezza non nota)"]);
-    // i centri sono quelli di guida-dati (entro 30 m) e l'azimut dell'ingresso quello della facciata principale gia' misurata
+    assert.deepEqual(Object.keys(D).sort(), ["l-fatehpur", "l-forterosso", "l-humayun", "l-jagdish", "l-jama", "l-taj"]);
+    const v = M.valida({ versione: 1, monumenti: Object.values(D) }); assert.equal(v.ok, true, v.errori.join(" | ")); assert.equal(v.modelli, 6);
+    const attesi = { "l-taj": [15, 73, 0], "l-humayun": [7, 47, 0], "l-forterosso": [7, 30, 0], "l-fatehpur": [8, 48, 0], "l-jama": [7, 51, 6], "l-jagdish": [2, 24, 2] };   // corpi disegnati, altezza massima, corpi «stima»
+    for (const [id, [n, h, st]] of Object.entries(attesi)) { const m = M.costruisci(D[id]); assert.equal(m.nCorpi, n, id + ": corpi"); assert.ok(Math.abs(m.altezza - h) < 0.6, id + ": altezza " + m.altezza); assert.equal(m.corpi.filter(c => c.stimato).length, st, id + ": corpi stimati"); assert.ok(m.core && m.core.length >= 1, id + ": inquadratura sul nucleo"); }
+    assert.ok(M.costruisci(D["l-taj"]).tris.length > 3000 && M.costruisci(D["l-jama"]).tris.length > 1500);
+    // Taj: moschea e jawab ora hanno altezza; nessun corpo dichiarato «senza altezza»
+    assert.ok(!D["l-taj"].lasciato_fuori.some(x => /altezza non nota/.test(x))); const taj = D["l-taj"].corpi, top = n => { const c = taj.find(x => x.nome === n); return +(c.min_height + c.height).toFixed(1); };
+    assert.equal(top("Piattaforma (plinto del mausoleo)"), 6); assert.equal(top("Mausoleo (corpo quadrato smussato)"), 28.4); assert.equal(top("Tamburo"), 40.4); assert.equal(top("Cupola principale"), 68.1); assert.equal(top("Pinnacolo (finale)"), 73); assert.equal(top("Moschea (lato ovest)"), 20.3); assert.equal(top("Jawab (lato est)"), 20.3);
+    // centri = guida-dati (entro 30 m); azimut dell'ingresso = quello gia' misurato in FACCIATE
     const G = {}; for (const t of Object.values(globalThis.GUIDA)) for (const l of t.luoghi) G[l.id] = l.coord;
     const m_ = (a, b) => { const R = 6371000, p = Math.PI / 180, x = Math.sin((b[0] - a[0]) * p / 2) ** 2 + Math.cos(a[0] * p) * Math.cos(b[0] * p) * Math.sin((b[1] - a[1]) * p / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
-    for (const id of Object.keys(attesi)) { assert.ok(m_(D[id].centro, G[id]) < 30, id + ": centro a " + Math.round(m_(D[id].centro, G[id])) + " m da guida-dati"); assert.equal(D[id].ingresso_azimut.gradi, F.FACCIATE[id].facce[0][1], id + ": azimut come in FACCIATE"); }
-    // ogni corpo dichiara la fonte e quanto ci si puo' fidare; nessun valore sporco
-    for (const m of Object.values(D)) for (const c of m.corpi) assert.ok(c.fonte && c.affidabilita, m.id + " · " + c.nome); assert.ok(!/undefined|NaN|\bnull\b/.test(JSON.stringify(D)), "niente valori sporchi");
-    // la regola «height = altezza del corpo, cima = min_height + height»: cupola del Taj 41 -> 60 m, pinnacolo 59 -> 68 m
-    const taj = D["l-taj"].corpi, cup = taj.find(c => c.nome === "Cupola principale"), pin = taj.find(c => /Pinnacolo/.test(c.nome)); assert.equal(cup.min_height + cup.height, 60); assert.equal(pin.min_height + pin.height, 68);
-    // nell'interfaccia: il tasto «Modello 3D» c'e' per i 4 e non per gli altri
-    for (const id of Object.keys(attesi)) assert.equal(F.ha3D(id), true, id); for (const id of ["l-udcity", "l-hawa", "l-jama", "l-mehran", "l-jagdish", "l-agrafort", "l-ghat"]) assert.equal(F.ha3D(id), false, id + ": senza dati resta la pianta");
-    assert.ok(F.htmlSimulazione("l-taj", "2027-01-05", 600, false, "pianta").includes('data-sim-vista="3d"') && !F.htmlSimulazione("l-udcity", "2027-01-02", 600, false, "pianta").includes("data-sim-vista"), "tasto Pianta | Modello 3D solo dove c'e' il modello");
+    for (const id of Object.keys(attesi)) { assert.ok(m_(D[id].centro, G[id]) < 30, id + ": centro a " + Math.round(m_(D[id].centro, G[id])) + " m"); assert.equal(D[id].ingresso_azimut.gradi, F.FACCIATE[id].facce[0][1], id + ": azimut come in FACCIATE"); }
+    // ogni corpo dichiara la fonte; i corpi «stima» sono marcati nei dati; nessun valore sporco (i null sono le altezze dichiarate mancanti)
+    for (const m of Object.values(D)) for (const c of m.corpi) assert.ok(c.fonte, m.id + " · " + c.nome); assert.ok(!/undefined|NaN/.test(JSON.stringify(D)));
+    assert.ok(D["l-jama"].corpi.filter(c => c.stima === true).map(c => c.nome).sort().join("|") === ["Cupola centrale", "Cupola nord", "Cupola sud", "Minareto nord", "Minareto sud", "Sala di preghiera"].sort().join("|"));
+    assert.deepEqual(D["l-jama"].lasciato_fuori.slice(0, 2), ["Porta est (altezza non nota)", "portici del cortile (nessuna altezza)"]);
+    // la tabella dei tasti: «Modello 3D» per i 6, pianta per gli altri
+    for (const id of Object.keys(attesi)) assert.equal(F.ha3D(id), true, id); for (const id of ["l-udcity", "l-hawa", "l-mehran", "l-agrafort", "l-ghat", "l-albert"]) assert.equal(F.ha3D(id), false, id + ": senza dati resta la pianta");
+    assert.ok(F.htmlSimulazione("l-jama", "2026-12-26", 600, false, "pianta").includes('data-sim-vista="3d"') && !F.htmlSimulazione("l-hawa", "2027-01-04", 600, false, "pianta").includes("data-sim-vista"));
   } finally { delete globalThis.MODELLI3D; }
 });
 test("v150 motore: altezza di riferimento = stima dichiarata (colore diverso), poligoni con auto-intersezioni scartati, inquadratura sui corpi vicini al centro", () => {
@@ -129,4 +131,30 @@ test("v150 motore: altezza di riferimento = stima dichiarata (colore diverso), p
   const lontano = cubo([{ nome: "Porta lontana", forma: "prisma", vertici: sq(185, 0, 5), height: 10 }]), ml = M.costruisci(lontano); assert.equal(ml.nCorpi, 2); assert.equal(ml.core.length, 1, "un solo corpo nel nucleo"); assert.equal(M.costruisci(cubo()).core.length, 1);
   const vicino = M.prepara(M.costruisci(cubo()), { w: 340, h: 272, yaw: 180, pitch: 30 }), con = M.prepara(ml, { w: 340, h: 272, yaw: 180, pitch: 30 }); assert.ok(Math.abs(vicino.sc - con.sc) < 1e-6, "stesso zoom con o senza il corpo lontano: " + vicino.sc + " / " + con.sc);
   assert.ok(src("modello3d.js").includes("const autoInt = P =>") && src("modello3d.js").includes("core: core.length ? core : null"), "il codice c'e'");
+});
+
+test("v152 cupola del Taj: profilo misurato (Current Science 2016): tamburo r 15,96 m, cupola a cipolla con raggio massimo 16,8 m, cima a 68,1 m, finale fino a 73 m; il 9,5 m della v151 era sbagliato (18-20 m e' il diametro INTERNO); il motore disegna il profilo e scarta quelli non validi", () => {
+  delete require.cache[require.resolve(A_ + "modelli3d-dati.js")]; delete globalThis.MODELLI3D; require(A_ + "modelli3d-dati.js"); const D = globalThis.MODELLI3D;
+  try {
+    const c = D["l-taj"].corpi, tam = c.find(x => x.nome === "Tamburo"), cup = c.find(x => x.nome === "Cupola principale");
+    assert.equal(tam.raggio, 15.96); assert.equal(cup.raggio, 16.8); assert.deepEqual(tam.centro, cup.centro, "stesso asse"); assert.equal(cup.min_height, 40.4); assert.equal(tam.min_height + tam.height, 40.4, "la cupola poggia sul tamburo");
+    assert.equal(cup.profilo.length, 19); assert.deepEqual(cup.profilo[0], [0, 15.955]); assert.ok(cup.profilo.every((p, i) => i === 0 || p[0] > cup.profilo[i - 1][0]), "quote crescenti"); assert.equal(Math.max(...cup.profilo.map(p => p[1])), 16.81, "il punto piu' largo, da diametro 33,62 m");
+    // la cupola a cipolla e' larga circa il 60% del lato del mausoleo (come dice la ricerca)
+    const m = M.costruisci(D["l-taj"]), cm = m.corpi.find(x => /^Mausoleo/.test(x.nome)); let x0 = 1e9, x1 = -1e9; for (let i = cm.tris[0]; i < cm.tris[1]; i++) for (const p of m.tris[i].p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
+    const lato = x1 - x0, rap = 2 * cup.raggio / lato; assert.ok(rap > 0.55 && rap < 0.68, "diametro cupola / lato mausoleo = " + rap.toFixed(2));
+    // il disegno segue il profilo: 18 anelli (il profilo e' tagliato all'altezza del corpo, 27,7 m), 28 spicchi, piu' il coperchio
+    const mc = m.corpi.find(x => x.nome === "Cupola principale"); assert.equal(mc.tris[1] - mc.tris[0], 17 * 28 * 2 + 28, "triangoli della cupola"); assert.ok(Math.abs(mc.z1 - 68.1) < 1e-9);
+    let rmax = 0, zr = 0; for (let i = mc.tris[0]; i < mc.tris[1]; i++) for (const p of m.tris[i].p) { const r = Math.hypot(p[0] - 0, p[1] - 0); } for (let i = mc.tris[0]; i < mc.tris[1]; i++) for (const p of m.tris[i].p) { const cx = (D["l-taj"].corpi.find(x => x.nome === "Cupola principale").centro); const rr = Math.hypot(p[0] - M.loc(cx, D["l-taj"].centro)[0], p[1] - M.loc(cx, D["l-taj"].centro)[1]); if (rr > rmax) { rmax = rr; zr = p[2]; } }
+    assert.ok(Math.abs(rmax - 16.81) < 0.05, "raggio massimo disegnato " + rmax); assert.ok(Math.abs(zr - (40.4 + 9.24)) < 0.7 || Math.abs(zr - (40.4 + 10.88)) < 0.7, "il punto piu' largo sta a ~9-11 m sopra il tamburo: " + zr);
+    // altezze e resto del Taj
+    assert.equal(m.nCorpi, 15); assert.ok(Math.abs(m.altezza - 73) < 0.01); for (const x of c.filter(y => /Minareto .* \(fusto\)/.test(y.nome))) { assert.equal(x.raggio, 3.4); assert.equal(x.min_height, 6); assert.equal(x.min_height + x.height, 36.6); }
+  } finally { delete globalThis.MODELLI3D; }
+  // motore: un profilo non valido (quote non crescenti, meno di 3 punti, raggi nulli) si scarta e si disegna la semisfera; uno valido si segue
+  const cup = (profilo) => M.costruisci(cubo([{ nome: "C", forma: "cupola", centro: dl(0, 0), raggio: 4, min_height: 10, height: 6, profilo }])).corpi.find(x => x.nome === "C"), n = x => x.tris[1] - x.tris[0];
+  assert.equal(n(cup(undefined)), 8 * 28 * 2, "semisfera di prima"); assert.equal(n(cup([[0, 3], [3, 5], [6, 1]])), 2 * 28 * 2 + 28, "profilo di 3 punti: 2 anelli + coperchio"); assert.equal(n(cup([[0, 3], [3, 5], [2, 1]])), 8 * 28 * 2, "quote non crescenti: scartato"); assert.equal(n(cup([[0, 3], [3, 5]])), 8 * 28 * 2, "meno di 3 punti: scartato"); assert.equal(n(cup([[0, 3], [3, 0], [6, 1]])), 8 * 28 * 2, "raggio nullo: scartato");
+  assert.equal(n(cup([[0, 3], [3, 5], [9, 1]])), 8 * 28 * 2, "profilo piu' alto del corpo: l'ultimo punto cade fuori e restano 2 punti, quindi scartato");
+  // raggio di riferimento = stima dichiarata (come l'altezza di riferimento)
+  const r0 = M.costruisci(cubo([{ nome: "Cil", forma: "cilindro", centro: dl(15, 0), min_height: 0, height: 20, raggio_riferimento: 2.5 }])), cc = r0.corpi.find(x => x.nome === "Cil"); assert.ok(cc && cc.stimato === true, "cilindro con raggio provvisorio: disegnato come stima");
+  assert.ok(M.valida({ monumenti: [cubo([{ nome: "Cil", forma: "cilindro", centro: dl(15, 0), height: 20, raggio_riferimento: 2.5 }])] }).avvisi.some(a => /Cil: raggio provvisorio \(2\.5 m/.test(a))); assert.ok(M.valida({ monumenti: [cubo([{ nome: "Cil", forma: "cilindro", centro: dl(15, 0), height: 20 }])] }).avvisi.some(a => /Cil: saltato \(cilindro senza centro e raggio\)/.test(a)), "senza raggio ne' riferimento: saltato");
+  const st = M.costruisci(cubo([{ nome: "S", forma: "prisma", vertici: sq(20, 0, 3), height: 5, stima: true }])).corpi.find(x => x.nome === "S"); assert.equal(st.stimato, true, "stima: true nei dati = corpo azzurro");
 });

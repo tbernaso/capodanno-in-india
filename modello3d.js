@@ -48,7 +48,9 @@ function corpo(c, centro) {   // un corpo del JSON -> { nome, forma, base: [[x,y
   if (Array.isArray(c.vertici) && lista.length !== c.vertici.length) return R("vertice con coordinate non valide");
   if (lista.length >= 3) { base = lista.map(p => loc(p, centro)); if (base.length > 3 && base[0][0] === base[base.length - 1][0] && base[0][1] === base[base.length - 1][1]) base.pop(); base = ccw(base); ctr = baricentro(base); r = base.reduce((m, p) => m + Math.hypot(p[0] - ctr[0], p[1] - ctr[1]), 0) / base.length; }
   if (coordOk(c.centro)) ctr = loc(c.centro, centro);
-  if (num(c.raggio) && c.raggio > 0) r = c.raggio;
+  if (num(c.raggio) && c.raggio > 0) r = c.raggio; else if (num(c.raggio_riferimento) && c.raggio_riferimento > 0) { r = c.raggio_riferimento; stimato = true; av.push("raggio provvisorio (" + c.raggio_riferimento + " m, nessuna fonte)"); }   // v152: come per l'altezza, un raggio provvisorio si disegna ma resta una stima
+  let prof = null;   // v152: profilo misurato di una cupola a cipolla: [[altezza sopra la base, raggio], ...] crescente
+  if (forma === "cupola" && Array.isArray(c.profilo) && c.profilo.length >= 3 && c.profilo.every((p, i) => Array.isArray(p) && num(p[0]) && num(p[1]) && p[0] >= 0 && p[1] > 0 && (i === 0 || p[0] > c.profilo[i - 1][0]))) { const hmax = q.z1 - q.z0; prof = c.profilo.filter(p => p[0] <= hmax + 1e-6); if (prof.length < 3) prof = null; else if (!(r > 0)) r = Math.max(...prof.map(p => p[1])); }
   if (forma === "prisma" && !base) return R("prisma senza vertici");
   if ((forma === "cilindro" || forma === "cupola") && (!ctr || !(r > 0))) return R(forma + " senza centro e raggio");
   if (forma === "cono" && !base && !(ctr && r > 0)) return R("cono senza vertici ne' centro e raggio");
@@ -56,7 +58,7 @@ function corpo(c, centro) {   // un corpo del JSON -> { nome, forma, base: [[x,y
   const tutti = (base || []).concat(ctr ? [ctr] : []); if (tutti.some(p => Math.hypot(p[0], p[1]) > MAX_DIST)) return R("a piu' di " + MAX_DIST + " m dal centro: coordinate sbagliate?");
   if (base && Math.abs(area2(base)) < 0.5) return R("impronta quasi nulla");
   if (base && forma !== "cilindro" && autoInt(base)) return R("poligono con auto-intersezioni");
-  return { nome, forma, base, z0: q.z0, z1: q.z1, centro: ctr, raggio: r, affidabilita: c.affidabilita || "", fonte: c.fonte || "", avvisi: av, lisci: forma === "cilindro", stimato };
+  return { nome, forma, base, z0: q.z0, z1: q.z1, centro: ctr, raggio: r, affidabilita: c.affidabilita || "", fonte: c.fonte || "", avvisi: av, lisci: forma === "cilindro", stimato: stimato || c.stima === true, profilo: prof };
 }
 function valida(j) {   // { ok, errori[], avvisi[], modelli: n }
   const errori = [], avvisi = []; let n = 0;
@@ -101,8 +103,12 @@ function costruisci(m) {
       cima(B, k.z0, col, b);
     } else if (k.forma === "cupola") {   // mezzo ellissoide: raggio in pianta, altezza «height»; normali lisce
       const SEG = 28, ANE = 8, [cx, cy] = k.centro, r = k.raggio, h = k.z1 - k.z0, V = [], N = [];
-      for (let a = 0; a <= ANE; a++) { const th = a / ANE * Math.PI / 2, rr = []; const rn = []; for (let s = 0; s < SEG; s++) { const ph = s / SEG * 2 * Math.PI, ct = Math.cos(th), st = Math.sin(th); rr.push([cx + r * ct * Math.cos(ph), cy + r * ct * Math.sin(ph), k.z0 + h * st]); const nx = ct * Math.cos(ph) / r, ny = ct * Math.sin(ph) / r, nz = st / h, l = Math.hypot(nx, ny, nz) || 1; rn.push([nx / l, ny / l, nz / l]); } V.push(rr); N.push(rn); }
-      for (let a = 0; a < ANE; a++) for (let s = 0; s < SEG; s++) { const s2 = (s + 1) % SEG; T(V[a][s], V[a][s2], V[a + 1][s2], N[a][s], N[a][s2], N[a + 1][s2], col, b); T(V[a][s], V[a + 1][s2], V[a + 1][s], N[a][s], N[a + 1][s2], N[a + 1][s], col, b); }
+      const NA = k.profilo ? k.profilo.length - 1 : ANE;
+      for (let a = 0; a <= NA; a++) {
+        if (k.profilo) { const P = k.profilo, p = P[a], pa = P[Math.max(0, a - 1)], pb = P[Math.min(NA, a + 1)], dr = pb[1] - pa[1], dz = pb[0] - pa[0], ln = Math.hypot(dr, dz) || 1, nr = dz / ln, nz2 = -dr / ln, rr = [], rn = []; for (let s = 0; s < SEG; s++) { const ph = s / SEG * 2 * Math.PI; rr.push([cx + p[1] * Math.cos(ph), cy + p[1] * Math.sin(ph), k.z0 + p[0]]); rn.push([nr * Math.cos(ph), nr * Math.sin(ph), nz2]); } V.push(rr); N.push(rn); continue; }   // v152: profilo misurato
+        const th = a / ANE * Math.PI / 2, rr = []; const rn = []; for (let s = 0; s < SEG; s++) { const ph = s / SEG * 2 * Math.PI, ct = Math.cos(th), st = Math.sin(th); rr.push([cx + r * ct * Math.cos(ph), cy + r * ct * Math.sin(ph), k.z0 + h * st]); const nx = ct * Math.cos(ph) / r, ny = ct * Math.sin(ph) / r, nz = st / h, l = Math.hypot(nx, ny, nz) || 1; rn.push([nx / l, ny / l, nz / l]); } V.push(rr); N.push(rn); }
+      for (let a = 0; a < NA; a++) for (let s = 0; s < SEG; s++) { const s2 = (s + 1) % SEG; T(V[a][s], V[a][s2], V[a + 1][s2], N[a][s], N[a][s2], N[a + 1][s2], col, b); T(V[a][s], V[a + 1][s2], V[a + 1][s], N[a][s], N[a + 1][s2], N[a + 1][s], col, b); }
+      if (k.profilo) { const Lr = V[NA], tp = [cx, cy, Lr[0][2]]; for (let s = 0; s < SEG; s++) T(Lr[s], Lr[(s + 1) % SEG], tp, [0, 0, 1], [0, 0, 1], [0, 0, 1], col, b); }   // coperchio in cima al profilo
     }
     corpi.push({ nome: k.nome, forma: c.forma, z0: k.z0, z1: k.z1, tris: [n0, tris.length], affidabilita: k.affidabilita, stimato: k.stimato });
   }
