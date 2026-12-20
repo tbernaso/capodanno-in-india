@@ -653,11 +653,6 @@ function htmlMappa(id, d, minuti, opz) {
   return `<div class="sim-fig sim-map">${htmlCornice(id, mp, S, opz)}</div>${leg}<p class="sim-ora" data-sim-ora>${htmlSimOra(id, d, minuti)}</p>`;
 }
 /* i punti di vista: li scegli tu. Per ognuno: i dati (distanza, direzione, accesso, fonte) e, calcolato, dove sta il Sole rispetto a te che guardi il monumento */
-function postiVicini(id) { const P = root.POSTI && Array.isArray(root.POSTI.voci) ? root.POSTI.voci : []; return P.filter(v => v.vicino_a && v.vicino_a.id === id).sort((a, b) => a.vicino_a.distanza_m - b.vicino_a.distanza_m); }
-function htmlPostiVicini(id) {   // posti con fonte a meno di 600 m da questo luogo: si apre la mappa su quel posto
-  const L = postiVicini(id); if (!L.length) return ""; const nome = { mercato: "mercato", antiquario: "antiquario", negozio: "negozio", bottega: "bottega", terrazza: "terrazza", panoramico: "punto panoramico", foto: "posto per le foto", altro: "altro" };
-  return `<section class="sim-pvs"><h4 class="sim-h">Qui vicino</h4><p class="sim-nd">Da una ricerca su fonti pubbliche, con la fonte nella scheda. Le distanze sono dal punto del luogo indicato dalla fonte.</p><ul class="sim-pvl">${L.map(v => `<li><button type="button" class="sim-pvb sim-pq" data-sim-posto="${esc(v.id)}"><span class="sim-pvt"><b>${esc(v.nome)}</b><small>${esc(nome[v.categoria] || v.categoria)} · a ${v.vicino_a.distanza_m} m · ${esc(v.accesso)}</small></span></button></li>`).join("")}</ul></section>`;
-}
 function htmlPunti(id, d, minuti, opz) {
   const mp = mappaPronta(id), S = simulazione(id, d, minuti); if (!mp || !S || !mp.pv.length) return "";
   const sel = opz && Number.isInteger(opz.pv) && opz.pv >= 0 && opz.pv < mp.pv.length ? opz.pv : -1, Mo = motore();
@@ -699,7 +694,7 @@ function htmlSimDet(id, d, minuti, generica, opz) {
   const fascia = w ? `<p class="sim-fa">Fascia consigliata <b>${esc(fmFin(w))}</b>${dentro ? " · ci sei dentro" : ""}</p>` : "";
   const verd = v ? `<p class="fl-dv-vd ${v.esito}">${esc(v.testo)}</p>` : "";
   const nota = S.orient ? `<p class="fs-nota">${esc(notaOrientamento(FACCIATE[id]))}. Disegno schematico: le facce sono dove guardano, non in scala.</p>` : `<p class="fs-nota">Disegno schematico, non in scala: l'altezza dell'edificio non è nota, per questo l'ombra è un multiplo dell'altezza.</p>`;
-  return `${htmlPunti(id, d, minuti, opz)}${htmlPostiVicini(id)}${facce}<p class="sim-omt">${esc(om)}</p>${fascia}${verd}<h4 class="sim-h">La giornata</h4>${htmlStrisciaSim(id, d, minuti)}${nota}`;
+  return `${htmlPunti(id, d, minuti, opz)}${facce}<p class="sim-omt">${esc(om)}</p>${fascia}${verd}<h4 class="sim-h">La giornata</h4>${htmlStrisciaSim(id, d, minuti)}${nota}`;
 }
 function htmlSimulazione(id, d, minuti, generica, vista, opz) {
   const l = luogoPerId(id), x = doveScattare(d).find(y => y.id === id); if (!l || !x) return "";
@@ -712,21 +707,84 @@ function htmlSimulazione(id, d, minuti, generica, vista, opz) {
 /* ---------- v145 · «Luoghi»: tutti i luoghi del viaggio, divisi per giorno ----------
    Un accordion per giorno (si apre quello di oggi, o il primo se il viaggio non e' cominciato); dentro, i luoghi in ordine di orario con scena e luce. Il tocco porta a «Il mio scatto» a quell'ora (come in «Dove scattare»). */
 const giornoLuoghiIniziale = ms => giorniScelta(O.dataIst(Number.isFinite(ms) ? ms : Date.now())).sel;
-function rigaLuogo(x, d) {
-  const w = x.finestre[0], sc = scenaDi(x), rg = x.regole;
-  if (!w || !x.citta) return `<li><div class="lu-b lu-nd"><span class="lu-o">—</span><span class="lu-t"><b>${esc(x.nome)}</b><small>${esc(x.testo || "Nessun consiglio sul momento.")}</small></span></div></li>`;
-  const riga2 = [sc ? sc.nome : "", x.luceNome ? cap1(x.luceNome) : ""].filter(Boolean).join(" · "), chiuso = rg && rg.chiusoOggi ? `<span class="fl-dv-ch fl-dv-ch-no">chiuso questo giorno</span>` : "";
-  return `<li><button type="button" class="lu-b" data-sim="${esc(x.id)}" data-sim-g="${d}" aria-label="${esc(x.nome + (sc ? ", " + sc.nome.toLowerCase() : "") + ", " + fmFin(w) + ". Tocca per vedere dove sta il Sole e come cadono luce e ombre.")}"><span class="lu-o">${esc(A.fmt(w.da))}</span><span class="lu-t"><b>${esc(x.nome)}</b>${riga2 ? `<small>${esc(riga2)}</small>` : ""}${chiuso}</span><i class="lu-chv" aria-hidden="true"></i></button></li>`;
+/* ---------- v159 · «Luoghi»: una dashboard in alto (luce adesso, quali luoghi sono in fascia, quali stanno per arrivarci), icone e segni nelle righe, legenda ----------
+   Niente numeri nuovi: la luce, le fasce, le regole e il 3D sono quelli che l'app aveva gia'. Qui si leggono insieme e si mettono in ordine. */
+const SCENA_ICONA = { architettura: "edificio", paesaggio: "foglia", strada: "persone", ritratto: "persona" };
+const iconaLuogo = x => SCENA_ICONA[SCENA_LUOGO[x.id]] || "sole";
+function luDist(a, b) { const R = 6371008.8, r = Math.PI / 180, p1 = a[0] * r, p2 = b[0] * r, dp = p2 - p1, dl = (b[1] - a[1]) * r, h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
+const luKm = m => m < 950 ? Math.max(10, Math.round(m / 10) * 10) + " m" : m < 9500 ? String(Math.round(m / 100) / 10).replace(".", ",") + " km" : Math.round(m / 1000) + " km";
+function statoFascia(x, ad) {
+  const F = (x && x.finestre) || []; if (!F.length || !Number.isFinite(ad)) return { s: "nd" };
+  const d = F.find(w => ad >= w.da && ad <= w.a); if (d) return { s: "dentro", fino: d.a, resta: d.a - ad, w: d };
+  const p = F.filter(w => w.da > ad).sort((u, v) => u.da - v.da)[0]; if (p) return { s: "dopo", da: p.da, tra: p.da - ad, w: p };
+  return { s: "finita", fino: Math.max(...F.map(w => w.a)) };
 }
-function htmlLuoghi(ms, generica, aperti) {
-  const oggi = O.dataIst(Number.isFinite(ms) ? ms : Date.now()); let tot = 0;
+function chipLuogo(x, mo, I) {
+  const ic = n => I ? I(n) : "", out = [], F0 = FACCIATE[x.id], rg = REGOLE_LUOGO[x.id], ch = (cl, n, t) => `<span class="lu-ch${cl ? " " + cl : ""}">${n ? ic(n) : ""}${esc(t)}</span>`;
+  if (F0 && mo) { const lf = luceFaccia(mo.sole, F0.facce[0][1]).id; out.push(`<span class="lu-ch"><i class="sim-sw ${lf}"></i>${esc(parolaFac(x.id, FAC_BREVE[lf] || ""))}</span>`); }
+  if (ha3D(x.id)) out.push(ch("", "cubo", "Modello 3D"));
+  if (rg && rg.cav) out.push(ch("lu-av", "avviso", /vietat/.test(rg.cav) ? "cavalletto vietato" : "cavalletto con permesso")); if (rg && rg.drone && /vietat/.test(rg.drone)) out.push(ch("lu-av", "avviso", "drone vietato"));
+  return out.join("");
+}
+function rigaLuogo(x, d, I, ad) {
+  const w = x.finestre[0], sc = scenaDi(x), rg = x.regole, ic = n => I ? I(n) : "", ico = iconaLuogo(x);
+  if (!w || !x.citta) return `<li><div class="lu-b lu-nd"><span class="lu-l0"><i class="lu-ic">${ic(ico)}</i><span class="lu-o">—</span></span><span class="lu-t"><b>${esc(x.nome)}</b><small>${esc(x.testo || "Nessun consiglio sul momento.")}</small></span></div></li>`;
+  const mo = momentoLuogo(x, d), fase = FASE_PUNTO[x.luceNome] || "d", st = Number.isFinite(ad) ? statoFascia(x, ad) : null;
+  const riga2 = [sc ? sc.nome : "", x.luceNome ? cap1(x.luceNome) : ""].filter(Boolean).join(" · ");
+  const pill = !st ? "" : st.s === "dentro" ? `<span class="lu-st lu-st-si">Adesso</span>` : st.s === "dopo" ? `<span class="lu-st">${esc(fmtTra(st.tra))}</span>` : st.s === "finita" ? `<span class="lu-st lu-st-no">finita</span>` : "";
+  const chiuso = rg && rg.chiusoOggi ? `<span class="lu-ch fl-dv-ch-no">${ic("lucchetto")}chiuso questo giorno</span>` : "", chips = pill + chiuso + chipLuogo(x, mo, I);
+  const lab = x.nome + (sc ? ", " + sc.nome.toLowerCase() : "") + ", " + fmFin(w) + (st && st.s === "dentro" ? ", in fascia adesso" : "") + ". Tocca per vedere dove sta il Sole e come cadono luce e ombre.";
+  return `<li><button type="button" class="lu-b" data-sim="${esc(x.id)}" data-sim-g="${d}" aria-label="${esc(lab)}"><span class="lu-l0"><i class="lu-ic ${fase}">${ic(ico)}</i><span class="lu-o">${esc(A.fmt(w.da))}</span></span><span class="lu-t"><b>${esc(x.nome)}</b>${riga2 ? `<small>${esc(riga2)}</small>` : ""}${chips ? `<span class="lu-chs">${chips}</span>` : ""}</span><i class="lu-chv" aria-hidden="true"></i></button></li>`;
+}
+const MSG_GPS_LU = { no: "Non riesco a leggere la posizione (controlla i permessi).", fuori: "Sei fuori dall'India: niente distanze." };
+function htmlDashLuoghi(ms, generica, I, gps, gpsStato) {
+  const t = Number.isFinite(ms) ? ms : Date.now(), oggi = O.dataIst(t), d = giornoLuoghiIniziale(t), live = d === oggi, ic = n => I ? I(n) : "", g = O.perData(d); if (!g) return "";
+  const ad = live ? adessoIndia(t) : null, min = live ? Math.floor(ad) : null, cittaOra = live ? ((ad < 720 ? g.mattina : g.sera) || g.sera || g.mattina) : (g.mattina || g.sera), c = cit(cittaOra); if (!c) return "";
+  const L = A.luce(c[0], c[1], d, O.TZ), lista = doveScattare(d), mo = live ? A.momento(c[0], c[1], d, min, O.TZ) : null; if (!L || (live && !mo)) return "";
+  const gBar = { mattina: L.alba != null ? { alba: L.alba, blu: L.bluMattina, oro: L.oroMattina } : null, sera: L.tramonto != null ? { tramonto: L.tramonto, oro: L.oroSera, blu: L.bluSera, buio: L.notteInizio } : null };
+  const prima = oggi < d, etich = live ? "Adesso · " + nomeLuogo(cittaOra) + " · " + A.fmt(min) : (prima ? "Anteprima · " : "Ultimo giorno del viaggio · ") + dataIt(d) + " · " + nomeLuogo(cittaOra);
+  let tra = ""; if (live) { const p = prossimiEventi(t, cittaOra), e = p && p.eventi[0], q = p && p.eventi[1]; if (e) { const corpo = `<span class="db-tra-n">${esc(fmtTra(e.tra))}</span><span class="db-tra-t">${esc(e.t)} · ${esc(e.alle)}</span>${q ? `<small>poi ${esc(q.t)} ${esc(q.alle)}</small>` : ""}`; tra = giorniDi(cittaOra).includes(e.data) ? `<button type="button" class="db-tra" data-db-scatto data-db-l="${esc(cittaOra)}" data-db-g="${e.data}" data-db-o="${e.minuto}" aria-label="${esc(fmtTra(e.tra) + ": " + e.t + " alle " + e.alle + ". Tocca per vedere le condizioni a quell'ora.")}">${corpo}</button>` : `<div class="db-tra" role="status">${corpo}</div>`; } }
+  const titolo = live ? esc(cap1(mo.luceNome)) : `<span class="lu-sm">Alba ${esc(A.fmt(L.alba))} · Tramonto ${esc(A.fmt(L.tramonto))}</span>`;
+  const hero = `<section class="db-h"><p class="db-e">${esc(etich)}</p><b class="db-luce">${titolo}</b><div class="db-bar">${barraLuce(gBar, live ? segnoOra(ad) : null, 0)}</div>${tra}${!live && prima ? partenzaRiga(oggi) : ""}</section>`;
+  const gOk = gpsValido(gps), chiusi = lista.filter(x => x.regole && x.regole.chiusoOggi).length;
+  const voci = lista.filter(x => x.finestre[0] && x.coerente !== false && !(x.regole && x.regole.chiusoOggi)).map(x => { const l = luogoPerId(x.id), st = live ? statoFascia(x, ad) : { s: "dopo", da: x.finestre[0].da, tra: null, w: x.finestre[0] }, m = l ? A.momento(l.coord[0], l.coord[1], d, live ? min : (Number.isFinite(x.ora) ? x.ora : 720), O.TZ) : null; return { x, st, mo: m, dist: gOk && l ? luDist([gps.lat, gps.lon], l.coord) : null }; });
+  const RANGO = { dentro: 0, dopo: 1, finita: 2, nd: 3 };
+  voci.sort((a, b) => RANGO[a.st.s] - RANGO[b.st.s] || (a.st.s === "dentro" ? (a.dist != null && b.dist != null ? a.dist - b.dist : a.st.resta - b.st.resta) : (a.st.da || 0) - (b.st.da || 0)) || a.x.nome.localeCompare(b.x.nome, "it"));
+  const vive = voci.filter(v => v.st.s !== "finita"), top = vive.slice(0, 4), nDentro = voci.filter(v => v.st.s === "dentro").length;
+  const carta = v => {
+    const { x, st, mo: m, dist } = v, sc = scenaDi(x), fase = m ? (FASE_PUNTO[m.luceNome] || "d") : "d";
+    const stato = st.s === "dentro" ? "In fascia adesso · finisce alle " + A.fmt(st.fino) + " (" + fmtTra(st.resta) + ")" : live ? "Alle " + A.fmt(st.da) + " · " + fmtTra(st.tra) : "Dalle " + A.fmt(st.da);
+    const luce = m ? cap1(m.luceNome) + (m.sole.sopra ? " · Sole a " + m.sole.punto + ", " + gradi(m.sole.alt) : " · Sole sotto l'orizzonte") : "";
+    const chips = (dist != null ? `<span class="lu-ch">${ic("posizione")}${esc(luKm(dist))}</span>` : "") + chipLuogo(x, m, I);
+    return `<button type="button" class="lu-hc${st.s === "dentro" ? " dentro" : ""}" data-sim="${esc(x.id)}" data-sim-g="${d}" aria-label="${esc(x.nome + ". " + stato + ". Tocca per vedere dove sta il Sole.")}"><i class="lu-ic ${fase}">${ic(iconaLuogo(x))}</i><span class="lu-ht"><span class="lu-hs">${esc(stato)}</span><b>${esc(x.nome)}</b><small>${esc([sc ? sc.nome : "", luce].filter(Boolean).join(" · "))}</small>${chips ? `<span class="lu-chs">${chips}</span>` : ""}</span><i class="lu-chv" aria-hidden="true"></i></button>`;
+  };
+  let lista_ = "";
+  if (!lista.length) lista_ = `<p class="lu-vuoto">In questo giorno non ci sono luoghi in programma.</p>`;
+  else if (!top.length) lista_ = `<p class="lu-vuoto">Per oggi le fasce consigliate sono finite.</p>`;
+  else lista_ = `<h3 class="lu-h">${live ? (nDentro ? "In luce adesso" : "I prossimi luoghi") : "I primi luoghi del giorno"}</h3><div class="lu-hl">${top.map(carta).join("")}</div>`;
+  const tr = L.tramonto, oroS = L.oroSera && L.oroSera[0] != null ? L.oroSera : null;
+  const t1 = live ? `<div class="db-t"><span class="db-e">In fascia adesso</span><b>${nDentro} di ${voci.length}</b><small>${esc(chiusi ? chiusi + (chiusi === 1 ? " luogo chiuso oggi" : " luoghi chiusi oggi") : "luoghi con la luce consigliata")}</small></div>` : `<div class="db-t"><span class="db-e">Luoghi del giorno</span><b>${lista.length}</b><small>${esc(chiusi ? chiusi + (chiusi === 1 ? " chiuso" : " chiusi") : "tutti aperti")}</small></div>`;
+  const t2 = tr != null ? `<div class="db-t"><span class="db-e">Tramonto</span><b>${esc(A.fmt(tr))}</b><small>${esc(live && tr > ad ? fmtTra(tr - ad) + (oroS && oroS[0] > ad ? " · dorata dalle " + A.fmt(oroS[0]) : "") : oroS ? "dorata " + A.fmt(oroS[0]) + "–" + A.fmt(oroS[1]) : "")}</small></div>` : "";
+  const cielo = live ? tesseraCielo(cittaOra, oggi, min, t) : "";
+  const msg = gpsStato && MSG_GPS_LU[gpsStato] ? `<p class="lu-nota">${esc(MSG_GPS_LU[gpsStato])}</p>` : "";
+  const bGps = gOk ? `<p class="lu-nota">${ic("posizione")}Distanze dalla tua posizione. Resta sul telefono.</p>` : `<button type="button" class="lu-gps" data-lu-gps>${ic("posizione")}Mostra le distanze da me</button>${msg}`;
+  return `<section class="lu-db" data-lu-db aria-label="I luoghi, in sintesi">${hero}${lista_}<div class="db-g">${t1}${t2}</div>${cielo}${bGps}</section>`;
+}
+function htmlLegendaLuoghi(I, aperti) {
+  const ic = n => I ? I(n) : "", sc = ["architettura", "paesaggio", "strada", "ritratto"].map(k => `<li><i class="lu-ic">${ic(SCENA_ICONA[k])}</i><span>${esc(nomeScena(k) || cap1(k))}</span></li>`).join("");
+  const fasi = [["d", "giorno pieno"], ["o", "luce dorata"], ["b", "ora blu"], ["nt", "buio"]].map(([k, t]) => `<li><i class="lu-ic ${k}">${ic("sole")}</i><span>${t}</span></li>`).join("");
+  const segni = [["cubo", "ha un modello 3D"], ["avviso", "regole da sapere (cavalletto, drone)"], ["lucchetto", "chiuso quel giorno"], ["posizione", "distanza da te, se la chiedi"]].map(([n, t]) => `<li><span class="lu-ch">${ic(n)}</span><span>${t}</span></li>`).join("");
+  return accordion("lu-leg", "Legenda", "icone e colori", `<p class="lu-lt">L'icona dice che tipo di scena è</p><ul class="lu-leg">${sc}</ul><p class="lu-lt">Il colore dell'icona è la luce all'ora consigliata</p><ul class="lu-leg">${fasi}</ul><p class="lu-lt">I segni sotto il nome</p><ul class="lu-leg lu-leg1">${segni}</ul>`, aperti, "fl-lu-g");
+}
+function htmlLuoghi(ms, generica, aperti, I, gps, gpsStato) {
+  const t = Number.isFinite(ms) ? ms : Date.now(), oggi = O.dataIst(t), adNow = adessoIndia(t); let tot = 0;
   const giorni = TUTTI().map(g => {
     const lista = doveScattare(g.data); if (!lista.length) return "";
     const ord = lista.slice().sort((a, b) => daMin(a) - daMin(b) || a.nome.localeCompare(b.nome, "it")); tot += lista.length;
     const citta = [...new Set([g.cittaMattina, g.cittaSera].filter(Boolean))].join(" → "), tit = dataIt(g.data) + (g.data === oggi ? " · oggi" : "");
-    return accordion("lu:" + g.data, tit, esc(lista.length + (lista.length === 1 ? " luogo" : " luoghi") + (citta ? " · " + citta : "")), `<ul class="lu-l">${ord.map(x => rigaLuogo(x, g.data)).join("")}</ul>`, aperti, "fl-lu-g");
+    return accordion("lu:" + g.data, tit, esc(lista.length + (lista.length === 1 ? " luogo" : " luoghi") + (citta ? " · " + citta : "")), `<ul class="lu-l">${ord.map(x => rigaLuogo(x, g.data, I, g.data === oggi ? adNow : null)).join("")}</ul>`, aperti, "fl-lu-g");
   }).join("");
-  return `<div class="fl-top"><h2>Luoghi del viaggio</h2></div><p class="fs-nota lu-in">Giorno per giorno, in ordine di orario. Tocca un luogo per vedere dove sta il Sole e come cadono luce e ombre alle varie ore.</p>${giorni}`;
+  return `<div class="fl-top"><h2>Luoghi del viaggio</h2></div>${htmlDashLuoghi(ms, generica, I, gps, gpsStato)}<p class="fs-nota lu-in">Giorno per giorno, in ordine di orario. Tocca un luogo per vedere dove sta il Sole e come cadono luce e ombre alle varie ore.</p>${htmlLegendaLuoghi(I, aperti)}${giorni}`;
 }
 function htmlGiorno(d, I, generica, ms, aperti) {
   const g = giorno(d); if (!g) return "";
@@ -893,7 +951,7 @@ function html(ms, I, scelto, versione, opz) {
   I = I || (n => ""); const generica = versione === "android" ? "android" : versione === "generica", scatto_ = !!(opz && opz.modo === "scatto"), luoghi_ = !!(opz && opz.modo === "luoghi"), mappa_ = !!(opz && opz.modo === "mappa");   // v101: Giuditta e Davide (e chi non ha scelto un nome): niente attrezzatura
   let d = giornoScelto(ms, scelto); const oggiD = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), lstD = giorniScelta(oggiD).lista, dash = !scatto_ && !luoghi_ && !mappa_ && !lstD.includes(scelto) && (lstD.includes(oggiD) || oggiD < lstD[0]);   // v141: c'e' durante il viaggio e, come anteprima, prima della partenza (non dopo il ritorno)   // v137: nessun giorno scelto dalle card = dashboard «Adesso»
   if (scatto_ && !scelto && opz.luogo && luogoValido(opz.luogo, opz.gps)) d = giornoPerLuogo(opz.luogo, ms);   // v119: un luogo scelto porta al suo giorno (oggi, se ci si e'; altrimenti il primo)
-  return `${selettoreModo(mappa_ ? "mappa" : luoghi_ ? "luoghi" : scatto_ ? "scatto" : "giorno")}${mappa_ ? (root.MappaLibera ? root.MappaLibera.html(ms) : "") : luoghi_ ? htmlLuoghi(ms, generica, opz && opz.aperti) : scatto_ ? htmlScatto(d, I, Object.assign({ ms }, opz), versione) : `${selettore(giorniScelta(O.dataIst(Number.isFinite(ms) ? ms : Date.now())).lista, dash ? null : d, O.dataIst(Number.isFinite(ms) ? ms : Date.now()))}${dash ? htmlDashboard(ms, d, generica) : ""}<div data-fl-corpo>${htmlGiorno(d, I, generica, ms, opz && opz.aperti)}</div>`}`;
+  return `${selettoreModo(mappa_ ? "mappa" : luoghi_ ? "luoghi" : scatto_ ? "scatto" : "giorno")}${mappa_ ? (root.MappaLibera ? root.MappaLibera.html(ms) : "") : luoghi_ ? htmlLuoghi(ms, generica, opz && opz.aperti, I, opz && opz.gps, opz && opz.gpsStato) : scatto_ ? htmlScatto(d, I, Object.assign({ ms }, opz), versione) : `${selettore(giorniScelta(O.dataIst(Number.isFinite(ms) ? ms : Date.now())).lista, dash ? null : d, O.dataIst(Number.isFinite(ms) ? ms : Date.now()))}${dash ? htmlDashboard(ms, d, generica) : ""}<div data-fl-corpo>${htmlGiorno(d, I, generica, ms, opz && opz.aperti)}</div>`}`;
 }
 /* ---------- v109 · «Il mio scatto»: giorno + luogo + ora -> luce, Sole e Luna in quel momento (solo logica, la schermata viene dopo) ----------
    Scelte di Tommaso: luoghi = tutte e 8 le tappe; l'ora di partenza e' SEMPRE l'ora attuale in India (anche per i giorni diversi da oggi). Altezze geometriche, senza rifrazione. */
@@ -956,7 +1014,7 @@ Object.assign(API, { htmlCosaScatto, scenarioPerMomento, opzCosa, fmtOra: m => A
 function passoManuale(man, par, dir, fmin) {   // v136: un passo di 1/3 di stop su uno dei tre valori (dir +1 = piu' luce)
   if (!X || !man || !["f", "t", "iso"].includes(par)) return man; const m = Object.assign({}, man); m[par] = X.passoMan(par, m[par], dir, fmin); return m;
 }
-Object.assign(API, { fmt: m => A.fmt(m), postiVicini, htmlPostiVicini, haMappa, haMappaSim, frazionePunto, zoomIniziale, mappaPronta, mappaSim, htmlMappa, htmlPunti, svgMappaSolo, lucePunto, statoLucePunto, scena3d, ha3D, htmlSimOra, SIM, simulazione, stricciaSim, htmlStrisciaSim, svgSim, htmlSimFig, htmlSimDet, htmlSimulazione, giornoLuoghiIniziale, rigaLuogo, htmlLuoghi, parolaFac, FAC_COME, notaOrientamento, MIGLIORE, campioniFaccia, righeMomenti, migliorFaccia, verdettoFascia, scattoLuogo, verdettoLuogo, partenzaRiga, tesseraCieloAnteprima, FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
+Object.assign(API, { fmt: m => A.fmt(m), htmlDashLuoghi, statoFascia, rigaLuogo, luDist, luKm, haMappa, haMappaSim, frazionePunto, zoomIniziale, mappaPronta, mappaSim, htmlMappa, htmlPunti, svgMappaSolo, lucePunto, statoLucePunto, scena3d, ha3D, htmlSimOra, SIM, simulazione, stricciaSim, htmlStrisciaSim, svgSim, htmlSimFig, htmlSimDet, htmlSimulazione, giornoLuoghiIniziale, rigaLuogo, htmlLuoghi, parolaFac, FAC_COME, notaOrientamento, MIGLIORE, campioniFaccia, righeMomenti, migliorFaccia, verdettoFascia, scattoLuogo, verdettoLuogo, partenzaRiga, tesseraCieloAnteprima, FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
 API.html = html; API.htmlGiorno = htmlGiorno; API.selettore = selettore; API.giorniScelta = giorniScelta;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoLuce = API;
 })(typeof window !== "undefined" ? window : globalThis);

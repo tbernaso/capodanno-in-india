@@ -108,60 +108,11 @@ function htmlInfo(S) {
   return `<div class="mp-pt"><div><b class="mp-co">${esc(gradi(S.P.lat))}, ${esc(gradi(S.P.lon))}</b><small>Orari in ${esc(I.fuso.etichetta)}</small></div>${lk ? `<a class="sim-go" href="${esc(lk)}">Indicazioni</a>` : ""}</div>`
     + `<p class="sim-ora" data-mp-ora><b>${esc(fm(S.m))}</b><span>${esc(mo.luceNome.charAt(0).toUpperCase() + mo.luceNome.slice(1))} · ${esc(solo)}</span></p><p class="mp-om">${esc(om)}</p>${bers}<h4 class="sim-h">Il giorno ${esc(S.d.slice(8) + "/" + S.d.slice(5, 7) + "/" + S.d.slice(0, 4))}</h4>${giorno}<p class="mp-luna">Luna: ${esc(luna)}.</p>`;
 }
-/* ---------- v158 · i posti (mercati, antiquari, negozi, terrazze, punti panoramici, posti per le foto) ----------
-   I dati stanno in posti-dati.js (ricerca su fonti pubbliche, con fonte e affidabilita'). Qui: filtro per categoria, quali stanno nella vista, i giorni di chiusura contro la data scelta e contro i giorni del viaggio. Niente voti. */
-const CAT = { mercato: ["Mercati", "carrello"], antiquario: ["Antiquari", "libro"], negozio: ["Negozi", "sacchetto"], bottega: ["Botteghe", "forbici"], terrazza: ["Terrazze", "tazza"], panoramico: ["Panoramici", "guarda"], foto: ["Foto", "camera"], altro: ["Altro", "stella"] };
-const SETT = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"], SETT_LUNGO = { Dom: "domenica", Lun: "lunedì", Mar: "martedì", Mer: "mercoledì", Gio: "giovedì", Ven: "venerdì", Sab: "sabato" };
-const SING = { mercato: "Mercato", antiquario: "Antiquario", negozio: "Negozio", bottega: "Bottega", terrazza: "Terrazza", panoramico: "Punto panoramico", foto: "Posto per le foto", altro: "Altro" };
-const posti = () => root.POSTI && Array.isArray(root.POSTI.voci) ? root.POSTI.voci : [];
-const postoPerId = id => posti().find(v => v.id === id) || null;
-const giornoSett = d => dataOk(d) ? SETT[new Date(d + "T12:00:00Z").getUTCDay()] : null;
-const ddmm = d => d.slice(8) + "/" + d.slice(5, 7);
-function conteggi() { const o = {}; for (const v of posti()) o[v.categoria] = (o[v.categoria] || 0) + 1; return o; }
-/* i posti che stanno nella cornice (con un po' di margine) e nelle categorie accese, i piu' vicini al centro per primi, al massimo «max» */
-function postiVisibili(S, cats, max) {
-  if (!S || !cats || !cats.length) return []; const set = new Set(cats), k = mondo(S.c.lat, S.c.lon, S.z), m = 22, out = [];
-  for (const v of posti()) { if (!set.has(v.categoria) || !Array.isArray(v.punto)) continue; const q = mondo(v.punto[0], v.punto[1], S.z), x = q.x - k.x + S.w / 2, y = q.y - k.y + S.h / 2; if (x >= -m && x <= S.w + m && y >= -m && y <= S.h + m) out.push({ v, x, y, d: Math.hypot(x - S.w / 2, y - S.h / 2) }); }
-  return out.sort((a, b) => a.d - b.d).slice(0, max || 80);
-}
-function chiusuraGiorno(v, d) {   // il giorno scelto contro i giorni di chiusura della fonte
-  const g = giornoSett(d); if (!g) return { s: "nd", t: "" }; const ch = v.chiuso || [], fo = v.chiuso_forse || [];
-  if (ch.includes(g)) return { s: "chiuso", t: "Secondo la fonte è chiuso di " + SETT_LUNGO[g] + ": il " + ddmm(d) + " è " + SETT_LUNGO[g] + "." };
-  if (fo.includes(g)) return { s: "forse", t: "Forse chiuso di " + SETT_LUNGO[g] + " (le fonti non concordano): il " + ddmm(d) + " è " + SETT_LUNGO[g] + "." };
-  if (!ch.length && !fo.length) return { s: "nd", t: "Giorno di chiusura non noto." };
-  return { s: "ok", t: "Il " + ddmm(d) + " (" + SETT_LUNGO[g] + ") non risulta tra i giorni di chiusura indicati dalla fonte." };
-}
-function chiusureViaggio(v) {   // i giorni del viaggio in cui sei in quella citta' (mattina o sera) e il posto e' chiuso
-  const ch = new Set(v.chiuso || []), fo = new Set(v.chiuso_forse || []), citta = v.luogo_vero || v.citta, out = { chiuso: [], forse: [] }; if (!ch.size && !fo.size || !O || !O.GIORNI) return out;
-  for (const g of O.GIORNI) { if (!(g.mattina === citta || g.sera === citta)) continue; const s = giornoSett(g.d); if (!s) continue; const f = SETT[new Date(g.d + "T12:00:00Z").getUTCDay()]; if (ch.has(f)) out.chiuso.push(g.d); else if (fo.has(f)) out.forse.push(g.d); }
-  return out;
-}
-const elencoGiorni = L => L.map(d => giornoSett(d).toLowerCase() + " " + ddmm(d)).join(", ");
-function htmlPosto(v, S) {
-  if (!v) return ""; const c = CAT[v.categoria] || CAT.altro, M_ = motore(), lk = M_ && M_.linkMappa ? M_.linkMappa(v.punto[0], v.punto[1], 17) : null, ch = chiusuraGiorno(v, S.d), cv = chiusureViaggio(v);
-  const righe = [];
-  if (v.orari && v.orari !== "non so") righe.push(["Orari", v.orari]);
-  if (ch.t) righe.push(["Il " + ddmm(S.d), ch.t]);
-  if (cv.chiuso.length) righe.push(["Nel viaggio", "Secondo la fonte, chiuso nei giorni in cui sei qui: " + elencoGiorni(cv.chiuso) + "."]); if (cv.forse.length) righe.push(["Nel viaggio", "Forse chiuso: " + elencoGiorni(cv.forse) + "."]);
-  if (v.quando) righe.push(["Momento", v.quando + " (secondo la fonte)"]);
-  righe.push(["Accesso", v.accesso]); if (v.costo && v.costo !== "non so") righe.push(["Costo", v.costo]);
-  let luce = ""; if (num(v.azimut) && S.info) { const r = relazioneSole(v.azimut, S.info.sole); luce = `<p class="mp-pl"><b>${esc(TESTO_REL[r])}</b><small>Guardando la scena (verso ${esc(A.puntoCardinale(v.azimut))}, ${Math.round(v.azimut)}°) a quest'ora${/stimat/i.test(v.note || "") ? "; direzione stimata" : ""}.</small></p>`; }
-  const aff = { alta: "Affidabilità alta: più fonti", media: "Affidabilità media: una fonte seria", bassa: "Affidabilità bassa: una sola fonte debole" }[v.affidabilita] || "Affidabilità non nota";
-  return `<section class="mp-card" data-mp-card><div class="mp-ct"><div><span class="mp-cat-e">${esc(SING[v.categoria] || "Posto")}</span><b>${esc(v.nome)}</b><small>${esc(v.zona || v.citta)}</small></div><button type="button" class="mp-x" data-mp-posto-chiudi aria-label="Chiudi la scheda"><svg class="i" aria-hidden="true"><use href="#i-chiudi"/></svg></button></div>`
-    + `<p>${esc(v.cosa_e)}</p>${v.perche && v.perche !== v.cosa_e ? `<p class="mp-pe">${esc(v.perche)}</p>` : ""}${luce}`
-    + `<dl class="mp-dl">${righe.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join("")}</dl>`
-    + (v.avvertenze ? `<p class="mp-av">${esc(v.avvertenze)}</p>` : "") + (/stimat/i.test(v.note || "") && v.note ? `<p class="mp-no">${esc(v.note)}</p>` : "")
-    + `<p class="mp-aff">${esc(aff)}.</p>${lk ? `<a class="sim-go" href="${esc(lk)}">Indicazioni</a>` : ""}<details class="mp-fo"><summary>Fonte</summary><p>${esc(v.fonte)}</p></details></section>`;
-}
-function htmlCategorie() {
-  const n = conteggi(), ch = Object.keys(CAT).filter(k => n[k]); if (!ch.length) return ""; const on = stato ? stato.cats : [], ic = x => `<svg class="i" aria-hidden="true"><use href="#i-${x}"/></svg>`;
-  return `<div class="mp-cats" role="group" aria-label="Posti da mostrare sulla mappa"><span class="mp-lab">Posti</span>${ch.map(k => `<button type="button" data-mp-cat="${k}" aria-pressed="${on.includes(k)}">${ic(CAT[k][1])}${esc(CAT[k][0])} <small>${n[k]}</small></button>`).join("")}</div>`;
-}
 /* ---------- lo stato e la pagina ---------- */
 let stato = null;
 function nuovoStato(ms) {
   const d = O.dataIst(ms), g = O.perData(d), citta = g && g.mattina && O.CITTA[g.mattina] ? g.mattina : "Delhi", c = O.CITTA[citta], fz = fuso(c[0], c[1]);
-  return { c: { lat: c[0], lon: c[1] }, z: 13, P: { lat: c[0], lon: c[1] }, T: null, mira: false, me: null, cats: [], posto: null, d: dataLocale(ms, fz.min), m: oraLocale(ms, fz.min), q: "", ris: [], msg: "", w: 340, h: 340, info: null };
+  return { c: { lat: c[0], lon: c[1] }, z: 13, P: { lat: c[0], lon: c[1] }, T: null, mira: false, me: null, d: dataLocale(ms, fz.min), m: oraLocale(ms, fz.min), q: "", ris: [], msg: "", w: 340, h: 340, info: null };
 }
 const calcola = S => { S.info = dataOk(S.d) ? luceAlPunto(S.P.lat, S.P.lon, S.d, S.m) : null; return S; };
 function html(ms) {
@@ -171,8 +122,8 @@ function html(ms) {
     + `<form class="mp-cerca" data-mp-form role="search" autocomplete="off"><input type="search" class="mp-q" name="q" data-mp-q placeholder="Cerca un posto" aria-label="Cerca un posto o un indirizzo" maxlength="120" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(S.q)}"><button type="submit" class="mp-ok">Cerca</button></form>`
     + `<div class="mp-res" data-mp-res hidden></div><p class="mp-msg" data-mp-msg role="status" aria-live="polite" hidden></p>`
     + `<div class="mp-chips" role="group" aria-label="Vai a"><button type="button" class="mp-gps" data-mp-gps>${ic("posizione")}La mia posizione</button>${chips}</div>`
-    + htmlCategorie() + `<div class="mp-fr" data-mp-mappa role="group" aria-label="Mappa. Trascina per spostarla, tocca per mettere il punto"><div class="mp-pan" data-mp-pan><div class="mp-tl" data-mp-tl></div><div class="mp-ovw" data-mp-ov></div><div class="mp-pinw" data-mp-pins></div></div><div class="mp-attr">© OpenStreetMap</div><div class="mp-zc" role="group" aria-label="Zoom della mappa"><button type="button" data-mp-z="piu" aria-label="Ingrandisci">${ic("piu")}</button><button type="button" data-mp-z="meno" aria-label="Riduci">${ic("meno")}</button></div></div>`
-    + `<div data-mp-posto>${S.posto ? htmlPosto(postoPerId(S.posto), S) : ""}</div>` + `<p class="sim-nd" data-mp-offline hidden>Lo sfondo della mappa non si carica (serve internet). Il Sole e la luce si calcolano lo stesso.</p>`
+    + `<div class="mp-fr" data-mp-mappa role="group" aria-label="Mappa. Trascina per spostarla, tocca per mettere il punto"><div class="mp-pan" data-mp-pan><div class="mp-tl" data-mp-tl></div><div class="mp-ovw" data-mp-ov></div></div><div class="mp-attr">© OpenStreetMap</div><div class="mp-zc" role="group" aria-label="Zoom della mappa"><button type="button" data-mp-z="piu" aria-label="Ingrandisci">${ic("piu")}</button><button type="button" data-mp-z="meno" aria-label="Riduci">${ic("meno")}</button></div></div>`
+    + `<p class="sim-nd" data-mp-offline hidden>Lo sfondo della mappa non si carica (serve internet). Il Sole e la luce si calcolano lo stesso.</p>`
     + `<div class="mp-az"><button type="button" data-mp-centro>Punto al centro</button><button type="button" data-mp-mira aria-pressed="${S.mira}">${S.T ? "Togli il bersaglio" : S.mira ? "Tocca la mappa…" : "Guardo verso…"}</button><button type="button" data-mp-torna>Torna al punto</button></div>`
     + `<div class="sim-ctrl mp-ctrl"><div class="mp-data"><button type="button" data-mp-g="-1" aria-label="Giorno prima">‹</button><input type="date" data-mp-data aria-label="Giorno" value="${esc(S.d)}" min="2000-01-01" max="2100-12-31"><button type="button" data-mp-g="1" aria-label="Giorno dopo">›</button><button type="button" data-mp-oggi>Oggi</button></div>`
     + `<input type="range" class="sim-r" data-mp-ora-r min="0" max="1435" step="${PASSO}" value="${S.m}" aria-label="Ora" aria-valuetext="${esc(fm(S.m))}"><div class="sim-btns"><button type="button" data-mp-passo="-60">−1 h</button><button type="button" data-mp-passo="60">+1 h</button><button type="button" data-mp-ev="alba">Alba</button><button type="button" data-mp-ev="tramonto">Tramonto</button><button type="button" data-mp-ev="adesso">Adesso</button></div></div>`
@@ -187,20 +138,14 @@ function disegnaTessere() {
   for (const t of need) { keep.add(t.key); let n = esistenti.get(t.key); if (!n) { n = doc.createElement("img"); n.className = "mp-t"; n.alt = ""; n.draggable = false; n.decoding = "async"; n.dataset.k = t.key; n.src = t.url; lay.appendChild(n); } n.style.left = t.left + "px"; n.style.top = t.top + "px"; }
   for (const [k, n] of esistenti) if (!keep.has(k)) n.remove();
 }
-function disegnaPins() {
-  const s = sez(); if (!s || !stato) return; const w = s.querySelector("[data-mp-pins]"); if (!w) return;
-  w.innerHTML = postiVisibili(stato, stato.cats, 80).map(({ v, x, y }) => `<button type="button" class="mp-pin" data-mp-pin="${esc(v.id)}" style="left:${Math.round(x * 10) / 10}px;top:${Math.round(y * 10) / 10}px" aria-pressed="${stato.posto === v.id}" aria-label="${esc(v.nome + ", " + (CAT[v.categoria] || CAT.altro)[0].toLowerCase())}"><svg class="i" aria-hidden="true"><use href="#i-${(CAT[v.categoria] || CAT.altro)[1]}"/></svg></button>`).join("");
-}
-function disegnaPosto() { const s = sez(); if (!s || !stato) return; const b = s.querySelector("[data-mp-posto]"); if (b) b.innerHTML = stato.posto ? htmlPosto(postoPerId(stato.posto), stato) : ""; }
-function disegnaOverlay() { const s = sez(); if (!s || !stato) return; calcola(stato); s.querySelector("[data-mp-ov]").innerHTML = svgOverlay(stato, stato.w, stato.h); disegnaPins(); }
-function disegnaInfo() { const s = sez(); if (!s || !stato) return; calcola(stato); s.querySelector("[data-mp-info]").innerHTML = htmlInfo(stato); disegnaPosto(); }
+function disegnaOverlay() { const s = sez(); if (!s || !stato) return; calcola(stato); s.querySelector("[data-mp-ov]").innerHTML = svgOverlay(stato, stato.w, stato.h); }
+function disegnaInfo() { const s = sez(); if (!s || !stato) return; calcola(stato); s.querySelector("[data-mp-info]").innerHTML = htmlInfo(stato); }
 function sincronizza() {
   const s = sez(); if (!s || !stato) return; const r = s.querySelector("[data-mp-ora-r]"), d = s.querySelector("[data-mp-data]"), mi = s.querySelector("[data-mp-mira]"), msg = s.querySelector("[data-mp-msg]");
   if (r) { r.value = String(stato.m); r.setAttribute("aria-valuetext", fm(stato.m)); } if (d && d.value !== stato.d) d.value = stato.d;
   if (mi) { mi.setAttribute("aria-pressed", String(stato.mira)); mi.textContent = stato.T ? "Togli il bersaglio" : stato.mira ? "Tocca la mappa…" : "Guardo verso…"; }
   if (msg) { msg.hidden = !stato.msg; msg.textContent = stato.msg || ""; }
   const rs = s.querySelector("[data-mp-res]"); if (rs) { rs.hidden = !stato.ris.length; rs.innerHTML = stato.ris.map((x, i) => `<button type="button" data-mp-r="${i}"><b>${esc(x.nome)}</b><small>${esc(x.dettaglio)}</small></button>`).join(""); }
-  s.querySelectorAll("[data-mp-cat]").forEach(b => b.setAttribute("aria-pressed", String(stato.cats.includes(b.dataset.mpCat))));
   const zp = s.querySelector('[data-mp-z="piu"]'), zm = s.querySelector('[data-mp-z="meno"]'); if (zp) zp.disabled = stato.z >= ZMAX; if (zm) zm.disabled = stato.z <= ZMIN;
 }
 function tutto() { disegnaTessere(); disegnaOverlay(); disegnaInfo(); sincronizza(); }
@@ -210,12 +155,6 @@ function ridisegna(el) {
 function vai(lat, lon, z, nome) { if (!coordOk(lat, lon)) return; stato.c = { lat, lon }; stato.P = { lat, lon }; if (z) stato.z = clamp(Math.round(z), ZMIN, ZMAX); stato.T = null; stato.mira = false; stato.ris = []; stato.msg = nome ? "" : ""; stato.nome = nome || ""; const fz = fuso(lat, lon); void fz; tutto(); }
 function zoomA(z2, dst) {   // cambia zoom tenendo fermo il punto sotto dst (di default il centro)
   z2 = clamp(Math.round(z2), ZMIN, ZMAX); if (z2 === stato.z) return; const d = dst || { x: stato.w / 2, y: stato.h / 2 }, G = geoSotto(stato.c, stato.z, d, stato.w, stato.h); stato.c = centroTenendo(G, z2, d, stato.w, stato.h); stato.z = z2; disegnaTessere(); disegnaOverlay(); sincronizza();
-}
-function scegliPosto(id) {   // tocco su un segnaposto: apre la scheda e porta il punto li' (cosi' la luce, le alba e il Sole si leggono per quel posto); di nuovo = chiude
-  const v = postoPerId(id); if (!v) return; if (stato.posto === id) stato.posto = null; else { stato.posto = id; stato.P = { lat: v.punto[0], lon: v.punto[1] }; stato.T = null; stato.mira = false; } disegnaOverlay(); disegnaInfo(); sincronizza();
-}
-function apriPosto(id) {   // da fuori (la simulazione di un luogo): la mappa si apre su quel posto, a zoom 17, con la sua categoria accesa
-  const v = postoPerId(id); if (!v) return false; if (!stato) stato = nuovoStato(Date.now()); stato.c = { lat: v.punto[0], lon: v.punto[1] }; stato.P = { lat: v.punto[0], lon: v.punto[1] }; stato.z = 17; stato.T = null; stato.mira = false; stato.posto = id; if (!stato.cats.includes(v.categoria)) stato.cats.push(v.categoria); stato.ris = []; return true;
 }
 function mettiPunto(p) { const G = geoSotto(stato.c, stato.z, p, stato.w, stato.h); if (!coordOk(G.lat, G.lon)) return; if (stato.mira) { stato.T = { lat: +G.lat.toFixed(6), lon: +G.lon.toFixed(6) }; stato.mira = false; } else { stato.P = { lat: +G.lat.toFixed(6), lon: +G.lon.toFixed(6) }; } disegnaOverlay(); disegnaInfo(); sincronizza(); }
 let ultimaRicerca = 0, ctl = null;
@@ -238,7 +177,7 @@ function collega(el) {
   el.addEventListener("pointerdown", e => {
     const box = e.target.closest && e.target.closest("[data-mp-mappa]"); if (!box || !stato || e.target.closest(".mp-zc")) return; radice = el; try { box.setPointerCapture(e.pointerId); } catch {}
     pt.set(e.pointerId, locale(box, e));
-    if (pt.size === 1) { const pn = e.target.closest && e.target.closest("[data-mp-pin]"); g = { tipo: "pan", box, p0: locale(box, e), mosso: false, dx: 0, dy: 0, pin: pn ? pn.dataset.mpPin : null }; }
+    if (pt.size === 1) { g = { tipo: "pan", box, p0: locale(box, e), mosso: false, dx: 0, dy: 0 }; }
     else if (pt.size === 2) { const [a, b] = [...pt.values()]; g = { tipo: "pinch", box, a0: a, b0: b, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d0: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)), s: 1, m1: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, mosso: true }; }
   });
   el.addEventListener("pointermove", e => {
@@ -253,7 +192,6 @@ function collega(el) {
     }
     if (pt.size) return; g = null;
     if (gg.mosso) { if (w) w.style.transform = ""; stato.c = centroDopoPan(stato.c, stato.z, gg.dx, gg.dy); disegnaTessere(); disegnaOverlay(); return; }
-    if (gg.pin) { scegliPosto(gg.pin); return; }   // tocco su un segnaposto: non e' un punto sulla mappa
     const p = locale(gg.box, e), t = Date.now();   // tocco: doppio = ingrandisce; singolo = mette il punto (o il bersaglio)
     if (t - ultimoTap < 320 && Math.hypot(p.x - ux, p.y - uy) < 30) { ultimoTap = 0; if (prima) { stato.P = prima.P; stato.T = prima.T; stato.mira = prima.mira; prima = null; } zoomA(stato.z + 1, p); disegnaInfo(); sincronizza(); return; }   // il secondo tocco di un doppio tocco ingrandisce e rimette il punto com'era prima del primo
     ultimoTap = t; ux = p.x; uy = p.y; prima = { P: { ...stato.P }, T: stato.T ? { ...stato.T } : null, mira: stato.mira }; mettiPunto(p);
@@ -264,8 +202,6 @@ function collega(el) {
   el.addEventListener("change", e => { const t = e.target; if (!t || !t.matches || !stato || !t.matches("[data-mp-data]")) return; if (dataOk(t.value)) { stato.d = t.value; disegnaOverlay(); disegnaInfo(); } else { t.value = stato.d; stato.msg = "Data non valida (dal 2000 al 2100)."; sincronizza(); } });
   el.addEventListener("click", e => {
     const t = e.target; if (!t || !t.closest || !stato) return; const b = n => t.closest(n); if (!b("[data-mp]")) return; let x;
-    if ((x = b("[data-mp-cat]"))) { const k = x.dataset.mpCat, i = stato.cats.indexOf(k); if (i >= 0) stato.cats.splice(i, 1); else stato.cats.push(k); if (stato.posto) { const v = postoPerId(stato.posto); if (v && !stato.cats.includes(v.categoria)) stato.posto = null; } disegnaPins(); disegnaPosto(); sincronizza(); return; }
-    if (b("[data-mp-posto-chiudi]")) { stato.posto = null; disegnaPins(); disegnaPosto(); return; }
     if ((x = b("[data-mp-z]"))) { zoomA(stato.z + (x.dataset.mpZ === "piu" ? 1 : -1)); return; }
     if ((x = b("[data-mp-vai]"))) { const c = O.CITTA[x.dataset.mpVai]; if (c) vai(c[0], c[1], 13, x.dataset.mpVai); return; }
     if ((x = b("[data-mp-r]"))) { const r = stato.ris[Number(x.dataset.mpR)]; if (r) vai(r.lat, r.lon, r.z, r.nome); return; }
@@ -281,7 +217,7 @@ function collega(el) {
   el.addEventListener("error", e => { const t = e.target; if (t && t.classList && t.classList.contains("mp-t")) { const n = radice && radice.querySelector("[data-mp-offline]"); if (n) n.hidden = false; } }, true);
   el.addEventListener("load", e => { const t = e.target; if (t && t.classList && t.classList.contains("mp-t")) { const n = radice && radice.querySelector("[data-mp-offline]"); if (n) n.hidden = true; } }, true);
 }
-const API = { CAT, conteggi, postiVisibili, chiusuraGiorno, chiusureViaggio, htmlPosto, giornoSett, scegliPosto, apriPosto, TILE, ZMIN, ZMAX, PASSO, mondo, daMondo, geoSotto, centroTenendo, centroDopoPan, tessere, metriPerPixel, scalaMetri, distanza, rotta, fmtDist, raggio, fuso, dataLocale, oraLocale, dataOk, sposta, luceAlPunto, relazioneSole, TESTO_REL, urlRicerca, zoomDaRango, leggiRisultati, svgOverlay, htmlInfo, html, ridisegna, collega,
+const API = { TILE, ZMIN, ZMAX, PASSO, mondo, daMondo, geoSotto, centroTenendo, centroDopoPan, tessere, metriPerPixel, scalaMetri, distanza, rotta, fmtDist, raggio, fuso, dataLocale, oraLocale, dataOk, sposta, luceAlPunto, relazioneSole, TESTO_REL, urlRicerca, zoomDaRango, leggiRisultati, svgOverlay, htmlInfo, html, ridisegna, collega,
   stato: () => stato ? JSON.parse(JSON.stringify(stato)) : null, imposta: o => { if (!stato) stato = nuovoStato(Date.now()); Object.assign(stato, o); }, azzera: () => { stato = null; } };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.MappaLibera = API;
 })(typeof window !== "undefined" ? window : globalThis);

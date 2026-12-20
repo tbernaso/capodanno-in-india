@@ -209,7 +209,7 @@ function luogoHtml(l) {
     <button type="button" class="lg-ck" data-visto="${esc(l.id)}" role="checkbox" aria-checked="${v}" aria-label="Visto: ${esc(l.nome)}"><i>${ic("spunta", "g")}</i></button>
     <details class="lg-det"><summary><span class="lg-s"><span class="lg-o lg-o-${esc(l.origine)}">${esc(org)}</span>${l.durata ? `<span class="lg-d">${ic("orologio", "g")}${esc(l.durata)}</span>` : ""}<span data-ricchip>${chipRicordo(l.id)}</span></span><span class="lg-n">${esc(l.nome)}</span><span class="lg-u">${esc(l.uno)}</span><span class="ico" aria-hidden="true"></span></summary>
     <div class="lg-c"><div class="lg-ric" data-ric>${ricordoLuogoHtml(l)}</div><p class="lg-p">${esc(l.perche)}</p><p class="lbl">Da sapere</p><ul>${sap}</ul>${praticoHtml(l)}${curiositaHtml(l)}${gg ? `<p class="lbl">Nel programma</p><div class="lg-gs">${gg}</div>` : ""}
-    ${mappaLuogo(l)}
+    ${window.Posti ? Posti.htmlVicini(l.id, ic) : ""}${mappaLuogo(l)}
     ${l.verifica ? `<p class="lg-v">${ic("avviso", "g")}<span>Da verificare: ${esc(l.verifica.length > 70 ? corto(l.verifica, 60) : l.verifica)}${l.verifica.length > 70 ? " " + piuBtn("Da verificare", paragrafi(l.verifica), "Leggi") : ""}</span></p>` : ""}</div></details></div>`;
 }
 const LG_ETI = { delhi: "Delhi", jaisalmer: "Jaisalmer", jodhpur: "Jodhpur · Udaipur", jaipur: "Jaipur · Agra", varanasi: "Varanasi" };
@@ -224,13 +224,13 @@ function creditiHtml(g) {
 function luoghiCorpo(sel) {
   const G = window.GUIDA || {}, ix = P.tappe.findIndex(t => t.id === sel), t = P.tappe[ix], g = G[t.id];
   const avv = g && window.UIKit && UIKit.infoBtn ? UIKit.infoBtn("Come leggere le schede", g.avviso.replace(/\.\s+(?=[«A-ZÀ-Ý])/g, ".\n").split("\n")) : "";   // niente lookbehind: su iPhone piu' vecchi non si carica
-  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}${avv}</div>`;
+  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}${window.Posti && Posti.nPosti(t.id) ? `<button type="button" class="cap-pst" data-posti-vai="${esc(t.id)}">${ic("sacchetto")}${Posti.nPosti(t.id)} posti da conoscere</button>` : ""}${avv}</div>`;
   let corpo;
   if (!g) corpo = `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
   else {
     const sez = LIVELLI.map(([k, nome]) => { const l = g.luoghi.filter(x => x.livello === k); return l.length ? `<h3 class="cap-s">${nome} <span>${l.length}</span></h3>${l.map(luogoHtml).join("")}` : ""; }).join("");
     corpo = `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
-      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${sez}</section>`;
+      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${sez}${window.Posti ? Posti.htmlTappa(t.id, ic) : ""}</section>`;
   }
   const nx = P.tappe[ix + 1], prossima = nx ? `<button type="button" class="btn s lg-next" data-lgt="${esc(nx.id)}">Prossima tappa: ${esc(LG_ETI[nx.id] || nx.nome)}</button>` : "";
   return corpo + prossima + creditiHtml(g);
@@ -260,9 +260,17 @@ function cambiaTappaLuoghi(id, avanti) {
 function agganciaLuoghi(r) {
   r.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   r.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
+  r.querySelectorAll("[data-posto-vai]").forEach(b => b.addEventListener("click", () => vaiAPosto(b.dataset.postoVai)));   // v160: dal luogo al posto vicino
+  r.querySelectorAll("[data-luogo-vai]").forEach(b => b.addEventListener("click", () => vaiALuogoGuida(b.dataset.luogoVai)));   // e dal posto al luogo
+  r.querySelectorAll("[data-posti-vai]").forEach(b => b.addEventListener("click", () => vaiASezionePosti(b.dataset.postiVai)));
   r.querySelectorAll(".lg-next[data-lgt]").forEach(b => b.addEventListener("click", () => cambiaTappaLuoghi(b.dataset.lgt, true)));
   r.querySelectorAll(".lg-det").forEach(d => d.addEventListener("toggle", () => { if (d.open) caricaCarosello(d); }));   // le foto intere si caricano solo quando la scheda si apre (e, nel carosello, solo quella visibile e le vicine)
 }
+/* v160 · i posti sono guida del viaggio: dal luogo si va al posto vicino (si apre la sua scheda), dal posto al luogo, dalla testata alla sezione */
+function evidenzia(el) { if (!el || reduce.matches) return; el.classList.remove("evid"); void el.offsetWidth; el.classList.add("evid"); setTimeout(() => el.classList.remove("evid"), 1600); }
+function vaiAPosto(id) { const d = document.getElementById("pst-" + id); if (!d) return; d.open = true; d.scrollIntoView({ block: "center", behavior: reduce.matches ? "auto" : "smooth" }); evidenzia(d); }
+function vaiALuogoGuida(id) { const el = document.getElementById(id), dt = el && el.querySelector(".lg-det"); if (!el) return; if (dt) { dt.open = true; caricaCarosello(dt); } el.scrollIntoView({ block: "start", behavior: reduce.matches ? "auto" : "smooth" }); evidenzia(el); }
+function vaiASezionePosti(tappa) { const s = document.getElementById("posti-" + tappa); if (s) s.scrollIntoView({ block: "start", behavior: reduce.matches ? "auto" : "smooth" }); }
 /* aggiorna le spunte e i conteggi senza ridisegnare (le schede aperte restano aperte) */
 function aggiornaVisti() {
   aggiornaRicordiLuoghi(); aggiornaChiusi();

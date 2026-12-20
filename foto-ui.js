@@ -123,8 +123,8 @@ function avvia() {
     if (gpsStato === "cerco") return; gpsStato = "cerco";
     try {
       nav.geolocation.getCurrentPosition(
-        p => { const q = { lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5), acc: p.coords.accuracy }; if (F.gpsValido(q)) { gps = q; gpsStato = "ok"; } else { gps = null; gpsStato = "fuori"; } if (sim) aggiornaFig(true); if (modo === "scatto") disegna(); },
-        () => { gpsStato = "no"; if (sim) aggiornaFig(true); if (modo === "scatto") disegna(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+        p => { const q = { lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5), acc: p.coords.accuracy }; if (F.gpsValido(q)) { gps = q; gpsStato = "ok"; } else { gps = null; gpsStato = "fuori"; } if (sim) aggiornaFig(true); if (modo === "luoghi") aggiornaLuoghi(); if (modo === "scatto") disegna(); },
+        () => { gpsStato = "no"; if (sim) aggiornaFig(true); if (modo === "luoghi") aggiornaLuoghi(); if (modo === "scatto") disegna(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
     } catch { gpsStato = "no"; }
   }
   /* v131: «Dove scattare» (pagina Giorno) segue l'orologio: il riepilogo da chiuso e il segno «Adesso» nell'elenco; cambia solo se qualcosa e' cambiato */
@@ -144,9 +144,13 @@ function avvia() {
     const nuovo = F.htmlDashboard(Date.now(), F.giornoScelto(Date.now(), null), v !== "tommaso" ? (v === "android" ? "android" : true) : false);
     if (nuovo) { const tmp = doc.createElement("template"); tmp.innerHTML = nuovo; const n = tmp.content.firstElementChild; if (n && n.textContent !== db.textContent) db.replaceWith(n); }
   }
+  function aggiornaLuoghi() {   // v159: la dashboard di «Luoghi» segue l'orologio (e la posizione, se l'hai data): si rifa solo se il testo e' cambiato, con una dissolvenza leggera
+    const db = el && el.querySelector("[data-lu-db]"); if (!db || sim) return; const v = versione(chiMem());
+    const nuovo = F.htmlDashLuoghi(Date.now(), v !== "tommaso" ? (v === "android" ? "android" : true) : false, I, gps, gpsStato);
+    if (nuovo) { const tmp = doc.createElement("template"); tmp.innerHTML = nuovo; const n = tmp.content.firstElementChild; if (n && n.textContent !== db.textContent) { db.replaceWith(n); if (movOk() && n.animate) n.animate([{ opacity: .5 }, { opacity: 1 }], { duration: 280, easing: EASE }); } }
+  }
   function aggiornaDove() {
-    aggiornaDash();
-    if (db) { const nuovo = F.htmlDashboard(Date.now(), F.giornoScelto(Date.now(), null), versione(chiMem()) !== "tommaso" ? (versione(chiMem()) === "android" ? "android" : true) : false); if (nuovo) { const tmp = doc.createElement("template"); tmp.innerHTML = nuovo; const n = tmp.content.firstElementChild; if (n && n.textContent !== db.textContent) { db.replaceWith(n); } } }
+    aggiornaDash();   // v160: la dashboard si aggiorna qui; la riga che c'era dopo usava «db», una variabile che in questa funzione non esiste (errore ogni 15 secondi, e la lista «Dove scattare» non si aggiornava)
     const ul = el && el.querySelector("[data-dv-lista]"), sint = el && el.querySelector("[data-dv-sint]"); if (!ul || !sint) return;
     const t = Date.now(), d = F.giornoScelto(t, sel), cur = el.querySelector(".fl-sel [aria-selected=true]");
     if (cur && cur.dataset.fl && cur.dataset.fl !== d) { disegna(); return; }   // passata la mezzanotte (e non hai scelto un giorno a mano) la pagina intera passa al giorno nuovo: mai due giorni insieme
@@ -179,7 +183,6 @@ function avvia() {
       const sa = t.closest("[data-sim]"); if (sa) { sim = { id: sa.dataset.sim, g: sa.dataset.simG, m: undefined, y: el.scrollTop, v: "pianta", pv: null, nuova: true, zoomDiario: root.MappaZoom ? root.MappaZoom.stato() : null }; if (F.haMappaSim(sim.id, rete())) chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
       if (sim) {
         if (t.closest("[data-sim-chiudi]")) { const y = sim.y; rilascia(); sim = null; disegna(false); el.scrollTop = y || 0; return; }
-        const sq = t.closest("[data-sim-posto]"); if (sq && root.MappaLibera) { const id = sq.dataset.simPosto; rilascia(); sim = null; modo = "mappa"; root.MappaLibera.apriPosto(id); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v158: dal luogo al posto vicino, sulla mappa
         const sv = t.closest("[data-sim-scatto]"); if (sv) { const mm = simM(); rilascia(); sim = null; modo = "scatto"; luogo = sv.dataset.sl; giornoS = sv.dataset.sg; ora = mm; cosa = { ...cosa, mon: sv.dataset.sid || undefined }; if (sv.dataset.ss) cosa = { ...cosa, man: undefined, scenario: sv.dataset.ss, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
         const vi = t.closest("[data-sim-vista]"); if (vi) { if (vi.dataset.simVista === "3d" && !F.ha3D(sim.id)) return; sim.m = simM(); sim.v = vi.dataset.simVista === "3d" ? "3d" : "pianta"; disegna(false); return; }
         const gi = t.closest("[data-sim-gira]"); if (gi) { sim.yaw = ((sim.yaw === undefined ? 180 : sim.yaw) + Number(gi.dataset.simGira) + 360) % 360; disegna3d(); return; }
@@ -200,6 +203,7 @@ function avvia() {
       const dba = t.closest("[data-db-acc]"); if (dba) {   // v137: apre l'accordion giusto e ci scorre
         const k = dba.dataset.dbAcc, det = el.querySelector('details[data-acc="' + k + '"]'); if (det) { if (!det.open) { const s = det.querySelector("summary"); if (s) s.click(); } try { det.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} } return; }
       const g = t.closest("[data-fl]"); if (g) { sel = g.dataset.fl; luogo = null; if (modo === "scatto" && ora === null) ora = F.oraAttuale(); disegna(true); return; }   // un altro giorno: il luogo torna quello del giorno, l'ora resta
+      const lg = t.closest("[data-lu-gps]"); if (lg) { lg.setAttribute("aria-busy", "true"); lg.classList.add("cerca"); chiediGps(); return; }   // v159: le distanze dalla tua posizione solo se le chiedi
       const dt = t.closest("[data-dvt]"); if (dt) { apriLuogo(dt); return; }   // v142: la scheda del luogo si apre e si chiude
       const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); cosa = { ...cosa, mon: dv.dataset.dvId || undefined }; if (dv.dataset.dvS) cosa = { ...cosa, man: undefined, scenario: dv.dataset.dvS, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
       const bu = t.closest("[data-fs-bussola]"); if (bu) { if (bus.stato === "ok" || bus.stato === "cerco") bussolaOff(); else bussolaOn(); return; }   // v126
@@ -269,7 +273,7 @@ function avvia() {
     el.addEventListener("pointercancel", () => { ferma(); if (dr) dr.b.classList.remove("trascina"); dr = null; });
     /* v124: il conto alla rovescia si aggiorna da solo ogni 15 secondi (solo quella riga, mai la pagina: il dito sulla barra non si perde) */
     const giro = root.setInterval(() => {
-      if (!el || !el.isConnected || doc.hidden) return; if (modo === "giorno") { aggiornaDove(); return; } if (modo !== "scatto") return; const w = el.querySelector("[data-fs-tra-w]"); if (!w) return;
+      if (!el || !el.isConnected || doc.hidden) return; if (modo === "giorno") { aggiornaDove(); return; } if (modo === "luoghi") { aggiornaLuoghi(); return; } if (modo !== "scatto") return; const w = el.querySelector("[data-fs-tra-w]"); if (!w) return;
       const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps), h = F.htmlTra(Date.now(), l, gps); if (w.innerHTML !== h) w.innerHTML = h;
       const ad = el.querySelector("[data-fs-adesso]"); if (ad) ad.setAttribute("aria-pressed", String(F.adessoVale(Date.now(), d, l, ora, gps)));   // v125: passati 5 minuti si spegne da solo
     }, 15000); if (giro && giro.unref) giro.unref();
