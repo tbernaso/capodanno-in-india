@@ -39,7 +39,7 @@ function pulisciMappa(m) {
     const L = loc(p.punto, C), d = Math.hypot(L[0], L[1]); if (d > R * 1.1) { av.push(et + ": a " + f0(d) + " m, fuori dal raggio " + R + " m (scartato)"); return; }
     if (num(p.distanza_m) && Math.abs(p.distanza_m - d) > Math.max(25, d * 0.15)) av.push(et + ": distanza dichiarata " + p.distanza_m + " m, calcolata " + f0(d) + " m");
     const az = (azDa(L[0], L[1]) + 180) % 360; if (num(p.azimut_verso_monumento) && Math.min(Math.abs(p.azimut_verso_monumento - az), 360 - Math.abs(p.azimut_verso_monumento - az)) > 25) av.push(et + ": azimut dichiarato " + p.azimut_verso_monumento + "°, calcolato " + f0(az) + "°");
-    pv.push({ nome: String(p.nome), punto: p.punto, cosa_si_vede: p.cosa_si_vede || null, accesso: ACCESSI.includes(p.accesso) ? p.accesso : "non so", luce: p.luce || null, fonte: p.fonte || null });
+    pv.push({ nome: String(p.nome), punto: p.punto, cosa_si_vede: p.cosa_si_vede || null, accesso: ACCESSI.includes(p.accesso) ? p.accesso : "non so", luce: p.luce || null, fonte: p.fonte || null, note: p.note || null });
   });
   if (!(strade.length + edifici.length + acqua.length + verde.length)) er.push(id + ": nessun elemento disegnabile");
   if (strade.length + edifici.length > 400) av.push(id + ": " + (strade.length + edifici.length) + " strade+edifici: il file e' pesante");
@@ -82,32 +82,45 @@ function raggiVista(mp, corpi) {
   let e = 0; for (const c of corpi || []) { for (const p of c.base || []) e = Math.max(e, Math.hypot(p[0], p[1])); if (c.centro) e = Math.max(e, Math.hypot(c.centro[0], c.centro[1]) + (c.raggio || 0)); }
   const mon = clamp(Math.max(60, e * 1.12), 40, mp.R), zona = clamp(Math.max(mon * 1.8, 220), mon * 1.2, mp.R), area = Math.max(mp.R, zona); return { mon, zona, area, monumento: e };
 }
-/* ---------- la mappa in SVG ---------- */
+/* ---------- la mappa in SVG ----------
+   v156: il disegno copre SEMPRE tutta l'area (raggio_m) e sta dentro la cornice con zoom del Diario (mappa-zoom.js): lo zoom e' una trasformazione CSS.
+   Per questo spessori e testi sono in «px dello schermo»: calc(Npx * var(--u) / var(--z)), dove --u = metri per px a zoom 1 e --z lo mette lo zoom; i segnaposto stanno in un gruppo «dcd» che si rimpicciolisce di 1/z. */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const P2 = p => (Math.round(p[0] * 10) / 10) + "," + (Math.round(-p[1] * 10) / 10), path = (P, chiuso) => "M" + P.map(P2).join("L") + (chiuso ? "Z" : "");
+const COL_FACCIA = { frontale: "#FF7A00", trequarti: "#F2B35C", radente: "#F6DDAA", ombra: "#6B6760", basso: "#CFC9BA", buio: "#1B1B1B" };
 function svg(mp, corpi, sole, opz) {
-  opz = opz || {}; const RV = raggiVista(mp, corpi), zm = RV[opz.zm] ? opz.zm : "zona", R = RV[zm], k = 2 * R / 340, su = sole && sole.alt > 2, W = 2 * R;
-  const sty = (px, extra) => `stroke-width="${px}" vector-effect="non-scaling-stroke" ${extra || ""}`; let g = "";
-  g += `<rect x="${-R}" y="${-R}" width="${W}" height="${W}" fill="${COL.terra}"/>`;
+  opz = opz || {}; const R = mp.R, W = 2 * R, U = W / 340, su = sole && sole.alt > 2, v = n => (n * U).toFixed(2);
+  const lw = n => `calc(${n}px * var(--u, 1) / var(--z, 1))`, st = (n, extra) => `style="stroke-width:${lw(n)}${extra ? ";" + extra : ""}"`; let g = "";
+  if (opz.sfondo !== false) g += `<rect x="${-R}" y="${-R}" width="${W}" height="${W}" fill="${COL.terra}"/>`;
   g += `<g>${mp.verde.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.verde}"/>`).join("")}${mp.acqua.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.acqua}"/>`).join("")}</g>`;
-  g += `<g>${mp.edifici.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.edificio}" stroke="${COL.edificioBordo}" ${sty(.8)}/>`).join("")}</g>`;
-  const strade = mp.strade.map(s => ({ s, t: TIPI[s.tipo] || TIPI.strada })); g += `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${strade.map(({ s, t }) => `<path d="${path(s.pts)}" stroke="${COL.stradaBordo}" ${sty(t.px + 1.6)}/>`).join("")}${strade.map(({ s, t }) => `<path d="${path(s.pts)}" stroke="${COL.strada}" ${sty(t.px)}/>`).join("")}</g>`;
-  if (R > 100) { const nom = strade.filter(({ s }) => s.nome).map(({ s }) => { let L = 0; for (let i = 1; i < s.pts.length; i++) L += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]); return { s, L }; }).sort((a, b) => b.L - a.L).slice(0, 5); g += nom.map(({ s }) => { const m = s.pts[Math.floor(s.pts.length / 2)]; return Math.abs(m[0]) < R * .9 && Math.abs(m[1]) < R * .9 ? `<text x="${m[0].toFixed(1)}" y="${(-m[1]).toFixed(1)}" font-size="${(9 * k).toFixed(2)}" text-anchor="middle" class="sim-mt">${esc(s.nome)}</text>` : ""; }).join(""); }
-  let sh = ""; if (su) { for (const e of mp.edifici) if (e.height) for (const q of ombraForma({ forma: "prisma", base: e.pts, z0: 0, z1: e.height }, sole)) sh += `<path d="${path(q, 1)}"/>`; for (const c of corpi) for (const q of ombraForma(c, sole)) sh += `<path d="${path(q, 1)}"/>`; }
+  g += `<g>${mp.edifici.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.edificio}" stroke="${COL.edificioBordo}" ${st(.8)}/>`).join("")}</g>`;
+  const strade = mp.strade.map(s => ({ s, t: TIPI[s.tipo] || TIPI.strada })); g += `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${strade.map(({ s, t }) => `<path d="${path(s.pts)}" stroke="${COL.stradaBordo}" ${st(t.px + 1.6)}/>`).join("")}${strade.map(({ s, t }) => `<path d="${path(s.pts)}" stroke="${COL.strada}" ${st(t.px)}/>`).join("")}</g>`;
+  const nom = strade.filter(({ s }) => s.nome).map(({ s }) => { let L = 0; for (let i = 1; i < s.pts.length; i++) L += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]); return { s, L }; }).sort((a, b) => b.L - a.L).slice(0, 6);
+  g += nom.map(({ s }) => { const m = s.pts[Math.floor(s.pts.length / 2)]; return Math.abs(m[0]) < R * .92 && Math.abs(m[1]) < R * .92 ? `<text x="${m[0].toFixed(1)}" y="${(-m[1]).toFixed(1)}" text-anchor="middle" class="sim-mt">${esc(s.nome)}</text>` : ""; }).join("");
+  let sh = ""; if (su) { for (const e of mp.edifici) if (e.height) for (const q of ombraForma({ forma: "prisma", base: e.pts, z0: 0, z1: e.height }, sole)) sh += `<path d="${path(q, 1)}"/>`; for (const c of corpi || []) for (const q of ombraForma(c, sole)) sh += `<path d="${path(q, 1)}"/>`; }
   if (sh) g += `<g fill="${COL.ombra}" opacity=".36">${sh}</g>`;
   const ord = (corpi || []).slice().sort((a, b) => a.z1 - b.z1); let cg = "", lg = "";
   for (const c of ord) { const fill = c.stimato ? COL.stima : (c.z0 === 0 ? COL.base : COL.corpo);
-    if (c.base) cg += `<path d="${path(c.base, 1)}" fill="${fill}" stroke="${COL.edificioBordo}" ${sty(.8)}/>`; else if (c.centro && c.raggio) cg += `<circle cx="${c.centro[0].toFixed(1)}" cy="${(-c.centro[1]).toFixed(1)}" r="${c.raggio.toFixed(1)}" fill="${fill}" stroke="${COL.edificioBordo}" ${sty(.8)}/>`;
-    const L = latiInLuce(c, sole); if (L) for (let i = 0; i < L.length; i++) { const a = c.base[i], b = c.base[(i + 1) % c.base.length]; lg += `<path d="M${P2(a)}L${P2(b)}" stroke="${L[i] ? COL.luce : COL.ombraLato}" ${sty(L[i] ? 3 : 1.6)} stroke-linecap="round" fill="none"/>`; } }
+    if (c.base) cg += `<path d="${path(c.base, 1)}" fill="${fill}" stroke="${COL.edificioBordo}" ${st(.8)}/>`; else if (c.centro && c.raggio) cg += `<circle cx="${c.centro[0].toFixed(1)}" cy="${(-c.centro[1]).toFixed(1)}" r="${c.raggio.toFixed(1)}" fill="${fill}" stroke="${COL.edificioBordo}" ${st(.8)}/>`;
+    const L = latiInLuce(c, sole); if (L) for (let i = 0; i < L.length; i++) { const a = c.base[i], b = c.base[(i + 1) % c.base.length]; lg += `<path d="M${P2(a)}L${P2(b)}" stroke="${L[i] ? COL.luce : COL.ombraLato}" ${st(L[i] ? 3 : 1.6)} stroke-linecap="round" fill="none"/>`; } }
   g += cg + lg;
-  const gs = opz.gps && gpsLocale(mp, opz.gps); if (gs && gs.dentro) { g += `${gs.acc ? `<circle cx="${gs.x.toFixed(1)}" cy="${(-gs.y).toFixed(1)}" r="${Math.min(gs.acc, R * .5).toFixed(1)}" fill="#2B7BFF" opacity=".14"/>` : ""}<circle cx="${gs.x.toFixed(1)}" cy="${(-gs.y).toFixed(1)}" r="${(6 * k).toFixed(2)}" fill="#2B7BFF" stroke="#fff" ${sty(2)}/>`; }
+  if (Array.isArray(opz.facce) && opz.facce.length) {   // luoghi senza corpi: una barretta per ogni faccia, con il colore della luce (come la pianta di prima)
+    const d0 = Math.max(18, R * .09), L0 = Math.max(24, R * .12);
+    for (const f of opz.facce) { const a = f.az * RAD, cx = Math.sin(a) * d0, cy = Math.cos(a) * d0, tx = Math.cos(a) * L0 / 2, ty = -Math.sin(a) * L0 / 2, d = `M${(cx + tx).toFixed(1)},${(-(cy + ty)).toFixed(1)}L${(cx - tx).toFixed(1)},${(-(cy - ty)).toFixed(1)}`;
+      g += `<path d="${d}" stroke="#fff" ${st(7)} stroke-linecap="round" fill="none"/><path d="${d}" stroke="${COL_FACCIA[f.stato] || "#999"}" ${st(4.5)} stroke-linecap="round" fill="none"/>`; }
+    g += `<g class="dcd"><circle cx="0" cy="0" r="${v(4)}" fill="#121212" stroke="#fff" stroke-width="${v(1.5)}"/></g>`;
+  }
+  const gs = opz.gps && gpsLocale(mp, opz.gps); if (gs && gs.dentro) { if (gs.acc) g += `<circle cx="${gs.x.toFixed(1)}" cy="${(-gs.y).toFixed(1)}" r="${Math.min(gs.acc, R * .5).toFixed(1)}" fill="#2B7BFF" opacity=".14"/>`; g += `<g class="dcd"><circle cx="${gs.x.toFixed(1)}" cy="${(-gs.y).toFixed(1)}" r="${v(6)}" fill="#2B7BFF" stroke="#fff" stroke-width="${v(2)}"/></g>`; }
   mp.pv.forEach((p, i) => { const fuori = Math.abs(p.x) > R * .93 || Math.abs(p.y) > R * .93, sel = opz.pv === i; let x = p.x, y = p.y; if (fuori) { const s = R * .9 / Math.max(Math.abs(p.x), Math.abs(p.y)); x *= s; y *= s; }
-    g += `<g data-sim-pv="${i}" role="button" tabindex="0" aria-label="${esc("Punto di vista " + (i + 1) + ": " + p.nome + ", a " + f0(p.dist) + " m")}" style="cursor:pointer"><circle cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${(15 * k).toFixed(2)}" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${(10 * k).toFixed(2)}" fill="${sel ? "#FF7A00" : "#121212"}" ${fuori ? 'opacity=".55"' : ""} stroke="#fff" ${sty(1.6)}/><text x="${x.toFixed(1)}" y="${(-y + 3.6 * k).toFixed(1)}" font-size="${(11 * k).toFixed(2)}" text-anchor="middle" fill="${sel ? "#121212" : "#fff"}" class="sim-mn">${i + 1}</text></g>`; });
-  if (sole && sole.alt > -0.833) { const x = Math.sin(sole.az * RAD) * R * .86, y = Math.cos(sole.az * RAD) * R * .86; g += `<path d="M0,0L${x.toFixed(1)},${(-y).toFixed(1)}" stroke="#FF7A00" ${sty(1.2, 'stroke-dasharray="4 4"')} opacity=".6"/><circle cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${(11 * k).toFixed(2)}" fill="#FFB020" stroke="#FF7A00" ${sty(2.5)}/><text x="${x.toFixed(1)}" y="${(-y + 3.6 * k).toFixed(1)}" font-size="${(9.5 * k).toFixed(2)}" text-anchor="middle" fill="#121212" class="sim-mn">${Math.max(0, Math.round(sole.alt))}°</text>`; }
-  const nx = -R + 20 * k, ny = -R + 28 * k; g += `<g class="sim-nord"><path d="M${nx},${ny + 12 * k}L${nx},${ny - 8 * k}" stroke="#121212" ${sty(2.4)}/><path d="M${nx - 4 * k},${ny - 3 * k}L${nx},${ny - 9 * k}L${nx + 4 * k},${ny - 3 * k}Z" fill="#121212"/><text x="${nx}" y="${ny + 24 * k}" font-size="${(11 * k).toFixed(2)}" text-anchor="middle" class="sim-mn" fill="#121212">N</text></g>`;
-  const nice = [5, 10, 20, 50, 100, 200, 500], lm = nice.reduce((b, v) => Math.abs(v - 70 * k) < Math.abs(b - 70 * k) ? v : b, 50), sx = R - 12 * k - lm, sy = R - 14 * k; g += `<g class="sim-sc"><path d="M${sx.toFixed(1)},${sy.toFixed(1)}L${(sx + lm).toFixed(1)},${sy.toFixed(1)}" stroke="#121212" ${sty(2.4)}/><text x="${(sx + lm / 2).toFixed(1)}" y="${(sy - 5 * k).toFixed(1)}" font-size="${(10 * k).toFixed(2)}" text-anchor="middle" class="sim-mt">${lm} m</text></g>`;
+    g += `<g data-sim-pv="${i}" role="button" tabindex="0" aria-label="${esc("Punto di vista " + (i + 1) + ": " + p.nome + ", a " + f0(p.dist) + " m")}" style="cursor:pointer"><g class="dcd"><circle cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${v(16)}" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${v(10)}" fill="${sel ? "#FF7A00" : "#121212"}" ${fuori ? 'opacity=".55"' : ""} stroke="#fff" stroke-width="${v(1.6)}"/><text x="${x.toFixed(1)}" y="${(-y + 3.8 * U).toFixed(1)}" font-size="${v(11)}" text-anchor="middle" fill="${sel ? "#121212" : "#fff"}" class="sim-mn">${i + 1}</text></g></g>`; });
+  if (sole && sole.alt > -0.833) { const x = Math.sin(sole.az * RAD) * R * .86, y = Math.cos(sole.az * RAD) * R * .86; g += `<path d="M0,0L${x.toFixed(1)},${(-y).toFixed(1)}" stroke="#FF7A00" ${st(1.2, `stroke-dasharray:${lw(4)} ${lw(4)}`)} opacity=".6" fill="none"/><g class="dcd"><circle cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${v(12)}" fill="#FFB020" stroke="#FF7A00" stroke-width="${v(2.5)}"/><text x="${x.toFixed(1)}" y="${(-y + 3.6 * U).toFixed(1)}" font-size="${v(10)}" text-anchor="middle" fill="#121212" class="sim-mn">${Math.max(0, Math.round(sole.alt))}°</text></g>`; }
   const al = "Mappa dall'alto con nord in alto: " + (sole && sole.alt > 2 ? "il Sole è a " + punto(sole.az) + ", " + Math.round(sole.alt) + "° sopra l'orizzonte, le ombre vanno verso " + punto((sole.az + 180) % 360) : sole && sole.alt > -0.833 ? "il Sole è quasi all'orizzonte" : "il Sole è sotto l'orizzonte") + (mp.pv.length ? "; " + mp.pv.length + " punti di vista numerati" : "");
-  return `<svg class="sim-map-svg" viewBox="${-R} ${-R} ${W} ${W}" role="img" aria-label="${esc(al)}">${g}</svg>`;
+  return `<svg class="sim-map-svg" viewBox="${-R} ${-R} ${W} ${W}" style="--u:${U.toFixed(4)}" role="img" aria-label="${esc(al)}">${g}</svg>`;
+}
+/* la barra della scala per lo zoom di adesso: R = raggio (m), w = larghezza della cornice (px), z = zoom */
+function scala(R, w, z) {
+  if (!(R > 0) || !(w > 0) || !(z > 0)) return null; const mpp = 2 * R / (w * z), vol = 70 * mpp, nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+  const m = nice.reduce((b, x) => Math.abs(Math.log(x / vol)) < Math.abs(Math.log(b / vol)) ? x : b, nice[0]); return { m, px: m / mpp, testo: m >= 1000 ? (m / 1000) + " km" : m + " m" };
 }
 /* ---------- il terreno per il 3D: un raster (N x N, RGB) dei colori della mappa, centrato sul modello ---------- */
 function terreno(mp, opz) {
@@ -123,6 +136,26 @@ function terreno(mp, opz) {
   for (const s of mp.strade) { const w = (TIPI[s.tipo] || TIPI.strada).w / 2; for (let i = 0; i + 1 < s.pts.length; i++) { const a = s.pts[i], b = s.pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-6) continue; const nx = -dy / l * w, ny = dx / l * w; riempi([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], "#F3F0E6"); } for (const p of s.pts) { const o = []; for (let i = 0; i < 8; i++) { const t = i / 8 * 2 * Math.PI; o.push([p[0] + w * Math.cos(t), p[1] + w * Math.sin(t)]); } riempi(o, "#F3F0E6"); } }
   return { N, R, data };
 }
-const API = { valida, indice, pulisciMappa, prepara, gpsLocale, ombraForma, latiInLuce, altezzaMassima, raggiVista, svg, terreno, spostamento, punto, azDa, TIPI, ACCESSI, loc };
+/* ---------- v156: le tessere di OpenStreetMap sotto la mappa (solo con internet) ----------
+   Proiezione «Web Mercator»: a latitudine lat un metro sul terreno sono 1/cos(lat) metri sulla carta. Le tessere sono quadrate (lato = 2*pi*6378137*cos(lat)/2^z sul terreno).
+   Il risultato sta nello stesso riferimento della mappa (metri Est/Nord dal centro): e = bordo ovest, n = bordo nord della tessera. */
+const ER = 6378137;
+function tessere(centro, R, opz) {
+  if (!coordOk(centro) || !(R > 0) || Math.abs(centro[0]) > 80) return null;
+  opz = opz || {}; const maxLato = opz.maxLato || 5, zmax = opz.zmax || 18, zmin = opz.zmin || 3, k = Math.cos(centro[0] * RAD);
+  let z = zmax; for (; z > zmin; z--) { const tm = 2 * Math.PI * ER * k / Math.pow(2, z); if (2 * R / tm + 1 <= maxLato) break; }
+  const n = Math.pow(2, z), tm = 2 * Math.PI * ER * k / n, lat = centro[0] * RAD;
+  const cx = (centro[1] + 180) / 360 * n, cy = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n, semi = R / tm;
+  const out = []; for (let y = Math.floor(cy - semi); y <= Math.floor(cy + semi); y++) for (let x = Math.floor(cx - semi); x <= Math.floor(cx + semi); x++) {
+    if (y < 0 || y >= n) continue; const xx = ((x % n) + n) % n; out.push({ z, x: xx, y, url: "https://tile.openstreetmap.org/" + z + "/" + xx + "/" + y + ".png", e: (x - cx) * tm, n: (cy - y) * tm, w: tm });
+  }
+  return { z, lato: tm, tessere: out, attribuzione: "© OpenStreetMap" };
+}
+/* una «mappa» vuota centrata su un luogo: il raggio dipende da quanto e' preciso il punto (alta: il luogo; zona: un quartiere) */
+function generica(coord, precisione) {
+  if (!coordOk(coord)) return null; const R = precisione === "zona" ? 1200 : precisione === "media" ? 450 : 300;
+  return { id: "", R, origine: coord, strade: [], edifici: [], acqua: [], verde: [], pv: [], generica: true };
+}
+const API = { tessere, generica, valida, indice, pulisciMappa, prepara, gpsLocale, ombraForma, latiInLuce, altezzaMassima, raggiVista, svg, scala, terreno, spostamento, punto, azDa, TIPI, ACCESSI, loc };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Mappa = API;
 })(typeof window !== "undefined" ? window : globalThis);

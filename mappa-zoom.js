@@ -32,6 +32,7 @@ function applica(box) {
   const z = box && box.querySelector(".dmap-z"); if (!z) return;
   const r = box.getBoundingClientRect(); vista = clampa(vista, r.width, r.height);
   z.style.transform = css(vista); box.style.setProperty("--z", vista.z.toFixed(4)); box.classList.toggle("zoom", vista.z > 1.001);
+  if (API.suZoom) { try { API.suZoom(box, vista); } catch {} }   // v156: chi vuole (la mappa della simulazione) aggiorna la scala dei metri
   const m = box.querySelector("[data-zm=meno]"), p = box.querySelector("[data-zm=piu]"); if (m) m.disabled = vista.z <= ZMIN + 0.001; if (p) p.disabled = vista.z >= ZMAX - 0.001;
 }
 function collega(root_) {
@@ -57,7 +58,7 @@ function collega(root_) {
     if (g && g.tipo === "pizzica") { g = null; pt.clear(); return; }
     if (pt.size === 0 && g) {
       // doppio tocco su un punto libero (non su un pin): ingrandisce; se e' gia' ingrandita torna intera
-      if (!mosso && b && !(e.target.closest && e.target.closest("[data-pin]"))) {
+      if (!mosso && b && !(e.target.closest && e.target.closest("[data-pin],[data-sim-pv]"))) {
         const t = Date.now(), p = locale(b, e);
         if (t - ultimoTap < 320 && Math.hypot(p.x - ultimoX, p.y - ultimoY) < 30) {
           const r = b.getBoundingClientRect(); vista = vista.z > 1.5 ? { z: 1, tx: 0, ty: 0 } : zoomIn(vista, 2.5, p.x, p.y, r.width, r.height); applica(b); ultimoTap = 0;
@@ -78,6 +79,13 @@ function collega(root_) {
     applica(b);
   });
 }
+/* v156 · usati dalla mappa della simulazione: fx, fy sono frazioni (0..1) della mappa intera, con l'origine in alto a sinistra */
+const visibile = (v, w, h, fx, fy, m) => { const x = v.tx + fx * w * v.z, y = v.ty + fy * h * v.z, mm = m || 0; return x >= mm && x <= w - mm && y >= mm && y <= h - mm; };
+const centra = (v, fx, fy, w, h) => clampa({ z: v.z, tx: w / 2 - fx * w * v.z, ty: h / 2 - fy * h * v.z }, w, h);
+API.stato = () => ({ z: vista.z, tx: vista.tx, ty: vista.ty }); API.imposta = v => { if (v && Number.isFinite(v.z)) vista = { z: v.z, tx: Number.isFinite(v.tx) ? v.tx : 0, ty: Number.isFinite(v.ty) ? v.ty : 0 }; };   // v156: la simulazione non deve rovinare lo zoom della mappa del Diario
+API.visibile = visibile; API.centra = centra; API.suZoom = null;
+API.vaiA = (box, fx, fy, z) => { const w = box.clientWidth, h = box.clientHeight; vista = centra({ z: lim(z || vista.z, ZMIN, ZMAX), tx: 0, ty: 0 }, fx, fy, w, h); applica(box); };
+API.mostra = (box, fx, fy) => { const w = box.clientWidth, h = box.clientHeight; if (!visibile(vista, w, h, fx, fy, 0.1 * Math.min(w, h))) vista = centra(vista, fx, fy, w, h); applica(box); };   // se il punto e' fuori dalla cornice, la mappa si sposta (senza cambiare zoom)
 API.collega = collega; API.applica = applica; API.reset = () => { vista = { z: 1, tx: 0, ty: 0 }; };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.MappaZoom = API;
 })(typeof window !== "undefined" ? window : globalThis);

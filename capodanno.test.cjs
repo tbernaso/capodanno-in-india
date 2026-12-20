@@ -26,5 +26,5 @@ test("v81 capodanno: il kit ha la sezione «Prenotazioni» (icona tazza); «Da c
   const g = P.tappe.flatMap(t => t.giorni).find(x => x.id === "day-3112"); assert.equal(g.dadecidere.tag, "Cena confermata"); assert.ok(g.chips.includes("Cena di Capodanno")); assert.ok(!JSON.stringify(g).includes("da organizzare"));
 });
 test("v81 capodanno: nome del ristorante, prezzo e referente NON stanno nei file pubblici dell'app (solo in Supabase)", () => {
-  for (const f of fs.readdirSync(A).filter(x => /\.(js|html|css)$/.test(x) && x !== "visore3d.js")) { const t = src(f); for (const p of ["Stepwell", "7.500", "7500", "Hitesh", "RAAS", "Makrana"]) assert.ok(p === "7500" ? !/(?<![\d.])7500(?![\d])/.test(t) : !t.includes(p), f + ": " + p); }   // v155: «7500» conta solo come numero a se' (nelle coordinate di mappe-dati.js e' un pezzo di 78.037500)
+  for (const f of fs.readdirSync(A).filter(x => /\.(js|html|css)$/.test(x) && x !== "visore3d.js")) { const t = src(f); for (const p of ["Stepwell", "7.500", "7500", "Hitesh", "RAAS", "Makrana"]) assert.ok(p === "7500" ? !/(?<![\d.])7500(?![\d])/.test(t) : !t.includes(p), f + ": " + p); }   // v155: «7500» conta solo come numero a se' (nelle coordinate e' un pezzo di 78.037500)
 });

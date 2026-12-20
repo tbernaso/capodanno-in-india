@@ -20,14 +20,25 @@ function avvia() {
      accordion che si aprono e chiudono scorrendo, valori che «battono» quando cambiano, tasto scelto che fa un piccolo «pop». */
   const movOk = () => { try { return !(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch { return true; } };
   const EASE = "cubic-bezier(.2,.7,.2,1)"; let entraDa = 0;
-  const opzSim = () => ({ zm: sim && sim.zm, pv: sim && sim.pv, gps: gps && gpsStato === "ok" ? gps : null });   // v155: cosa serve alla mappa per disegnarsi
-  let rafMappa = 0, ultimaMappa = 0;
-  function aggiornaFig(subito) {   // la mappa si ridisegna sul posto (senza rifare la pagina); mentre muovi l'ora, al massimo una volta per fotogramma
-    const fai = () => { rafMappa = 0; if (!sim || !el || sim.v === "3d") return; const fig = el.querySelector("[data-sim-fig]"); if (fig) fig.innerHTML = F.htmlSimFig(sim.id, sim.g, simM(), sim.v, opzSim()); };
+  const rete = () => !(root.navigator && root.navigator.onLine === false);
+  const opzSim = () => ({ pv: sim && sim.pv, gps: gps && gpsStato === "ok" ? gps : null, rete: rete() });   // v156: cosa serve alla mappa per disegnarsi (l'ora arriva a parte)
+  let rafMappa = 0, ultimaMappa = 0, tessOk = 0, tessKo = 0;
+  function aggiornaFig(subito, tutto) {   // v156: muovendo l'ora cambia solo il disegno sopra la mappa (Sole, ombre, facce): le tessere e lo zoom restano; la pagina non si rifa
+    const fai = () => {
+      rafMappa = 0; if (!sim || !el || sim.v === "3d") return; const fig = el.querySelector("[data-sim-fig]"); if (!fig) return;
+      const z = !tutto && fig.querySelector("[data-sim-cornice] .dmap-z");
+      if (z) { const nuovo = F.svgMappaSolo(sim.id, sim.g, simM(), opzSim()), vecchio = z.querySelector(".sim-map-svg"); if (nuovo && vecchio) { vecchio.outerHTML = nuovo; const po = fig.querySelector("[data-sim-ora]"); if (po) po.innerHTML = F.htmlSimOra(sim.id, sim.g, simM()); return; } }
+      fig.innerHTML = F.htmlSimFig(sim.id, sim.g, simM(), sim.v, opzSim()); const bz = fig.querySelector("[data-sim-cornice]"); if (bz && root.MappaZoom) root.MappaZoom.applica(bz);
+    };
     if (subito) { if (rafMappa) { root.clearTimeout(rafMappa); rafMappa = 0; } fai(); return; }
-     const t = Date.now(); if (t - ultimaMappa > 90) { ultimaMappa = t; fai(); return; }   // al massimo ~10 al secondo mentre trascini: la mappa pesa piu' del 3D (strade ed edifici in SVG)
-     if (!rafMappa) rafMappa = root.setTimeout(fai, 90);
+    const t = Date.now(); if (t - ultimaMappa > 90) { ultimaMappa = t; fai(); return; }   // al massimo ~10 al secondo mentre trascini
+    if (!rafMappa) rafMappa = root.setTimeout(fai, 90);
   }
+  function avviaMappa() {   // v156: la mappa si apre ingrandita sul monumento; le volte dopo (dal 3D, dal GPS) resta com'e'
+    const MZ = root.MappaZoom, bx = el && el.querySelector("[data-sim-cornice]"); if (!MZ || !bx || !sim) return;
+    if (sim.nuova) { sim.nuova = false; MZ.vaiA(bx, 0.5, 0.5, F.zoomIniziale(sim.id)); } else MZ.applica(bx);
+  }
+  function rilascia() { if (sim && sim.zoomDiario && root.MappaZoom) root.MappaZoom.imposta(sim.zoomDiario); }   // la mappa del Diario ritrova il suo zoom
   function aggiornaDet() { const det = sim && el && el.querySelector("[data-sim-det]"); if (det) det.innerHTML = F.htmlSimDet(sim.id, sim.g, simM(), versione(chiMem()) !== "tommaso", opzSim()); }
   const simM = () => { const r = el && el.querySelector("[data-sim-r]"); return sim && Number.isFinite(sim.m) ? sim.m : r ? Number(r.value) : 600; };
     /* v153: bussola in alto a destra del 3D: la N dice dov'e' il Nord, il punto giallo da dove viene il Sole. Cambiando l'ora si muove solo il punto: il modello resta fermo. */
@@ -50,7 +61,7 @@ function avvia() {
     if (!el) return; const y = el.scrollTop;
     el.innerHTML = `<div class="top"><span class="marchio"><span>Foto</span></span><span class="vc"></span></div><section class="fl">${sim ? `<div class="sim">${F.htmlSimulazione(sim.id, sim.g, sim.m, versione(chiMem()) !== "tommaso", sim.v, opzSim())}</div>` : F.html(Date.now(), I, modo === "scatto" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, aperti: [...aperti], ...cosa })}</section>`;   // v146: la simulazione del Sole sostituisce la pagina finche' non la chiudi
     const a = el.querySelector(".fl-sel [aria-selected=true]"); if (a && a.scrollIntoView) { try { a.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} }
-    el.scrollTop = y; aggiornaBussola(); if (sim && sim.v === "3d") disegna3d();   // v147: il modello 3D si dipinge dopo che la pagina e' pronta
+    el.scrollTop = y; aggiornaBussola(); if (sim && sim.v === "3d") disegna3d(); else if (sim) avviaMappa();   // v147: il modello 3D si dipinge dopo che la pagina e' pronta
     if (anima) entraDa = Date.now();   // un ridisegno silenzioso (la risposta del GPS) subito dopo non cancella l'entrata: la fa proseguire da dove era
     const tr = Date.now() - entraDa;
     if (tr < 1100 && movOk()) { const f = el.querySelector(".fl"); if (f && f.classList) { f.style.setProperty("--ent-t", Math.max(0, tr) + "ms"); f.classList.add("fl-ent"); root.setTimeout(() => f.classList.remove("fl-ent"), 1150 - tr); } }
@@ -145,6 +156,12 @@ function avvia() {
   }
   API.mount = e => {
     el = e; el.classList.add("sp");
+    if (root.MappaZoom) {   /* v156: pizzico, doppio tocco, spostamento e tasti + / - / mappa intera: sono quelli della mappa del Diario; qui in piu' la scala dei metri */
+      root.MappaZoom.collega(el);
+      root.MappaZoom.suZoom = (box, v) => { if (!box.hasAttribute || !box.hasAttribute("data-sim-cornice") || !root.Mappa) return; const sc = root.Mappa.scala(Number(box.dataset.raggio), box.clientWidth, v.z), s = box.querySelector("[data-sim-scala]"); if (sc && s) { s.querySelector("span").textContent = sc.testo; s.querySelector("i").style.width = sc.px.toFixed(1) + "px"; } };
+    }
+    el.addEventListener("error", ev => { const t = ev.target; if (t && t.classList && t.classList.contains("tl")) { const n = el.querySelector("[data-sim-offline]"); if (n) n.hidden = false; } }, true);   // le tessere non si caricano (niente rete o server lento)
+    el.addEventListener("load", ev => { const t = ev.target; if (t && t.classList && t.classList.contains("tl")) { const n = el.querySelector("[data-sim-offline]"); if (n) n.hidden = true; } }, true);
     /* v134 · accordion: si aprono e chiudono scorrendo (l'altezza, con il contenuto che sfuma); senza animazioni resta il comportamento normale di <details> */
     el.addEventListener("click", ev => {
       const s = ev.target && ev.target.closest ? ev.target.closest("details[data-acc] > summary") : null; if (!s) return;
@@ -158,14 +175,16 @@ function avvia() {
       const t = ev.target.closest ? ev.target : null; if (!t) return;
 
       /* v146: simulazione del Sole di un luogo (pianta + ora + facce in luce) */
-      const sa = t.closest("[data-sim]"); if (sa) { sim = { id: sa.dataset.sim, g: sa.dataset.simG, m: undefined, y: el.scrollTop, v: "pianta", zm: "zona", pv: null }; if (F.haMappa(sim.id)) chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
+      const sa = t.closest("[data-sim]"); if (sa) { sim = { id: sa.dataset.sim, g: sa.dataset.simG, m: undefined, y: el.scrollTop, v: "pianta", pv: null, nuova: true, zoomDiario: root.MappaZoom ? root.MappaZoom.stato() : null }; if (F.haMappaSim(sim.id, rete())) chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
       if (sim) {
-        if (t.closest("[data-sim-chiudi]")) { const y = sim.y; sim = null; disegna(false); el.scrollTop = y || 0; return; }
-        const sv = t.closest("[data-sim-scatto]"); if (sv) { const mm = simM(); sim = null; modo = "scatto"; luogo = sv.dataset.sl; giornoS = sv.dataset.sg; ora = mm; cosa = { ...cosa, mon: sv.dataset.sid || undefined }; if (sv.dataset.ss) cosa = { ...cosa, man: undefined, scenario: sv.dataset.ss, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
+        if (t.closest("[data-sim-chiudi]")) { const y = sim.y; rilascia(); sim = null; disegna(false); el.scrollTop = y || 0; return; }
+        const sv = t.closest("[data-sim-scatto]"); if (sv) { const mm = simM(); rilascia(); sim = null; modo = "scatto"; luogo = sv.dataset.sl; giornoS = sv.dataset.sg; ora = mm; cosa = { ...cosa, mon: sv.dataset.sid || undefined }; if (sv.dataset.ss) cosa = { ...cosa, man: undefined, scenario: sv.dataset.ss, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
         const vi = t.closest("[data-sim-vista]"); if (vi) { if (vi.dataset.simVista === "3d" && !F.ha3D(sim.id)) return; sim.m = simM(); sim.v = vi.dataset.simVista === "3d" ? "3d" : "pianta"; disegna(false); return; }
         const gi = t.closest("[data-sim-gira]"); if (gi) { sim.yaw = ((sim.yaw === undefined ? 180 : sim.yaw) + Number(gi.dataset.simGira) + 360) % 360; disegna3d(); return; }
-        const zb = t.closest("[data-sim-zm]"); if (zb) { sim.zm = zb.dataset.simZm; aggiornaFig(true); return; }
-        const pb = t.closest("[data-sim-pv],[data-sim-pvl]"); if (pb) { const i = Number(pb.dataset.simPv !== undefined ? pb.dataset.simPv : pb.dataset.simPvl); sim.pv = sim.pv === i ? null : i; if (sim.pv !== null) sim.zm = F.zoomPer(sim.id, i, sim.zm); aggiornaFig(true); aggiornaDet(); return; }
+        const pb = t.closest("[data-sim-pv],[data-sim-pvl]");
+        if (pb) { const i = Number(pb.dataset.simPv !== undefined ? pb.dataset.simPv : pb.dataset.simPvl); sim.pv = sim.pv === i ? null : i; aggiornaFig(true); aggiornaDet();
+          if (sim.pv !== null && root.MappaZoom) { const bx = el.querySelector("[data-sim-cornice]"), fp = F.frazionePunto(sim.id, i); if (bx && fp) root.MappaZoom.mostra(bx, fp.fx, fp.fy); }   // se il punto e' fuori dalla cornice, la mappa si sposta (lo zoom resta)
+          return; }
         const pa = t.closest("[data-sim-passo]"); if (pa) { simImposta(Number(pa.dataset.simPasso) + simM(), true); return; }
         const fa = t.closest("[data-sim-fascia]"); if (fa) { simImposta(Number(fa.dataset.simFascia), true); return; }
         if (t.closest("[data-sim-adesso]")) { simImposta(F.oraAttuale(), true); return; }

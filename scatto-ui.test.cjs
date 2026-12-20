@@ -611,6 +611,6 @@ test("v146 simulazione: dove sta il Sole, ombre e facce in luce ora per ora; dal
   const lu = F.html(IST(2027, 1, 2, 10, 0), n => "", undefined, "tommaso", { modo: "luoghi", aperti: ["lu:2027-01-02"] }); assert.equal((lu.match(/class="lu-b" data-sim="/g) || []).length, 59); assert.ok(!/lu-b" data-dv/.test(lu));
   const dv = F.htmlDoveLista("2027-01-05", IST(2027, 1, 5, 9, 0), [], false); assert.ok(/class="fl-dv-sm" data-sim="l-taj" data-sim-g="2027-01-05">Simulazione del Sole/.test(dv), "tasto nel pannello del luogo");
   // la schermata e lo stile
-  const ui = src("foto-ui.js"); for (const q of ["sim = { id: sa.dataset.sim, g: sa.dataset.simG", "F.htmlSimulazione(sim.id, sim.g, sim.m", "function simImposta(m, ancheCursore)", 't.matches("[data-sim-r]")', "const mm = simM(); sim = null; modo = \"scatto\"", "ora = mm;", "if (e.detail === \"foto\") { sim = null;"]) assert.ok(ui.includes(q), "manca " + q);
+  const ui = src("foto-ui.js"); for (const q of ["sim = { id: sa.dataset.sim, g: sa.dataset.simG", "F.htmlSimulazione(sim.id, sim.g, sim.m", "function simImposta(m, ancheCursore)", 't.matches("[data-sim-r]")', "const mm = simM(); rilascia(); sim = null; modo = \"scatto\"", "ora = mm;", "if (e.detail === \"foto\") { sim = null;"]) assert.ok(ui.includes(q), "manca " + q);
   const css = src("app.css"), i = css.indexOf("/* ===== v146"); assert.ok(i > 0); for (const q of [".sim-svg{", ".sim-f.frontale", ".sim-r{", ".sim-segno{", ".fl-dv-az>.fl-dv-sm{", "@media (max-width:339px){.sim-ora b"]) assert.ok(css.slice(i).includes(q), "css " + q);
 });

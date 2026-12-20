@@ -33,3 +33,13 @@ test("v106 zoom mappa: i tre tasti stanno in fila (riga rovesciata: il «+» res
   assert.match(css, /\.dmap-in:not\(\.zoom\) \[data-zm=meno\],\.dmap-in:not\(\.zoom\) \[data-zm=reset\]\{display:none\}/, "a mappa intera solo il +");
   const i = d.indexOf('class="dmap-zc"'), blocco = d.slice(i, i + 520); assert.ok(blocco.indexOf('data-zm="piu"') < blocco.indexOf('data-zm="meno"') && blocco.indexOf('data-zm="meno"') < blocco.indexOf('data-zm="reset"'), "ordine nel markup");
 });
+
+test("v156 zoom mappa: visibile, centra, stato/imposta (la mappa della simulazione porta in vista un punto senza cambiare zoom e non tocca lo zoom del Diario)", () => {
+  const MZ = require("./mappa-zoom.js"), as = require("node:assert/strict"), W = 300, H = 300, v1 = { z: 1, tx: 0, ty: 0 };
+  as.equal(MZ.visibile(v1, W, H, 0.5, 0.5, 0), true); as.equal(MZ.visibile(v1, W, H, 1.2, 0.5, 0), false); as.equal(MZ.visibile(v1, W, H, 0.98, 0.5, 30), false, "il margine conta");
+  const v3 = MZ.centra({ z: 3, tx: 0, ty: 0 }, 0.5, 0.5, W, H); as.ok(Math.abs(v3.tx - (W - W * 3) / 2) < 1e-9 && Math.abs(v3.ty - (H - H * 3) / 2) < 1e-9);
+  as.equal(MZ.visibile(v3, W, H, 0.05, 0.5, 0), false, "ingrandita: il bordo e' fuori"); const v4 = MZ.centra(v3, 0.05, 0.5, W, H); as.equal(v4.z, 3); as.equal(MZ.visibile(v4, W, H, 0.05, 0.5, 0), true); as.ok(v4.tx <= 0 && v4.tx >= W - W * 3);
+  const v5 = MZ.centra({ z: 3, tx: 0, ty: 0 }, 0.99, 0.01, W, H); as.ok(v5.tx === W - W * 3 && v5.ty === 0, "vicino a un angolo: niente vuoto");
+  MZ.imposta({ z: 2.5, tx: -40, ty: -10 }); as.deepEqual(MZ.stato(), { z: 2.5, tx: -40, ty: -10 }); MZ.imposta({ z: NaN }); as.equal(MZ.stato().z, 2.5, "valori sbagliati ignorati"); MZ.reset(); as.deepEqual(MZ.stato(), { z: 1, tx: 0, ty: 0 });
+  as.equal(MZ.suZoom, null); const src = require("fs").readFileSync(require("path").join(__dirname, "mappa-zoom.js"), "utf8"); as.ok(src.includes("[data-pin],[data-sim-pv]"), "il doppio tocco su un punto di vista non zooma");
+});
