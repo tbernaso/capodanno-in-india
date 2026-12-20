@@ -564,7 +564,7 @@ test("v145 luoghi: terzo modo «Luoghi» con tutti i luoghi divisi per giorno (a
   const IST = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h, mi) - 330 * 60000, tx = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
   const MSd = IST(2027, 1, 2, 10, 0), L = (o, v) => F.html(MSd, n => "", undefined, v || "tommaso", Object.assign({ modo: "luoghi" }, o)), h = L({ aperti: ["lu:2027-01-02"] });
   // selettore
-  assert.equal((h.match(/data-fm="/g) || []).length, 3); assert.ok(h.includes('data-fm="luoghi" aria-pressed="true"') && h.includes('data-fm="giorno" aria-pressed="false"') && h.includes('data-fm="scatto" aria-pressed="false"'), "Luoghi acceso, gli altri no");
+  assert.equal((h.match(/data-fm="/g) || []).length, 4, "v157: quattro modi (Giorno, Luoghi, Mappa, Il mio scatto)"); assert.ok(h.includes('data-fm="luoghi" aria-pressed="true"') && h.includes('data-fm="giorno" aria-pressed="false"') && h.includes('data-fm="mappa" aria-pressed="false"') && h.includes('data-fm="scatto" aria-pressed="false"'), "Luoghi acceso, gli altri no");
   const g = F.html(MSd, n => "", "2027-01-02", "tommaso"), sc = F.html(MSd, n => "", null, "tommaso", { modo: "scatto", luogo: "Udaipur", ora: 600 }); assert.ok(g.includes('data-fm="giorno" aria-pressed="true"') && g.includes('data-fm="luoghi" aria-pressed="false"') && sc.includes('data-fm="scatto" aria-pressed="true"') && sc.includes('data-fm="luoghi" aria-pressed="false"'), "Giorno e Il mio scatto come prima");
   // contenuto: tutti i giorni con luoghi, ognuno un accordion; nessun luogo perso
   const giorniConLuoghi = F.TUTTI().filter(x => F.doveScattare(x.data).length), tot = giorniConLuoghi.reduce((n, x) => n + F.doveScattare(x.data).length, 0);
@@ -584,7 +584,7 @@ test("v145 luoghi: terzo modo «Luoghi» con tutti i luoghi divisi per giorno (a
   // versioni e pulizia
   for (const v of ["generica", "android", "tommaso"]) { const x = L({ aperti: F.TUTTI().map(y => "lu:" + y.data) }, v); assert.ok(!/undefined|NaN|\bnull\b/.test(x), v); assert.ok(v === "tommaso" || !/Z7|ISO \d|f\/\d/.test(x), v + ": niente numeri della Z7 II"); }
   // codice della schermata e stile
-  const ui = src("foto-ui.js"); for (const q of ['m.dataset.fm === "luoghi" ? "luoghi" : "giorno"', 'aperti.add("lu:" + F.giornoLuoghiIniziale(Date.now()))']) assert.ok(ui.includes(q), "manca " + q);
+  const ui = src("foto-ui.js"); for (const q of ['m.dataset.fm === "luoghi" ? "luoghi" : m.dataset.fm === "mappa" ? "mappa" : "giorno"', 'aperti.add("lu:" + F.giornoLuoghiIniziale(Date.now()))']) assert.ok(ui.includes(q), "manca " + q);
   const css = src("app.css"), i = css.indexOf("/* ===== v145"); assert.ok(i > 0); for (const q of [".fl-modo{grid-template-columns:repeat(3,minmax(0,1fr))}", ".lu-b{display:grid", ".lu-nd{", "/* v145 (2)", "@media (max-width:339px){.fl-modo{"]) assert.ok(css.slice(i).includes(q), "css " + q);
 });
 

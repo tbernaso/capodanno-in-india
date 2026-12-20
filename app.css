@@ -1991,3 +1991,52 @@ button.db-tra{cursor:pointer}
 .sim-attr{position:absolute;z-index:4;right:6px;top:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,.85);font:11px Arial,Helvetica,sans-serif;color:#333;pointer-events:none}
 .sim-lp{display:inline-block;justify-self:start;margin-top:2px;padding:1px 8px;border-radius:99px;background:rgba(0,0,0,.07);font-size:var(--t-note);font-weight:700;opacity:1!important}
 .sim-pvb[aria-pressed=true] .sim-lp{background:rgba(255,255,255,.18)}
+
+/* ===== v157: «Mappa» libera nella pagina Foto: una mappa di OpenStreetMap per vedere la luce di qualunque punto ===== */
+.fl-modo{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fl-modo button{font-size:calc(var(--t-sec) - 2px)}
+.mp{display:grid;gap:10px;margin:8px var(--m,16px) 28px}
+.mp-cerca{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mp-q{min-width:0;height:var(--h-tap,44px);padding:0 14px;border:0;border-radius:999px;background:var(--fill);color:var(--text);font:var(--t-sec) Arial,Helvetica,sans-serif;box-shadow:inset 0 0 0 1px var(--line);-webkit-appearance:none;appearance:none}
+.mp-q::placeholder{color:var(--sec)}
+.mp-ok,.mp-az button,.mp-chips button,.mp-data button{height:var(--h-tap,44px);padding:0 14px;border:0;border-radius:999px;background:var(--ink);color:var(--saffron);font:700 var(--t-sec) Arial,Helvetica,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:scale .16s var(--ease)}
+.mp-ok:active,.mp-az button:active,.mp-chips button:active,.mp-data button:active{scale:.94}
+.mp-az button,.mp-chips button,.mp-data button{background:var(--fill);color:var(--text)}
+.mp-az button[aria-pressed=true]{background:var(--ink);color:var(--saffron)}
+.mp-res{display:grid;gap:4px}
+.mp-res button{display:grid;gap:2px;text-align:left;padding:8px 12px;border:0;border-radius:14px;background:var(--fill);color:var(--text);font:var(--t-sec) Arial,Helvetica,sans-serif;cursor:pointer}
+.mp-res b{font-size:var(--t-sec)}.mp-res small{color:var(--sec);font-size:var(--t-note);overflow-wrap:anywhere}
+.mp-msg{margin:0;font-size:var(--t-sec);color:var(--sec)}
+.mp-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.mp-chips::-webkit-scrollbar{display:none}
+.mp-chips button{flex:none;height:36px;padding:0 12px;font-size:var(--t-note)}
+.mp-chips .mp-gps{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:var(--saffron)}
+.mp-chips .i{width:16px;height:16px}
+.mp-fr{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#E8E1D0;box-shadow:inset 0 0 0 1px var(--line);touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
+.mp-pan{position:absolute;inset:0;transform-origin:0 0}
+.mp-tl,.mp-ovw{position:absolute;inset:0}
+.mp-t{position:absolute;width:256px;height:256px;max-width:none;pointer-events:none;-webkit-user-drag:none}
+.mp-ov{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.mp-ot{font:700 11px Arial,Helvetica,sans-serif;fill:#121212;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.mp-on{font:700 10px Arial,Helvetica,sans-serif;fill:#121212}
+.mp-attr{position:absolute;z-index:3;right:6px;bottom:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,.85);font:11px Arial,Helvetica,sans-serif;color:#333;pointer-events:none}
+.mp-zc{position:absolute;z-index:4;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.mp-zc button{width:var(--h-tap,44px);height:var(--h-tap,44px);padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.28)}
+.mp-zc button:disabled{opacity:.35}.mp-zc button:active{scale:.94}.mp-zc .i{width:22px;height:22px}
+.mp-az{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mp-az button{padding:0 6px;font-size:var(--t-note);white-space:normal;line-height:1.15}
+.mp-ctrl{margin:2px 0}
+.mp-data{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px;align-items:center}
+.mp-data input[type=date]{min-width:0;height:var(--h-tap,44px);padding:0 10px;border:0;border-radius:999px;background:var(--fill);color:var(--text);font:var(--t-sec) Arial,Helvetica,sans-serif;text-align:center;-webkit-appearance:none;appearance:none}
+.mp-data button{padding:0;font-size:20px}.mp-data button:last-child{padding:0 14px;font-size:var(--t-note)}
+.mp-pt{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.mp-pt>div{display:grid;gap:2px;min-width:0}.mp-co{font-size:var(--t-sec);font-variant-numeric:tabular-nums}.mp-pt small{color:var(--sec);font-size:var(--t-note)}
+.mp-om,.mp-luna{margin:2px 0;font-size:var(--t-sec);color:var(--text)}
+.mp-bers{margin:6px 0;padding:10px 12px;border-radius:12px;background:var(--fill)}.mp-bers p{margin:2px 0;font-size:var(--t-sec)}
+.mp-lista{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+.mp-lista li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:8px 12px;border-radius:12px;background:var(--fill);font-size:var(--t-sec)}
+.mp-lista b{font-variant-numeric:tabular-nums}.mp-lista small{color:var(--sec);font-size:var(--t-note)}
+.mp-nota{margin:6px 0 0;font-size:var(--t-note);color:var(--sec);line-height:1.35}
+
+/* v157 (2): con quattro voci sotto i 390 px il testo piu' lungo non entrava (320 e 360 px): la quarta colonna e' piu' larga, il testo resta della stessa grandezza */
+@media (max-width:389px){.fl-modo{grid-template-columns:1fr 1fr 1fr 1.7fr}.fl-modo button{padding:0 1px}}

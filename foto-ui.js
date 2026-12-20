@@ -61,7 +61,7 @@ function avvia() {
     if (!el) return; const y = el.scrollTop;
     el.innerHTML = `<div class="top"><span class="marchio"><span>Foto</span></span><span class="vc"></span></div><section class="fl">${sim ? `<div class="sim">${F.htmlSimulazione(sim.id, sim.g, sim.m, versione(chiMem()) !== "tommaso", sim.v, opzSim())}</div>` : F.html(Date.now(), I, modo === "scatto" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, aperti: [...aperti], ...cosa })}</section>`;   // v146: la simulazione del Sole sostituisce la pagina finche' non la chiudi
     const a = el.querySelector(".fl-sel [aria-selected=true]"); if (a && a.scrollIntoView) { try { a.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} }
-    el.scrollTop = y; aggiornaBussola(); if (sim && sim.v === "3d") disegna3d(); else if (sim) avviaMappa();   // v147: il modello 3D si dipinge dopo che la pagina e' pronta
+    el.scrollTop = y; aggiornaBussola(); if (sim && sim.v === "3d") disegna3d(); else if (sim) avviaMappa(); else if (modo === "mappa" && root.MappaLibera) root.MappaLibera.ridisegna(el);   // v157: la mappa libera si dipinge dopo che la pagina e' pronta   // v147: il modello 3D si dipinge dopo che la pagina e' pronta
     if (anima) entraDa = Date.now();   // un ridisegno silenzioso (la risposta del GPS) subito dopo non cancella l'entrata: la fa proseguire da dove era
     const tr = Date.now() - entraDa;
     if (tr < 1100 && movOk()) { const f = el.querySelector(".fl"); if (f && f.classList) { f.style.setProperty("--ent-t", Math.max(0, tr) + "ms"); f.classList.add("fl-ent"); root.setTimeout(() => f.classList.remove("fl-ent"), 1150 - tr); } }
@@ -156,6 +156,7 @@ function avvia() {
   }
   API.mount = e => {
     el = e; el.classList.add("sp");
+    if (root.MappaLibera) root.MappaLibera.collega(el);   // v157: i gesti e i comandi della «Mappa» libera
     if (root.MappaZoom) {   /* v156: pizzico, doppio tocco, spostamento e tasti + / - / mappa intera: sono quelli della mappa del Diario; qui in piu' la scala dei metri */
       root.MappaZoom.collega(el);
       root.MappaZoom.suZoom = (box, v) => { if (!box.hasAttribute || !box.hasAttribute("data-sim-cornice") || !root.Mappa) return; const sc = root.Mappa.scala(Number(box.dataset.raggio), box.clientWidth, v.z), s = box.querySelector("[data-sim-scala]"); if (sc && s) { s.querySelector("span").textContent = sc.testo; s.querySelector("i").style.width = sc.px.toFixed(1) + "px"; } };
@@ -190,7 +191,7 @@ function avvia() {
         if (t.closest("[data-sim-adesso]")) { simImposta(F.oraAttuale(), true); return; }
         return;
       }
-      const m = t.closest("[data-fm]"); if (m) { modo = m.dataset.fm === "scatto" ? "scatto" : m.dataset.fm === "luoghi" ? "luoghi" : "giorno"; if (modo === "scatto") { if (ora === null) ora = F.oraAttuale(); chiediGps(); } else bussolaOff(); if (modo === "luoghi" && ![...aperti].some(k => k.indexOf("lu:") === 0)) aperti.add("lu:" + F.giornoLuoghiIniziale(Date.now())); disegna(true); return; }   // v145: «Luoghi»: si apre il giorno di oggi (o il primo)
+      const m = t.closest("[data-fm]"); if (m) { modo = m.dataset.fm === "scatto" ? "scatto" : m.dataset.fm === "luoghi" ? "luoghi" : m.dataset.fm === "mappa" ? "mappa" : "giorno"; if (modo === "scatto") { if (ora === null) ora = F.oraAttuale(); chiediGps(); } else bussolaOff(); if (modo === "luoghi" && ![...aperti].some(k => k.indexOf("lu:") === 0)) aperti.add("lu:" + F.giornoLuoghiIniziale(Date.now())); disegna(true); return; }   // v145: «Luoghi»: si apre il giorno di oggi (o il primo)
       if (t.closest("[data-fl-now]")) { sel = null; disegna(true); return; }   // v137: «Adesso» = nessun giorno scelto = dashboard
       const dbs = t.closest("[data-db-scatto]"); if (dbs) {   // v137: un elemento della dashboard porta in «Il mio scatto» a quel momento (o a quell'ora, per il conto alla rovescia)
         const sc2 = dbs.dataset.dbS; cosa = { ...cosa, mon: undefined }; modo = "scatto"; luogo = dbs.dataset.dbL || null; giornoS = dbs.dataset.dbG || null; ora = dbs.dataset.dbO !== undefined ? Number(dbs.dataset.dbO) : F.oraAttuale();
