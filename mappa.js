@@ -31,7 +31,7 @@ function pulisciMappa(m) {
     if (V.length > 3 && V[0][0] === V[V.length - 1][0] && V[0][1] === V[V.length - 1][1]) V = V.slice(0, -1); if (V.length < 3) { av.push(et + ": meno di 3 vertici"); return; }
     const P = V.map(p => loc(p, C)); if (Math.abs(area2(P)) / 2 < 1) { av.push(et + ": area quasi nulla"); return; } if (autoInt(P)) { av.push(et + ": poligono con auto-intersezioni (scartato)"); return; }
     const b = P.reduce((s, p) => [s[0] + p[0] / P.length, s[1] + p[1] / P.length], [0, 0]); if (Math.hypot(b[0], b[1]) > lim) { av.push(et + ": fuori dall'area"); return; }
-    const o = { nome: e.nome || null, vertici: V }; if (conAltezza) { const h = e.height; o.height = num(h) && h > 0 && h < 400 ? h : null; if (num(h) && !(h > 0 && h < 400)) av.push(et + ": altezza " + h + " non plausibile (ignorata)"); } dest.push(o);
+    const o = { nome: e.nome || null, vertici: V }; if (conAltezza) { const h = e.height; o.height = num(h) && h > 0 && h < 400 ? h : null; if (num(h) && !(h > 0 && h < 400)) av.push(et + ": altezza " + h + " non plausibile (ignorata)"); const bl = e.building_levels; o.building_levels = num(bl) && bl > 0 && bl < 200 ? bl : null; if (e.principale === true) { if (Math.hypot(b[0], b[1]) > 150) av.push(et + ": segnato come principale ma a " + f0(Math.hypot(b[0], b[1])) + " m dal centro"); o.principale = true; } } dest.push(o);
   });
   poly(m.edifici, "edificio", edifici, true); poly(m.acqua, "acqua", acqua, false); poly(m.verde, "verde", verde, false);
   (Array.isArray(m.punti_di_vista) ? m.punti_di_vista : []).forEach((p, i) => {
@@ -43,7 +43,7 @@ function pulisciMappa(m) {
   });
   if (!(strade.length + edifici.length + acqua.length + verde.length)) er.push(id + ": nessun elemento disegnabile");
   if (strade.length + edifici.length > 400) av.push(id + ": " + (strade.length + edifici.length) + " strade+edifici: il file e' pesante");
-  return { er, av, mappa: er.length ? null : { id: m.id, centro: C, raggio_m: R, strade, edifici, acqua, verde, punti_di_vista: pv, perche_raggio: m.perche_raggio || null, affidabilita: m.affidabilita || null } };
+  return { er, av, mappa: er.length ? null : { id: m.id, centro: C, raggio_m: R, strade, edifici, acqua, verde, punti_di_vista: pv, perche_raggio: m.perche_raggio || null, affidabilita: m.affidabilita || null, avvertenze: Array.isArray(m.avvertenze_app) ? m.avvertenze_app.filter(x => typeof x === "string" && x).map(x => x.slice(0, 220)).slice(0, 4) : [] } };
 }
 function valida(j) {
   const er = [], av = []; if (!j || !Array.isArray(j.mappe)) return { ok: false, errori: ["manca l'elenco «mappe»"], avvisi: av, mappe: 0 }; const visti = new Set(); let n = 0;
@@ -55,9 +55,9 @@ function indice(j) { const out = {}; if (!j || !Array.isArray(j.mappe)) return o
 const _cache = new WeakMap();
 function prepara(mappa, origine) {
   if (!mappa || !coordOk(mappa.centro)) return null; const O = coordOk(origine) ? origine : mappa.centro, chiave = O[0] + "," + O[1]; const c = _cache.get(mappa); if (c && c.k === chiave) return c.v;
-  const A = x => Array.isArray(x) ? x : [], P = p => loc(p, O), pol = e => ({ nome: e.nome, pts: ccw(e.vertici.map(P)), height: e.height === undefined ? null : e.height });
+  const A = x => Array.isArray(x) ? x : [], P = p => loc(p, O), pol = e => ({ nome: e.nome, pts: ccw(e.vertici.map(P)), height: e.height === undefined ? null : e.height, principale: e.principale === true, building_levels: e.building_levels === undefined ? null : e.building_levels });
   const v = { id: mappa.id, R: mappa.raggio_m, origine: O, strade: A(mappa.strade).map(s => ({ tipo: s.tipo, nome: s.nome, pts: s.punti.map(P) })), edifici: A(mappa.edifici).map(pol), acqua: A(mappa.acqua).map(pol), verde: A(mappa.verde).map(pol),
-    pv: A(mappa.punti_di_vista).map(p => { const L = P(p.punto), d = Math.hypot(L[0], L[1]); return Object.assign({}, p, { x: L[0], y: L[1], dist: d, daAz: azDa(L[0], L[1]), guardaVerso: (azDa(L[0], L[1]) + 180) % 360 }); }), perche_raggio: mappa.perche_raggio, affidabilita: mappa.affidabilita };
+    pv: A(mappa.punti_di_vista).map(p => { const L = P(p.punto), d = Math.hypot(L[0], L[1]); return Object.assign({}, p, { x: L[0], y: L[1], dist: d, daAz: azDa(L[0], L[1]), guardaVerso: (azDa(L[0], L[1]) + 180) % 360 }); }), perche_raggio: mappa.perche_raggio, affidabilita: mappa.affidabilita, avvertenze: A(mappa.avvertenze) };
   _cache.set(mappa, { k: chiave, v }); return v;
 }
 function gpsLocale(mp, g) { if (!mp || !g || !num(g.lat) || !num(g.lon)) return null; const L = loc([g.lat, g.lon], mp.origine), d = Math.hypot(L[0], L[1]); return { x: L[0], y: L[1], dist: d, acc: num(g.acc) ? g.acc : null, dentro: d <= mp.R * 1.05 }; }
@@ -79,7 +79,8 @@ function latiInLuce(c, sole) {   // per ogni lato di un prisma (base antioraria)
 function altezzaMassima(corpi) { let z = 0; for (const c of corpi || []) z = Math.max(z, c.z1 || 0); return z; }
 /* ---------- raggio visibile per i tre livelli di zoom ---------- */
 function raggiVista(mp, corpi) {
-  let e = 0; for (const c of corpi || []) { for (const p of c.base || []) e = Math.max(e, Math.hypot(p[0], p[1])); if (c.centro) e = Math.max(e, Math.hypot(c.centro[0], c.centro[1]) + (c.raggio || 0)); }
+  let e = 0; for (const b of mp.edifici || []) if (b.principale) for (const p of b.pts) e = Math.max(e, Math.hypot(p[0], p[1]));   // v158: anche il contorno «principale» (luoghi senza modello 3D)
+   for (const c of corpi || []) { for (const p of c.base || []) e = Math.max(e, Math.hypot(p[0], p[1])); if (c.centro) e = Math.max(e, Math.hypot(c.centro[0], c.centro[1]) + (c.raggio || 0)); }
   const mon = clamp(Math.max(60, e * 1.12), 40, mp.R), zona = clamp(Math.max(mon * 1.8, 220), mon * 1.2, mp.R), area = Math.max(mp.R, zona); return { mon, zona, area, monumento: e };
 }
 /* ---------- la mappa in SVG ----------
@@ -95,6 +96,7 @@ function svg(mp, corpi, sole, opz) {
   g += `<g>${mp.verde.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.verde}"/>`).join("")}${mp.acqua.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.acqua}"/>`).join("")}</g>`;
   g += `<g>${mp.edifici.map(e => `<path d="${path(e.pts, 1)}" fill="${COL.edificio}" stroke="${COL.edificioBordo}" ${st(.8)}/>`).join("")}</g>`;
   const strade = mp.strade.map(s => ({ s, t: TIPI[s.tipo] || TIPI.strada })); g += `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${strade.map(({ s, t }) => `<path d="${path(s.pts)}" stroke="${COL.stradaBordo}" ${st(t.px + 1.6)}/>`).join("")}${strade.map(({ s, t }) => `<path d="${path(s.pts)}" stroke="${COL.strada}" ${st(t.px)}/>`).join("")}</g>`;
+  g += `<g>${mp.edifici.filter(e => e.principale).map(e => `<path d="${path(e.pts, 1)}" fill="${COL.corpo}" stroke="#121212" ${st(1.8)} stroke-linejoin="round"/>`).join("")}</g>`;   // v158: il monumento (se OSM ha il suo contorno) sta sopra le strade
   const nom = strade.filter(({ s }) => s.nome).map(({ s }) => { let L = 0; for (let i = 1; i < s.pts.length; i++) L += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]); return { s, L }; }).sort((a, b) => b.L - a.L).slice(0, 6);
   g += nom.map(({ s }) => { const m = s.pts[Math.floor(s.pts.length / 2)]; return Math.abs(m[0]) < R * .92 && Math.abs(m[1]) < R * .92 ? `<text x="${m[0].toFixed(1)}" y="${(-m[1]).toFixed(1)}" text-anchor="middle" class="sim-mt">${esc(s.nome)}</text>` : ""; }).join("");
   let sh = ""; if (su) { for (const e of mp.edifici) if (e.height) for (const q of ombraForma({ forma: "prisma", base: e.pts, z0: 0, z1: e.height }, sole)) sh += `<path d="${path(q, 1)}"/>`; for (const c of corpi || []) for (const q of ombraForma(c, sole)) sh += `<path d="${path(q, 1)}"/>`; }
@@ -105,7 +107,7 @@ function svg(mp, corpi, sole, opz) {
     const L = latiInLuce(c, sole); if (L) for (let i = 0; i < L.length; i++) { const a = c.base[i], b = c.base[(i + 1) % c.base.length]; lg += `<path d="M${P2(a)}L${P2(b)}" stroke="${L[i] ? COL.luce : COL.ombraLato}" ${st(L[i] ? 3 : 1.6)} stroke-linecap="round" fill="none"/>`; } }
   g += cg + lg;
   if (Array.isArray(opz.facce) && opz.facce.length) {   // luoghi senza corpi: una barretta per ogni faccia, con il colore della luce (come la pianta di prima)
-    const d0 = Math.max(18, R * .09), L0 = Math.max(24, R * .12);
+    const d0 = Math.max(18, R * .09, (opz.raggioFacce || 0) * 1.12 + 6), L0 = Math.max(24, R * .12);
     for (const f of opz.facce) { const a = f.az * RAD, cx = Math.sin(a) * d0, cy = Math.cos(a) * d0, tx = Math.cos(a) * L0 / 2, ty = -Math.sin(a) * L0 / 2, d = `M${(cx + tx).toFixed(1)},${(-(cy + ty)).toFixed(1)}L${(cx - tx).toFixed(1)},${(-(cy - ty)).toFixed(1)}`;
       g += `<path d="${d}" stroke="#fff" ${st(7)} stroke-linecap="round" fill="none"/><path d="${d}" stroke="${COL_FACCIA[f.stato] || "#999"}" ${st(4.5)} stroke-linecap="round" fill="none"/>`; }
     g += `<g class="dcd"><circle cx="0" cy="0" r="${v(4)}" fill="#121212" stroke="#fff" stroke-width="${v(1.5)}"/></g>`;

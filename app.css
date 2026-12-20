@@ -2040,3 +2040,26 @@ button.db-tra{cursor:pointer}
 
 /* v157 (2): con quattro voci sotto i 390 px il testo piu' lungo non entrava (320 e 360 px): la quarta colonna e' piu' larga, il testo resta della stessa grandezza */
 @media (max-width:389px){.fl-modo{grid-template-columns:1fr 1fr 1fr 1.7fr}.fl-modo button{padding:0 1px}}
+
+/* ===== v158: i posti (mercati, antiquari, negozi, terrazze, panoramici, foto) sulla Mappa ===== */
+.mp-cats{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:center}
+.mp-cats::-webkit-scrollbar{display:none}
+.mp-lab{flex:none;font:700 var(--t-note) Arial,Helvetica,sans-serif;color:var(--sec)}
+.mp-cats button{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--fill);color:var(--text);font:700 var(--t-note) Arial,Helvetica,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mp-cats button[aria-pressed=true]{background:var(--ink);color:var(--saffron)}
+.mp-cats .i{width:16px;height:16px}.mp-cats small{opacity:.7;font-size:var(--t-note)}
+.mp-pinw{position:absolute;inset:0;pointer-events:none}
+.mp-pin{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;display:grid;place-items:center;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.mp-pin::before{content:"";position:absolute;width:30px;height:30px;border-radius:50%;background:#121212;box-shadow:0 0 0 2px #fff,0 1px 6px rgba(0,0,0,.35)}
+.mp-pin .i{position:relative;width:16px;height:16px;color:#FFB020}
+.mp-pin[aria-pressed=true]::before{background:#FF7A00}.mp-pin[aria-pressed=true] .i{color:#121212}
+.mp-card{display:grid;gap:8px;margin:2px 0;padding:12px 14px;border-radius:16px;background:var(--fill);font-size:var(--t-sec);line-height:1.4}
+.mp-card p{margin:0}.mp-ct{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}.mp-ct>div{display:grid;gap:1px;min-width:0}
+.mp-ct b{font-size:17px;line-height:1.25;overflow-wrap:anywhere}.mp-ct small,.mp-cat-e{color:var(--sec);font-size:var(--t-note)}
+.mp-x{flex:none;width:var(--h-tap,44px);height:var(--h-tap,44px);margin:-8px -10px 0 0;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--text)}
+.mp-x .i{width:20px;height:20px}
+.mp-pe{color:var(--sec)}.mp-pl{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--bg)}.mp-pl small{color:var(--sec);font-size:var(--t-note)}
+.mp-dl{display:grid;gap:4px;margin:0}.mp-dl>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px}.mp-dl dt{color:var(--sec);font-size:var(--t-note)}.mp-dl dd{margin:0;overflow-wrap:anywhere}
+.mp-av{padding:8px 10px;border-radius:12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}.mp-no,.mp-aff{color:var(--sec);font-size:var(--t-note)}
+.mp-card .sim-go{justify-self:start;display:inline-flex;align-items:center;min-height:var(--h-tap,44px);padding:0 14px;border-radius:999px;text-decoration:none;font-weight:700}
+.mp-fo summary{cursor:pointer;color:var(--sec);font-size:var(--t-note);min-height:32px;display:flex;align-items:center}.mp-fo p{font-size:var(--t-note);color:var(--sec);overflow-wrap:anywhere}

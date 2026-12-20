@@ -629,7 +629,8 @@ function zoomIniziale(id) {   /* la mappa si apre ingrandita sul monumento (che 
   return Math.round(Math.min(6, Math.max(1, mp.R / (1.5 * Math.max(e, 40)))) * 10) / 10;
 }
 function svgDiMappa(id, mp, S, opz) {
-  return root.Mappa.svg(mp, corpiDi(id), S.sole, { pv: Number.isInteger(opz.pv) ? opz.pv : undefined, gps: opz.gps, facce: mp.generica ? S.facce : null, sfondo: !mp.generica });
+  const corpi = corpiDi(id), senza3d = !corpi.length, RV = root.Mappa.raggiVista(mp, corpi);   // v158: dove non c'e' il modello 3D si mostrano le facce come nella pianta di prima (barrette colorate), fuori dal contorno del monumento
+  return root.Mappa.svg(mp, corpi, S.sole, { pv: Number.isInteger(opz.pv) ? opz.pv : undefined, gps: opz.gps, facce: mp.generica || senza3d ? S.facce : null, raggioFacce: RV.monumento, sfondo: !mp.generica });
 }
 function svgMappaSolo(id, d, minuti, opz) {   /* solo il disegno sopra (Sole, ombre, facce, punti): e' l'unica cosa che cambia quando muovi l'ora */
   opz = opz || {}; const mp = mappaSim(id, opz), S = mp && simulazione(id, d, minuti); return mp && S ? svgDiMappa(id, mp, S, opz) : "";
@@ -648,10 +649,15 @@ function htmlMappa(id, d, minuti, opz) {
   const corpi = corpiDi(id), stima = corpi.some(c => c.stimato), senzaH = !mp.generica && mp.edifici.some(e => e.height === null || e.height === undefined);
   const leg = mp.generica
     ? `<p class="sim-nd">Mappa di OpenStreetMap (serve internet). L'altezza degli edifici non la so: le ombre non sono disegnate, la loro lunghezza la trovi scritta qui sotto.</p><p class="sim-nd" data-sim-offline hidden>Le tessere della mappa non si caricano: restano il Sole e le facce.</p>`
-    : `<p class="sim-leg2"><span><i class="lg lg-l"></i>lato al Sole</span><span><i class="lg lg-o"></i>lato in ombra</span><span><i class="lg lg-s"></i>ombra a terra</span>${stima ? `<span><i class="lg lg-b"></i>altezza stimata</span>` : ""}</p>${senzaH ? `<p class="sim-nd">Gli edifici intorno senza altezza nota non hanno ombra.</p>` : ""}`;
+    : `<p class="sim-leg2"><span><i class="lg lg-l"></i>lato al Sole</span><span><i class="lg lg-o"></i>lato in ombra</span><span><i class="lg lg-s"></i>ombra a terra</span>${stima ? `<span><i class="lg lg-b"></i>altezza stimata</span>` : ""}</p>${senzaH ? `<p class="sim-nd">Gli edifici intorno senza altezza nota non hanno ombra.</p>` : ""}${(mp.avvertenze || []).map(x => `<p class="sim-nd">${esc(x)}</p>`).join("")}`;
   return `<div class="sim-fig sim-map">${htmlCornice(id, mp, S, opz)}</div>${leg}<p class="sim-ora" data-sim-ora>${htmlSimOra(id, d, minuti)}</p>`;
 }
 /* i punti di vista: li scegli tu. Per ognuno: i dati (distanza, direzione, accesso, fonte) e, calcolato, dove sta il Sole rispetto a te che guardi il monumento */
+function postiVicini(id) { const P = root.POSTI && Array.isArray(root.POSTI.voci) ? root.POSTI.voci : []; return P.filter(v => v.vicino_a && v.vicino_a.id === id).sort((a, b) => a.vicino_a.distanza_m - b.vicino_a.distanza_m); }
+function htmlPostiVicini(id) {   // posti con fonte a meno di 600 m da questo luogo: si apre la mappa su quel posto
+  const L = postiVicini(id); if (!L.length) return ""; const nome = { mercato: "mercato", antiquario: "antiquario", negozio: "negozio", bottega: "bottega", terrazza: "terrazza", panoramico: "punto panoramico", foto: "posto per le foto", altro: "altro" };
+  return `<section class="sim-pvs"><h4 class="sim-h">Qui vicino</h4><p class="sim-nd">Da una ricerca su fonti pubbliche, con la fonte nella scheda. Le distanze sono dal punto del luogo indicato dalla fonte.</p><ul class="sim-pvl">${L.map(v => `<li><button type="button" class="sim-pvb sim-pq" data-sim-posto="${esc(v.id)}"><span class="sim-pvt"><b>${esc(v.nome)}</b><small>${esc(nome[v.categoria] || v.categoria)} · a ${v.vicino_a.distanza_m} m · ${esc(v.accesso)}</small></span></button></li>`).join("")}</ul></section>`;
+}
 function htmlPunti(id, d, minuti, opz) {
   const mp = mappaPronta(id), S = simulazione(id, d, minuti); if (!mp || !S || !mp.pv.length) return "";
   const sel = opz && Number.isInteger(opz.pv) && opz.pv >= 0 && opz.pv < mp.pv.length ? opz.pv : -1, Mo = motore();
@@ -693,7 +699,7 @@ function htmlSimDet(id, d, minuti, generica, opz) {
   const fascia = w ? `<p class="sim-fa">Fascia consigliata <b>${esc(fmFin(w))}</b>${dentro ? " · ci sei dentro" : ""}</p>` : "";
   const verd = v ? `<p class="fl-dv-vd ${v.esito}">${esc(v.testo)}</p>` : "";
   const nota = S.orient ? `<p class="fs-nota">${esc(notaOrientamento(FACCIATE[id]))}. Disegno schematico: le facce sono dove guardano, non in scala.</p>` : `<p class="fs-nota">Disegno schematico, non in scala: l'altezza dell'edificio non è nota, per questo l'ombra è un multiplo dell'altezza.</p>`;
-  return `${htmlPunti(id, d, minuti, opz)}${facce}<p class="sim-omt">${esc(om)}</p>${fascia}${verd}<h4 class="sim-h">La giornata</h4>${htmlStrisciaSim(id, d, minuti)}${nota}`;
+  return `${htmlPunti(id, d, minuti, opz)}${htmlPostiVicini(id)}${facce}<p class="sim-omt">${esc(om)}</p>${fascia}${verd}<h4 class="sim-h">La giornata</h4>${htmlStrisciaSim(id, d, minuti)}${nota}`;
 }
 function htmlSimulazione(id, d, minuti, generica, vista, opz) {
   const l = luogoPerId(id), x = doveScattare(d).find(y => y.id === id); if (!l || !x) return "";
@@ -950,7 +956,7 @@ Object.assign(API, { htmlCosaScatto, scenarioPerMomento, opzCosa, fmtOra: m => A
 function passoManuale(man, par, dir, fmin) {   // v136: un passo di 1/3 di stop su uno dei tre valori (dir +1 = piu' luce)
   if (!X || !man || !["f", "t", "iso"].includes(par)) return man; const m = Object.assign({}, man); m[par] = X.passoMan(par, m[par], dir, fmin); return m;
 }
-Object.assign(API, { fmt: m => A.fmt(m), haMappa, haMappaSim, frazionePunto, zoomIniziale, mappaPronta, mappaSim, htmlMappa, htmlPunti, svgMappaSolo, lucePunto, statoLucePunto, scena3d, ha3D, htmlSimOra, SIM, simulazione, stricciaSim, htmlStrisciaSim, svgSim, htmlSimFig, htmlSimDet, htmlSimulazione, giornoLuoghiIniziale, rigaLuogo, htmlLuoghi, parolaFac, FAC_COME, notaOrientamento, MIGLIORE, campioniFaccia, righeMomenti, migliorFaccia, verdettoFascia, scattoLuogo, verdettoLuogo, partenzaRiga, tesseraCieloAnteprima, FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
+Object.assign(API, { fmt: m => A.fmt(m), postiVicini, htmlPostiVicini, haMappa, haMappaSim, frazionePunto, zoomIniziale, mappaPronta, mappaSim, htmlMappa, htmlPunti, svgMappaSolo, lucePunto, statoLucePunto, scena3d, ha3D, htmlSimOra, SIM, simulazione, stricciaSim, htmlStrisciaSim, svgSim, htmlSimFig, htmlSimDet, htmlSimulazione, giornoLuoghiIniziale, rigaLuogo, htmlLuoghi, parolaFac, FAC_COME, notaOrientamento, MIGLIORE, campioniFaccia, righeMomenti, migliorFaccia, verdettoFascia, scattoLuogo, verdettoLuogo, partenzaRiga, tesseraCieloAnteprima, FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
 API.html = html; API.htmlGiorno = htmlGiorno; API.selettore = selettore; API.giorniScelta = giorniScelta;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoLuce = API;
 })(typeof window !== "undefined" ? window : globalThis);
