@@ -268,6 +268,9 @@ const FACCIATE = {
   "l-haveli": { tol: 6, m: "utente", base: "hai scelto la facciata sulla via del Patwa Haveli; la via è stretta e la misura è su soli 15 m", facce: [["Sud-Sud-Ovest", 195.7]] },
   "l-fatehpur": { tol: 6, m: "street", base: "è il Buland Darwaza: la scalinata e l'arco principale guardano a Sud", facce: [["Sud", 181]] },
   "l-agrafort": { tol: 6, m: "street", base: "è l'Amar Singh Gate, ingresso dei visitatori, lato esterno; l'ingresso a gomito rende incerto il muro", facce: [["Sud-Sud-Ovest", 205]] },
+  /* v162: dal file degli azimut (19/12). India Gate: contorno OSM senza nome, assunto come il monumento (affidabilita' bassa nel file); Toorji: due punti presi a mano che il file aveva etichettato Kuldhara ma cadono a Jodhpur, assegnati al pozzo per la posizione (da confermare) */
+  "l-indiagate": { tol: 4, m: "osm", base: "è il lato Ovest, da dove si arriva da Kartavya Path; il contorno in OpenStreetMap non ha nome ed è assunto come India Gate (affidabilità bassa)", facce: [["Ovest", 272.2], ["Est", 92.2]] },
+  "l-toorji": { tol: 3, m: "utente", base: "hai misurato la facciata sul lato Sud del pozzo; i due punti erano stati assegnati per posizione a Toorji Ka Jhalra (da confermare) e distano solo 22 m", facce: [["Sud", 180.9]] },
   "l-itimad": { tol: 5, m: "sat", base: "la tomba è ruotata di circa 15° dal Nord; l'ingresso è a Est (Sahapedia), ma un testo del 1937 dice che solo la porta Sud è vera", facce: [["Est", 105.5]] },
   "l-ghat": { tol: 25, m: "dedotto", base: "i ghat sono sulla riva ovest del Gange e guardano a Est, verso il fiume e l'alba", facce: [["Est, sul fiume", 90]] },
   "l-assi": { tol: 25, m: "dedotto", base: "i ghat sono sulla riva ovest del Gange e guardano a Est, verso il fiume e l'alba", facce: [["Est, sul fiume", 90]] },

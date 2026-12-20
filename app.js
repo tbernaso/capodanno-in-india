@@ -224,7 +224,7 @@ function creditiHtml(g) {
 function luoghiCorpo(sel) {
   const G = window.GUIDA || {}, ix = P.tappe.findIndex(t => t.id === sel), t = P.tappe[ix], g = G[t.id];
   const avv = g && window.UIKit && UIKit.infoBtn ? UIKit.infoBtn("Come leggere le schede", g.avviso.replace(/\.\s+(?=[«A-ZÀ-Ý])/g, ".\n").split("\n")) : "";   // niente lookbehind: su iPhone piu' vecchi non si carica
-  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-v" data-capv="${esc(t.id)}"></div>` : ""}${window.Posti && Posti.nPosti(t.id) ? `<button type="button" class="cap-pst" data-posti-vai="${esc(t.id)}">${ic("sacchetto")}${Posti.nPosti(t.id)} posti da conoscere</button>` : ""}${avv}</div>`;
+  const testa = `<div class="cap-h"><div class="k">${esc(t.n)} / 05 · ${esc(t.nome)} · ${esc(t.date)}</div><div class="cap-t">${esc(t.parola)}</div>${g ? `<div class="cap-pills"><div class="cap-v" data-capv="${esc(t.id)}"></div>${window.Posti && Posti.nPosti(t.id) ? `<button type="button" class="cap-pst" data-posti-vai="${esc(t.id)}" aria-label="${Posti.nPosti(t.id)} posti da conoscere">${ic("sacchetto")}<span class="cap-pst-t">${Posti.nPosti(t.id)} posti<span class="cap-pst-x"> da conoscere</span></span></button>` : ""}</div>` : ""}${avv}</div>`;
   let corpo;
   if (!g) corpo = `<section class="cap cap-vuoto" data-tema="${esc(t.tema)}">${testa}<p class="sec cap-p">Guida in preparazione.</p></section>`;
   else {

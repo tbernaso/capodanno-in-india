@@ -434,9 +434,9 @@ test("v139 regole e orari dei luoghi: solo dati con fonte e affidabilita' media/
 });
 
 test("v140 facciate: a che ora il Sole illumina la facciata (frontale / tre quarti / radente / ombra); solo 9 luoghi con orientamento dedotto e dichiarato tale; Sole basso non e' buio; mai dati inventati", () => {
-  const FAC_COME_OK = k => ["osm", "utente", "street", "sat", "dedotto"].includes(k), FA = F.FACCIATE; assert.equal(Object.keys(FA).length, 20, "v144: 20 luoghi con orientamento");
+  const FAC_COME_OK = k => ["osm", "utente", "street", "sat", "dedotto"].includes(k), FA = F.FACCIATE; assert.equal(Object.keys(FA).length, 22, "v144: 20 luoghi con orientamento (v162: + India Gate e Toorji)");
   for (const [id, f] of Object.entries(FA)) { assert.ok(f.tol >= 2 && f.tol <= 25 && FAC_COME_OK(f.m), id + ": margine d'errore e modo dichiarati"); assert.ok(f.base.length > 20, id + ": motivo scritto"); assert.ok(f.facce.length >= 1 && f.facce.every(([n, az]) => n && az >= 0 && az < 360), id); }
-  for (const id of ["l-sarnath", "l-jsforte", "l-cittavecchia", "l-sardar", "l-indiagate", "l-bagore", "l-toorji", "l-qutub", "l-lotus", "l-kuldhara", "l-citypalace", "l-jantar", "l-sahelion"]) assert.ok(!FA[id], id + ": senza un orientamento sicuro (o senza facciata) non c'e'");
+  for (const id of ["l-sarnath", "l-jsforte", "l-cittavecchia", "l-sardar", "l-bagore", "l-qutub", "l-lotus", "l-kuldhara", "l-citypalace", "l-jantar", "l-sahelion"]) assert.ok(!FA[id], id + ": senza un orientamento sicuro (o senza facciata) non c'e'");
   assert.equal(FA["l-taj"].facce.length, 4); assert.deepEqual(FA["l-taj"].facce.map(f => f[1]), [179.6, 89.3, 270.1, 359.6], "misurati sul contorno OSM"); assert.equal(FA["l-jama"].facce[0][1], 86.3, "Jama Masjid: 86,3 misurato (prima 87 dedotto)"); assert.equal(FA["l-hawa"].facce[0][1], 103.8, "Hawa Mahal: la griglia di Jaipur e' ruotata di 14 gradi (prima 90)"); assert.equal(FA["l-forterosso"].facce[0][1], 272.4); assert.equal(FA["l-udcity"].facce[0][1], 265.5); assert.equal(FA["l-bangla"].facce[0][1], 33.3); assert.equal(FA["l-albert"].facce[0][1], 13.3); assert.equal(FA["l-ghat"].m, "dedotto", "i ghat restano dedotti e lo dicono");
   // luceFaccia: soglie e casi limite
   const S = (az, alt) => ({ az, alt }), LF = F.luceFaccia;
@@ -547,7 +547,7 @@ test("v143 facciata nella fascia consigliata: cosa trovi all'inizio, a meta' e a
 
 test("v144 orientamenti misurati: 20 luoghi con facciata (OSM, Street View, satellite, punti A-B tuoi), ogni valore dichiara come e' stato ottenuto; i dati incerti restano fuori; «direzione di vista» dove non c'e' un muro; facciata mai/solo di striscio in luce; 3 coordinate corrette", () => {
   const FA = F.FACCIATE, fm = Astro.fmt;
-  for (const id of ["l-indiagate", "l-bagore", "l-toorji", "l-qutub", "l-lotus", "l-kuldhara", "l-jsforte", "l-sarnath", "l-jantar", "l-sahelion", "l-citypalace"]) assert.ok(!FA[id], id + ": fuori (incerto o senza facciata)");
+  for (const id of ["l-bagore", "l-qutub", "l-lotus", "l-kuldhara", "l-jsforte", "l-sarnath", "l-jantar", "l-sahelion", "l-citypalace"]) assert.ok(!FA[id], id + ": fuori (incerto o senza facciata)");
   assert.equal(F.notaOrientamento(FA["l-taj"]), "Orientamento misurato sul contorno dell'edificio in OpenStreetMap (±2°)"); assert.equal(F.notaOrientamento(FA["l-bangla"]), "Orientamento misurato da te sulla mappa (±3°)"); assert.equal(F.notaOrientamento(FA["l-fatehpur"]), "Orientamento letto da Street View (±6°)"); assert.equal(F.notaOrientamento(FA["l-ghat"]), "Orientamento dedotto dall'architettura, non misurato (±25°)");
   assert.deepEqual(["l-mehran", "l-amber"].map(i => !!FA[i].vista), [true, true]); assert.equal(F.parolaFac("l-amber", "Luce sulla facciata"), "Luce sulla direzione di vista"); assert.equal(F.parolaFac("l-taj", "Luce sulla facciata"), "Luce sulla facciata");
   const x = (d, id) => F.doveScattare(d).find(y => y.id === id), v = (d, id) => F.verdettoFascia(id, d, x(d, id).finestre[0]);

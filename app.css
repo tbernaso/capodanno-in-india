@@ -2100,8 +2100,12 @@ button.db-tra{cursor:pointer}
 }
 
 /* ===== v160: i posti sono guida del viaggio: sezione «Posti da conoscere» sotto ogni tappa del Piano, «Qui vicino» nella scheda del luogo ===== */
-.cap-pst{display:inline-flex;align-items:center;gap:6px;min-height:var(--h-tap,44px);margin:8px 8px 0 0;padding:0 14px;border:0;border-radius:999px;background:rgba(255,255,255,.55);color:inherit;font:700 15px Arial,Helvetica,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.cap-pst .i{width:18px;height:18px}
+/* v162: la pillola dei posti ha lo stesso corpo di «x di x visti» (.cap-v): stessa altezza, stesso carattere; l'area che si tocca resta di 44 px grazie a ::after */
+.cap-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}   /* il tasto «i» sta in alto a destra, piu' su delle pillole: non serve lasciargli posto */
+.cap-pills .cap-v{margin-top:0}
+.cap-pst{position:relative;display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 14px;border:0;border-radius:999px;background:rgba(255,255,255,.55);color:inherit;font:inherit;font-size:16px;font-weight:700;line-height:inherit;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cap-pst::after{content:"";position:absolute;inset:-6px -4px}
+.cap-pst .i{width:16px;height:16px}
 .cap-pst:active{scale:.96}
 .pst-sez{scroll-margin-top:72px}
 .pst-in{margin:0 var(--m) 6px;font-size:var(--t-note);line-height:1.4;color:var(--sec)}
@@ -2131,15 +2135,10 @@ button.db-tra{cursor:pointer}
 .pst-dl>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px}
 .pst-dl dt{color:var(--sec);font-size:var(--t-note)}
 .pst-dl dd{margin:0;overflow-wrap:anywhere}
-.pst-av{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
-.pst-av .i{flex:none;width:16px;height:16px;margin-top:2px}
-.pst-no2,.pst-aff{color:var(--sec);font-size:var(--t-note)}
 .pst-az{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pst-lg{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-tap,44px);padding:0 14px;border:0;border-radius:999px;background:var(--fill);color:var(--text);font:var(--t-sec) Arial,Helvetica,sans-serif;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pst-lg .i{width:16px;height:16px;flex:none}
 .pst-lg:active,.pst-v:active{scale:.97}
-.pst-fo summary{cursor:pointer;color:var(--sec);font-size:var(--t-note);min-height:32px;display:flex;align-items:center}
-.pst-fo p{font-size:var(--t-note);color:var(--sec);overflow-wrap:anywhere}
 .pst-vic{display:grid;gap:6px;margin:4px 0 6px}
 .pst-v{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;width:100%;min-height:var(--h-tap,44px);padding:6px 10px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);color:var(--text);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pst-v span{display:grid;gap:1px;min-width:0}
@@ -2155,3 +2154,20 @@ button.db-tra{cursor:pointer}
 .pst-sez .pst-l>:nth-child(2){animation-delay:.05s}.pst-sez .pst-l>:nth-child(3){animation-delay:.1s}.pst-sez .pst-l>:nth-child(n+4){animation-delay:.15s}
 .pst-sez .pst-ch.pst-no{animation:lu-pulsa 2.6s ease-in-out 2}
 }
+
+/* ===== v162: orari brevi nella scheda del posto; i dettagli e la fonte stanno nella finestra «info» ===== */
+.pst-dl dd .info-b.kit-piu{margin:0 0 0 6px;min-height:32px;font-size:var(--t-note);white-space:nowrap}
+.pst-az .info-b.kit-piu{display:inline-flex;align-items:center;min-height:var(--h-tap,44px);margin:0;padding:0 14px;border-radius:999px;background:var(--fill);color:var(--text);font:var(--t-sec) Arial,Helvetica,sans-serif;text-decoration:none}
+.pst-az .info-b.kit-piu:active{scale:.97}
+
+/* v162: sotto i 390 px le due pillole della testata (x di x visti / posti da conoscere) non entrano in una riga insieme all'icona: l'icona sparisce, il corpo resta lo stesso */
+@media (max-width:389px){.cap-pst .i{display:none}}
+
+/* v162: sotto i 360 px il testo si accorcia a «14 posti» (servono circa 358 px per tenere le due pillole su una riga) */
+@media (max-width:359px){.cap-pst-x{display:none}}
+
+/* ===== v163: recensioni e foto su Google: i due collegamenti alle mappe sono bottoni a tutta larghezza, le pillole (luogo vicino, dettagli) sotto ===== */
+.pst-az{align-items:stretch}
+.pst-az>.btn.lg-m{flex:1 1 100%;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--h-btn,48px);text-decoration:none}
+.pst-az>.btn.lg-m .i{width:18px;height:18px;flex:none}
+.pst-az>.pst-gm{background:var(--ink);color:#fff}

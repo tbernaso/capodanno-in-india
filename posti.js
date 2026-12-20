@@ -41,30 +41,56 @@ function chiusureViaggio(v) {
   return out;
 }
 const giorniChiusi = (L, art) => L.map(g => LUNGO[g]).join(" e ");
+/* v163 · recensioni e foto: un link che apre Google Maps con la RICERCA per nome e citta' (non per coordinate: con le coordinate si vedrebbe solo un puntino senza scheda).
+   Si apre solo se tocchi il bottone; l'app non manda niente a nessuno. La ricerca e' scritta a mano per ogni posto (campo «ricerca» in posti-dati.js); se manca, si usa il nome senza parentesi e la citta'. */
+const GMAPS = "https://www.google.com/maps/search/?api=1&query=";
+function linkRecensioni(v) {
+  if (!v) return null; const q = String(v.ricerca || (v.nome ? String(v.nome).replace(/\s*\([^)]*\)/g, "").trim() + ", " + (v.luogo_vero || v.citta || "") : "")).replace(/[\s,]+$/, "").trim();
+  return q ? GMAPS + encodeURIComponent(q) : null;
+}
+const RANGE = /(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/g;
+const hh = (h, m) => String(h).padStart(2, "0") + ":" + m;
+const GG_SOLO = "domenica|lunedì|martedì|mercoledì|giovedì|venerdì|sabato";
+/* v162 · gli orari delle fonti sono frasi lunghe («Dato in contrasto: 10:00-19:00 (Rajasthan Tour Planner, ...), 10:00-23:00 (Zingbus, ...)»): nella scheda va solo l'essenziale, il testo intero sta nel modale «Dettagli».
+   Si prendono SOLO gli orari scritti nel testo (nessun orario inventato); se non ce n'e', si dice che non sono precisi. */
+function orariBreve(txt) {
+  const t = String(txt == null ? "" : txt).trim(); if (!t || /^non so$/i.test(t)) return { breve: "", dettagli: false };
+  const rg = []; for (const m of t.matchAll(RANGE)) { const s = hh(m[1], m[2]) + "–" + hh(m[3], m[4]); if (!rg.includes(s)) rg.push(s); }
+  const disc = /contrast|conflitt|discord|non concord/i.test(t); let b, m;
+  if (rg.length) b = rg.slice(0, 2).join(" o ") + (disc && rg.length > 1 ? " · fonti discordi" : "");
+  else if ((m = /(?:dalle|apertura|apre alle?)\s*(\d{1,2})[:.](\d{2})/i.exec(t))) b = "Dalle " + hh(m[1], m[2]);
+  else if (/tutto il giorno|24 ore/i.test(t)) b = "Aperto tutto il giorno";
+  else if ((m = new RegExp("solo (?:la |il )?(" + GG_SOLO + ")", "i").exec(t))) b = "Solo " + (/^domenica$/i.test(m[1]) ? "la " : "il ") + m[1].toLowerCase();
+  else b = "Orari non precisi";
+  return { breve: b, dettagli: !/^\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}$/.test(t) };
+}
+/* il bottone che apre la finestra «info» dell'app (stessa di «Leggi tutto» nelle schede dei luoghi): il gestore e' globale, in spese.js */
+const infoBtn = (titolo, par, etichetta, cl) => `<button type="button" class="info-b kit-piu${cl ? " " + cl : ""}" data-info="${esc(JSON.stringify({ t: titolo, p: par }))}" aria-haspopup="dialog" aria-label="${esc(etichetta + ": " + titolo)}">${esc(etichetta)}</button>`;
+const AFF = { alta: "alta, più fonti", media: "media, una fonte seria", bassa: "bassa, una sola fonte debole" };
 function chip(t, cl) { return `<span class="pst-ch${cl ? " " + cl : ""}">${esc(t)}</span>`; }
 function chipsPosto(v, nomi) {
   const cv = chiusureViaggio(v), out = [];
   if (cv.chiuso.length) out.push(chip("chiuso di " + giorniChiusi((v.chiuso || []).filter(g => cv.chiuso.some(d => giornoSett(d) === g))), "pst-no"));
   else if (cv.forse.length) out.push(chip("forse chiuso di " + giorniChiusi((v.chiuso_forse || []).filter(g => cv.forse.some(d => giornoSett(d) === g))), "pst-fo"));
+  if (v.affidabilita === "bassa") out.push(chip("dato poco sicuro", "pst-fo"));
   if (v.accesso === "libero") out.push(chip("ingresso libero")); else if (v.accesso && v.accesso !== "non so") out.push(chip(v.accesso));
   if (v.vicino_a && nomi[v.vicino_a.id]) out.push(chip("a " + v.vicino_a.distanza_m + " m da " + nomi[v.vicino_a.id].nome));
   return out.join("");
 }
 function schedaPosto(v, nomi, ic) {
-  const c = CAT[v.categoria] || CAT.altro, cv = chiusureViaggio(v), M = motore(), lk = M && M.linkMappa ? M.linkMappa(v.punto[0], v.punto[1], 17) : null, righe = [];
-  if (v.orari && v.orari !== "non so") righe.push(["Orari", v.orari]);
-  if (cv.chiuso.length) righe.push(["Nel viaggio", "Secondo la fonte, chiuso nei giorni in cui sei qui: " + elenco(cv.chiuso) + "."]);
-  if (cv.forse.length) righe.push(["Nel viaggio", "Forse chiuso (le fonti non concordano): " + elenco(cv.forse) + "."]);
-  if (v.quando) righe.push(["Momento", v.quando + " (secondo la fonte)"]);
-  righe.push(["Accesso", v.accesso || "non so"]); if (v.costo && v.costo !== "non so") righe.push(["Costo", v.costo]);
-  const aff = { alta: "Affidabilità alta: più fonti", media: "Affidabilità media: una fonte seria", bassa: "Affidabilità bassa: una sola fonte debole" }[v.affidabilita] || "Affidabilità non nota";
+  const c = CAT[v.categoria] || CAT.altro, cv = chiusureViaggio(v), M = motore(), lk = M && M.linkMappa ? M.linkMappa(v.punto[0], v.punto[1], 17) : null, righe = [], ob = orariBreve(v.orari), gm = linkRecensioni(v);
+  if (ob.breve) righe.push(["Orari", ob.breve, ob.dettagli ? infoBtn("Orari · " + v.nome, [["Secondo le fonti: ", String(v.orari)], "Orari e chiusure cambiano: controlla sul posto."], "Dettagli") : ""]);
+  if (cv.chiuso.length) righe.push(["Chiuso", elenco(cv.chiuso) + " · secondo la fonte", ""]);
+  if (cv.forse.length) righe.push(["Forse chiuso", elenco(cv.forse) + " · fonti non concordi", ""]);
+  if (v.quando) righe.push(["Momento", v.quando, ""]);
+  righe.push(["Accesso", v.accesso || "non so", ""]); if (v.costo && v.costo !== "non so") righe.push(["Costo", v.costo, ""]);
+  const det = []; if (v.perche && v.perche !== v.cosa_e) det.push(v.perche); if (v.avvertenze) det.push(["Attenzione: ", v.avvertenze]); if (/stimat/i.test(v.note || "") && v.note) det.push(v.note);
+  det.push(["Affidabilità: ", AFF[v.affidabilita] || "non nota"]); det.push(["Fonte: ", String(v.fonte)]);
   const vic = v.vicino_a && nomi[v.vicino_a.id] ? `<button type="button" class="pst-lg" data-luogo-vai="${esc(v.vicino_a.id)}">${ic("indietro")}<span>Vicino a <b>${esc(nomi[v.vicino_a.id].nome)}</b> · ${v.vicino_a.distanza_m} m</span></button>` : "";
   return `<details class="pst" id="pst-${esc(v.id)}" data-posto="${esc(v.id)}"><summary><i class="pst-ic">${ic(c[2])}</i><span class="pst-t"><b>${esc(v.nome)}</b><small>${esc(v.cosa_e)}</small><span class="pst-chs">${chipsPosto(v, nomi)}</span></span><i class="pst-chv" aria-hidden="true"></i></summary>`
-    + `<div class="pst-c"><p class="pst-z">${esc(c[1])} · ${esc(v.zona || v.citta)}</p>${v.perche && v.perche !== v.cosa_e ? `<p>${esc(v.perche)}</p>` : ""}`
-    + `<dl class="pst-dl">${righe.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join("")}</dl>`
-    + (v.avvertenze ? `<p class="pst-av">${ic("avviso")}<span>${esc(v.avvertenze)}</span></p>` : "") + (/stimat/i.test(v.note || "") && v.note ? `<p class="pst-no2">${esc(v.note)}</p>` : "")
-    + `<p class="pst-aff">${esc(aff)}.</p><div class="pst-az">${lk ? `<a class="btn s lg-m" href="${esc(lk)}">${ic("posizione")}Apri in Guru Maps</a>` : ""}${vic}</div>`
-    + `<details class="pst-fo"><summary>Fonte</summary><p>${esc(v.fonte)}</p></details></div></details>`;
+    + `<div class="pst-c"><p class="pst-z">${esc(c[1])} · ${esc(v.zona || v.citta)}</p>`
+    + `<dl class="pst-dl">${righe.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}${r[2]}</dd></div>`).join("")}</dl>`
+    + `<div class="pst-az">${gm ? `<a class="btn s lg-m pst-gm" href="${esc(gm)}" target="_blank" rel="noopener" aria-label="Recensioni e foto su Google Maps (si apre fuori dall'app)">${ic("stella")}Recensioni e foto</a>` : ""}${lk ? `<a class="btn s lg-m" href="${esc(lk)}">${ic("posizione")}Apri in Guru Maps</a>` : ""}${vic}${infoBtn(v.nome, det, v.avvertenze ? "Avvertenze e fonte" : "Dettagli e fonte", "pst-det")}</div></div></details>`;
 }
 /* la sezione di una tappa: dopo i luoghi della guida */
 function htmlTappa(tappa, ic) {
@@ -78,6 +104,6 @@ function htmlVicini(luogoId, ic) {
   ic = ic || icona; const L = postiVicini(luogoId); if (!L.length) return "";
   return `<p class="lbl">Qui vicino</p><div class="pst-vic">${L.map(v => { const c = CAT[v.categoria] || CAT.altro; return `<button type="button" class="pst-v" data-posto-vai="${esc(v.id)}"><i class="pst-ic">${ic(c[2])}</i><span><b>${esc(v.nome)}</b><small>${esc(c[1])} · a ${v.vicino_a.distanza_m} m</small></span></button>`; }).join("")}</div>`;
 }
-const API = { CAT, TAPPA_DI, CITTA_DI, conteggi, tappaDi, postiTappa, nPosti, postiVicini, perId, giornoSett, chiusureViaggio, schedaPosto, htmlTappa, htmlVicini };
+const API = { CAT, TAPPA_DI, CITTA_DI, conteggi, tappaDi, postiTappa, nPosti, postiVicini, perId, giornoSett, chiusureViaggio, schedaPosto, htmlTappa, htmlVicini, orariBreve, linkRecensioni };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Posti = API;
 })(typeof window !== "undefined" ? window : globalThis);
