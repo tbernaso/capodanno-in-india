@@ -20,18 +20,35 @@ function avvia() {
      accordion che si aprono e chiudono scorrendo, valori che «battono» quando cambiano, tasto scelto che fa un piccolo «pop». */
   const movOk = () => { try { return !(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch { return true; } };
   const EASE = "cubic-bezier(.2,.7,.2,1)"; let entraDa = 0;
+  const opzSim = () => ({ zm: sim && sim.zm, pv: sim && sim.pv, gps: gps && gpsStato === "ok" ? gps : null });   // v155: cosa serve alla mappa per disegnarsi
+  let rafMappa = 0, ultimaMappa = 0;
+  function aggiornaFig(subito) {   // la mappa si ridisegna sul posto (senza rifare la pagina); mentre muovi l'ora, al massimo una volta per fotogramma
+    const fai = () => { rafMappa = 0; if (!sim || !el || sim.v === "3d") return; const fig = el.querySelector("[data-sim-fig]"); if (fig) fig.innerHTML = F.htmlSimFig(sim.id, sim.g, simM(), sim.v, opzSim()); };
+    if (subito) { if (rafMappa) { root.clearTimeout(rafMappa); rafMappa = 0; } fai(); return; }
+     const t = Date.now(); if (t - ultimaMappa > 90) { ultimaMappa = t; fai(); return; }   // al massimo ~10 al secondo mentre trascini: la mappa pesa piu' del 3D (strade ed edifici in SVG)
+     if (!rafMappa) rafMappa = root.setTimeout(fai, 90);
+  }
+  function aggiornaDet() { const det = sim && el && el.querySelector("[data-sim-det]"); if (det) det.innerHTML = F.htmlSimDet(sim.id, sim.g, simM(), versione(chiMem()) !== "tommaso", opzSim()); }
   const simM = () => { const r = el && el.querySelector("[data-sim-r]"); return sim && Number.isFinite(sim.m) ? sim.m : r ? Number(r.value) : 600; };
+    /* v153: bussola in alto a destra del 3D: la N dice dov'e' il Nord, il punto giallo da dove viene il Sole. Cambiando l'ora si muove solo il punto: il modello resta fermo. */
+    function rosa3d(cx, W, ori, sole) {
+      const x0 = W - 32, y0 = 32, R = 20; cx.save(); cx.fillStyle = "rgba(243,240,232,.86)"; cx.beginPath(); cx.arc(x0, y0, R + 11, 0, 7); cx.fill(); cx.strokeStyle = "rgba(18,18,18,.35)"; cx.lineWidth = 1; cx.beginPath(); cx.arc(x0, y0, R, 0, 7); cx.stroke();
+      const n = ori.dir(0); cx.strokeStyle = "#121212"; cx.lineWidth = 2.5; cx.lineCap = "round"; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x0 + n[0] * R, y0 + n[1] * R); cx.stroke();
+      cx.fillStyle = "#121212"; cx.font = "bold 11px Arial,Helvetica,sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText("N", x0 + n[0] * (R + 7), y0 + n[1] * (R + 7));
+      if (sole && sole.sopra) { const s = ori.dir(sole.az); cx.fillStyle = "#FFB020"; cx.strokeStyle = "#FF7A00"; cx.lineWidth = 2; cx.beginPath(); cx.arc(x0 + s[0] * R * 0.9, y0 + s[1] * R * 0.9, 5, 0, 7); cx.fill(); cx.stroke(); }
+      cx.restore();
+    }
     function disegna3d() {
       const cv = el && el.querySelector("[data-sim-cv]"), M3 = root.Modello3D; if (!cv || !sim || !M3 || !root.MODELLI3D) return;
-      if (!sim.mod) { try { sim.mod = M3.costruisci(root.MODELLI3D[sim.id]); } catch { sim.mod = null; } } if (!sim.mod) return;
+      if (!sim.mod) { try { sim.scena = F.scena3d(sim.id); sim.mod = M3.costruisci(sim.scena.dati, { discoMin: sim.scena.discoMin }); } catch { sim.mod = null; } } if (!sim.mod) return;
       if (sim.yaw === undefined) { sim.yaw = sim.mod.ingresso != null ? sim.mod.ingresso : 180; sim.pitch = 30; }
       const S = F.simulazione(sim.id, sim.g, simM()); if (!S) return; const W = cv.width, H = cv.height;
       if (!sim.cam || sim.cam.yaw !== sim.yaw || sim.cam.pitch !== sim.pitch) sim.cam = { yaw: sim.yaw, pitch: sim.pitch, g: M3.prepara(sim.mod, { w: W, h: H, yaw: sim.yaw, pitch: sim.pitch, zoom: .78 }) };   // un po' di terreno intorno: ci cadono le ombre
-      const img = M3.ombreggia(sim.cam.g, S.sole), cx = cv.getContext("2d"); if (cx) cx.putImageData(new root.ImageData(img.data, W, H), 0, 0);
+      const img = M3.ombreggia(sim.cam.g, S.sole, { terreno: sim.scena && sim.scena.terreno }), cx = cv.getContext("2d"); if (cx) { cx.putImageData(new root.ImageData(img.data, W, H), 0, 0); rosa3d(cx, W, M3.orientamento(sim.yaw, sim.pitch), S.sole); }
     }
   function disegna(anima) {
     if (!el) return; const y = el.scrollTop;
-    el.innerHTML = `<div class="top"><span class="marchio"><span>Foto</span></span><span class="vc"></span></div><section class="fl">${sim ? `<div class="sim">${F.htmlSimulazione(sim.id, sim.g, sim.m, versione(chiMem()) !== "tommaso", sim.v)}</div>` : F.html(Date.now(), I, modo === "scatto" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, aperti: [...aperti], ...cosa })}</section>`;   // v146: la simulazione del Sole sostituisce la pagina finche' non la chiudi
+    el.innerHTML = `<div class="top"><span class="marchio"><span>Foto</span></span><span class="vc"></span></div><section class="fl">${sim ? `<div class="sim">${F.htmlSimulazione(sim.id, sim.g, sim.m, versione(chiMem()) !== "tommaso", sim.v, opzSim())}</div>` : F.html(Date.now(), I, modo === "scatto" ? giornoS : sel, versione(chiMem()), { modo, luogo, ora, gps, gpsStato, aperti: [...aperti], ...cosa })}</section>`;   // v146: la simulazione del Sole sostituisce la pagina finche' non la chiudi
     const a = el.querySelector(".fl-sel [aria-selected=true]"); if (a && a.scrollIntoView) { try { a.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} }
     el.scrollTop = y; aggiornaBussola(); if (sim && sim.v === "3d") disegna3d();   // v147: il modello 3D si dipinge dopo che la pagina e' pronta
     if (anima) entraDa = Date.now();   // un ridisegno silenzioso (la risposta del GPS) subito dopo non cancella l'entrata: la fa proseguire da dove era
@@ -95,8 +112,8 @@ function avvia() {
     if (gpsStato === "cerco") return; gpsStato = "cerco";
     try {
       nav.geolocation.getCurrentPosition(
-        p => { const q = { lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5), acc: p.coords.accuracy }; if (F.gpsValido(q)) { gps = q; gpsStato = "ok"; } else { gps = null; gpsStato = "fuori"; } if (modo === "scatto") disegna(); },
-        () => { gpsStato = "no"; if (modo === "scatto") disegna(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+        p => { const q = { lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5), acc: p.coords.accuracy }; if (F.gpsValido(q)) { gps = q; gpsStato = "ok"; } else { gps = null; gpsStato = "fuori"; } if (sim) aggiornaFig(true); if (modo === "scatto") disegna(); },
+        () => { gpsStato = "no"; if (sim) aggiornaFig(true); if (modo === "scatto") disegna(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
     } catch { gpsStato = "no"; }
   }
   /* v131: «Dove scattare» (pagina Giorno) segue l'orologio: il riepilogo da chiuso e il segno «Adesso» nell'elenco; cambia solo se qualcosa e' cambiato */
@@ -141,13 +158,14 @@ function avvia() {
       const t = ev.target.closest ? ev.target : null; if (!t) return;
 
       /* v146: simulazione del Sole di un luogo (pianta + ora + facce in luce) */
-      const lv = t.closest("[data-lu-vai]"); if (lv) { aperti.add("lu:" + lv.dataset.luVai); disegna(false); const tgt = el.querySelector('details[data-acc="lu:' + lv.dataset.luVai + '"]'); if (tgt && tgt.scrollIntoView) { try { tgt.scrollIntoView({ block: "start", behavior: movOk() ? "smooth" : "auto" }); } catch {} } return; }   // v148: dal riepilogo della luce dorata al giorno
-      const sa = t.closest("[data-sim]"); if (sa) { sim = { id: sa.dataset.sim, g: sa.dataset.simG, m: undefined, y: el.scrollTop, v: "pianta" }; disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
+      const sa = t.closest("[data-sim]"); if (sa) { sim = { id: sa.dataset.sim, g: sa.dataset.simG, m: undefined, y: el.scrollTop, v: "pianta", zm: "zona", pv: null }; if (F.haMappa(sim.id)) chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
       if (sim) {
         if (t.closest("[data-sim-chiudi]")) { const y = sim.y; sim = null; disegna(false); el.scrollTop = y || 0; return; }
         const sv = t.closest("[data-sim-scatto]"); if (sv) { const mm = simM(); sim = null; modo = "scatto"; luogo = sv.dataset.sl; giornoS = sv.dataset.sg; ora = mm; cosa = { ...cosa, mon: sv.dataset.sid || undefined }; if (sv.dataset.ss) cosa = { ...cosa, man: undefined, scenario: sv.dataset.ss, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }
         const vi = t.closest("[data-sim-vista]"); if (vi) { if (vi.dataset.simVista === "3d" && !F.ha3D(sim.id)) return; sim.m = simM(); sim.v = vi.dataset.simVista === "3d" ? "3d" : "pianta"; disegna(false); return; }
         const gi = t.closest("[data-sim-gira]"); if (gi) { sim.yaw = ((sim.yaw === undefined ? 180 : sim.yaw) + Number(gi.dataset.simGira) + 360) % 360; disegna3d(); return; }
+        const zb = t.closest("[data-sim-zm]"); if (zb) { sim.zm = zb.dataset.simZm; aggiornaFig(true); return; }
+        const pb = t.closest("[data-sim-pv],[data-sim-pvl]"); if (pb) { const i = Number(pb.dataset.simPv !== undefined ? pb.dataset.simPv : pb.dataset.simPvl); sim.pv = sim.pv === i ? null : i; if (sim.pv !== null) sim.zm = F.zoomPer(sim.id, i, sim.zm); aggiornaFig(true); aggiornaDet(); return; }
         const pa = t.closest("[data-sim-passo]"); if (pa) { simImposta(Number(pa.dataset.simPasso) + simM(), true); return; }
         const fa = t.closest("[data-sim-fascia]"); if (fa) { simImposta(Number(fa.dataset.simFascia), true); return; }
         if (t.closest("[data-sim-adesso]")) { simImposta(F.oraAttuale(), true); return; }
@@ -190,16 +208,18 @@ function avvia() {
       if (!sim || !el) return; m = Math.max(0, Math.min(1435, Math.round(m / 5) * 5)); sim.m = m;
       const r = el.querySelector("[data-sim-r]"), fig = el.querySelector("[data-sim-fig]"), det = el.querySelector("[data-sim-det]"); if (!r || !fig || !det) return;
       if (ancheCursore) r.value = String(m); r.setAttribute("aria-valuetext", F.fmt ? F.fmt(m) : String(m));
-      if (sim.v === "3d") { const po = el.querySelector("[data-sim-ora]"); if (po) po.innerHTML = F.htmlSimOra(sim.id, sim.g, m); disegna3d(); } else fig.innerHTML = F.htmlSimFig(sim.id, sim.g, m, sim.v);
-      det.innerHTML = F.htmlSimDet(sim.id, sim.g, m, versione(chiMem()) !== "tommaso");
+      if (sim.v === "3d") { const po = el.querySelector("[data-sim-ora]"); if (po) po.innerHTML = F.htmlSimOra(sim.id, sim.g, m); disegna3d(); } else aggiornaFig();
+      det.innerHTML = F.htmlSimDet(sim.id, sim.g, m, versione(chiMem()) !== "tommaso", opzSim());
     }
 
     /* v147: modello 3D di un luogo: si dipinge su un canvas con il motore software di modello3d.js; la camera (prepara) si rifa solo se giri, l'ora cambia solo luce e ombre (ombreggia) */
     let drag = null, rafId = 0;
-    el.addEventListener("pointerdown", ev => { const cv = ev.target && ev.target.closest ? ev.target.closest("[data-sim-cv]") : null; if (!cv || !sim) return; if (sim.yaw === undefined) { sim.yaw = 180; sim.pitch = 30; } drag = { x: ev.clientX, y: ev.clientY, yaw: sim.yaw, pitch: sim.pitch }; try { cv.setPointerCapture(ev.pointerId); } catch {} });
-    el.addEventListener("pointermove", ev => { if (!drag || !sim) return; sim.yaw = ((drag.yaw - (ev.clientX - drag.x) * 0.6) % 360 + 360) % 360; sim.pitch = Math.max(8, Math.min(80, drag.pitch + (ev.clientY - drag.y) * 0.3)); if (!rafId) rafId = root.requestAnimationFrame(() => { rafId = 0; disegna3d(); }); });
-    const fineDrag = () => { const era = drag; drag = null; if (era && sim) disegna3d(); };   // al rilascio l'ultimo fotogramma e' sempre dipinto el.addEventListener("pointerup", fineDrag); el.addEventListener("pointercancel", fineDrag);
-    el.addEventListener("input", ev => { const t = ev.target; if (sim && t && t.matches && t.matches("[data-sim-r]")) simImposta(Number(t.value), false); });
+    el.addEventListener("pointerdown", ev => { const cv = ev.target && ev.target.closest ? ev.target.closest("[data-sim-cv]") : null; if (!cv || !sim) return; if (sim.yaw === undefined) { sim.yaw = 180; sim.pitch = 30; } drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, yaw: sim.yaw, pitch: sim.pitch }; try { cv.setPointerCapture(ev.pointerId); } catch {} });
+    el.addEventListener("pointermove", ev => { if (!drag || !sim) return; if (ev.pointerId !== drag.id || (ev.pointerType === "mouse" && ev.buttons === 0) || !(ev.target && ev.target.closest && ev.target.closest("[data-sim-cv]"))) { drag = null; return; }   // v153: ruota solo il dito che ha toccato il disegno; se il rilascio si e' perso, qualsiasi altro movimento (il cursore dell'ora) NON ruota il modello
+      sim.yaw = ((drag.yaw - (ev.clientX - drag.x) * 0.6) % 360 + 360) % 360; sim.pitch = Math.max(8, Math.min(80, drag.pitch + (ev.clientY - drag.y) * 0.3)); if (!rafId) rafId = root.requestAnimationFrame(() => { rafId = 0; disegna3d(); }); });
+    const fineDrag = () => { const era = drag; drag = null; if (era && sim) disegna3d(); };   // al rilascio l'ultimo fotogramma e' sempre dipinto
+    el.addEventListener("pointerup", fineDrag); el.addEventListener("pointercancel", fineDrag); el.addEventListener("lostpointercapture", fineDrag);
+    el.addEventListener("input", ev => { const t = ev.target; if (sim && t && t.matches && t.matches("[data-sim-r]")) { drag = null; simImposta(Number(t.value), false); } });
     el.addEventListener("change", ev => {
       const t = ev.target; if (!t || !t.matches) return;
       if (t.matches("[data-fs=luogo]")) { cosa = { ...cosa, mon: undefined }; luogo = t.value; giornoS = F.giornoPerLuogo(luogo, Date.now()); disegna(true); }

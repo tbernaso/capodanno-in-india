@@ -58,7 +58,7 @@ function corpo(c, centro) {   // un corpo del JSON -> { nome, forma, base: [[x,y
   const tutti = (base || []).concat(ctr ? [ctr] : []); if (tutti.some(p => Math.hypot(p[0], p[1]) > MAX_DIST)) return R("a piu' di " + MAX_DIST + " m dal centro: coordinate sbagliate?");
   if (base && Math.abs(area2(base)) < 0.5) return R("impronta quasi nulla");
   if (base && forma !== "cilindro" && autoInt(base)) return R("poligono con auto-intersezioni");
-  return { nome, forma, base, z0: q.z0, z1: q.z1, centro: ctr, raggio: r, affidabilita: c.affidabilita || "", fonte: c.fonte || "", avvisi: av, lisci: forma === "cilindro", stimato: stimato || c.stima === true, profilo: prof };
+  return { nome, forma, base, z0: q.z0, z1: q.z1, centro: ctr, raggio: r, affidabilita: c.affidabilita || "", fonte: c.fonte || "", avvisi: av, lisci: forma === "cilindro", stimato: stimato || c.stima === true, profilo: prof, contesto: c.contesto === true };
 }
 function valida(j) {   // { ok, errori[], avvisi[], modelli: n }
   const errori = [], avvisi = []; let n = 0;
@@ -79,16 +79,21 @@ function indice(j) {   // dal JSON di Claude a { id: monumento } (solo quelli co
   for (const m of j.monumenti) { if (!m || !m.id || !coordOk(m.centro) || !Array.isArray(m.corpi)) continue; if (m.corpi.some(c => !corpo(c, m.centro).salta)) out[m.id] = m; }
   return out;
 }
+function corpiLocali(m) {   // v155: i corpi del modello come forme in metri [Est, Nord] dal suo centro (la mappa ci disegna ombre e lati in luce)
+  if (!m || !coordOk(m.centro) || !Array.isArray(m.corpi)) return [];
+  const out = []; for (const c of m.corpi) { const k = corpo(c, m.centro); if (k.salta) continue; out.push({ nome: k.nome, forma: k.forma, base: k.base, centro: k.centro, raggio: k.raggio, z0: k.z0, z1: k.z1, profilo: k.profilo, stimato: k.stimato }); }
+  return out;
+}
 /* ---------- costruzione: corpi -> triangoli ---------- */
-function costruisci(m) {
+function costruisci(m, opz) {
   if (!m || !coordOk(m.centro) || !Array.isArray(m.corpi)) return null;
-  const tris = [], corpi = [], avvisi = []; let bi = 0;
+  const tris = [], corpi = [], avvisi = [], ctxB = new Set(); let bi = 0;
   const T = (p0, p1, p2, n0, n1, n2, col, b) => tris.push({ p: [p0, p1, p2], n: [n0, n1, n2], col, b });
   const nrm = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(x[0], x[1], x[2]) || 1; return [x[0] / l, x[1] / l, x[2] / l]; };
   const cima = (base, z, col, b) => { for (const [i, j, k] of triangola(base)) T([base[i][0], base[i][1], z], [base[j][0], base[j][1], z], [base[k][0], base[k][1], z], [0, 0, 1], [0, 0, 1], [0, 0, 1], col, b); };
   for (const c of m.corpi) {
     const k = corpo(c, m.centro); if (k.salta) { avvisi.push(k.nome + ": " + k.salta); continue; } for (const a of k.avvisi) avvisi.push(k.nome + ": " + a);
-    const col0 = COLORI[c.forma] || COLORI.prisma, col = k.stimato ? col0.map((v, i) => v * .5 + [.70, .78, .92][i] * .5) : col0, b = bi++, n0 = tris.length;   // i corpi con altezza stimata sono azzurrini: si vede a colpo d'occhio cosa e' dato e cosa no
+    const col0 = COLORI[c.forma] || COLORI.prisma, col = k.contesto ? [.80, .76, .70] : k.stimato ? col0.map((v, i) => v * .5 + [.70, .78, .92][i] * .5) : col0, b = bi++, n0 = tris.length; if (k.contesto) ctxB.add(b);   // i corpi con altezza stimata sono azzurrini: si vede a colpo d'occhio cosa e' dato e cosa no
     if (k.forma === "prisma" || k.forma === "cilindro") {
       const B = k.base, n = B.length;
       for (let i = 0; i < n; i++) {
@@ -110,18 +115,21 @@ function costruisci(m) {
       for (let a = 0; a < NA; a++) for (let s = 0; s < SEG; s++) { const s2 = (s + 1) % SEG; T(V[a][s], V[a][s2], V[a + 1][s2], N[a][s], N[a][s2], N[a + 1][s2], col, b); T(V[a][s], V[a + 1][s2], V[a + 1][s], N[a][s], N[a + 1][s2], N[a + 1][s], col, b); }
       if (k.profilo) { const Lr = V[NA], tp = [cx, cy, Lr[0][2]]; for (let s = 0; s < SEG; s++) T(Lr[s], Lr[(s + 1) % SEG], tp, [0, 0, 1], [0, 0, 1], [0, 0, 1], col, b); }   // coperchio in cima al profilo
     }
-    corpi.push({ nome: k.nome, forma: c.forma, z0: k.z0, z1: k.z1, tris: [n0, tris.length], affidabilita: k.affidabilita, stimato: k.stimato });
+    corpi.push({ nome: k.nome, forma: c.forma, z0: k.z0, z1: k.z1, tris: [n0, tris.length], affidabilita: k.affidabilita, stimato: k.stimato, contesto: k.contesto });
   }
   if (!tris.length) return null;
-  const core = []; for (const c of corpi) { let d = 0; for (let i = c.tris[0]; i < c.tris[1]; i++) for (const p of tris[i].p) d = Math.max(d, Math.hypot(p[0], p[1])); c.dist = d; if (d <= 150) core.push(c.tris); }   // v150: si inquadrano i corpi entro 150 m dal centro; quelli piu' lontani (porte, torri isolate) restano nel disegno ma non decidono lo zoom
-  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, maxZ = 0; for (const t of tris) for (const p of t.p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); maxZ = Math.max(maxZ, p[2]); }
+  const core = []; for (const c of corpi) { let d = 0; for (let i = c.tris[0]; i < c.tris[1]; i++) for (const p of tris[i].p) d = Math.max(d, Math.hypot(p[0], p[1])); c.dist = d; if (d <= 150 && !c.contesto) core.push(c.tris); }   // v150: si inquadrano i corpi entro 150 m dal centro; quelli piu' lontani (porte, torri isolate) restano nel disegno ma non decidono lo zoom
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, maxZ = 0; for (const t of tris) if (!ctxB.has(t.b)) for (const p of t.p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); maxZ = Math.max(maxZ, p[2]); }
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, R = Math.max(maxX - minX, maxY - minY, maxZ) / 2 * 1.08, RT = Math.max(R, 12);
-  const RD = Math.max(RT * 1.28, maxZ * 3), disco = cerchio([cx, cy], RD, 40),   // il terreno e' largo almeno 3 volte l'altezza: con il Sole a 18 gradi un'ombra e' lunga 3 volte il suo oggetto
+  const RD = Math.max(RT * 1.28, maxZ * 3, opz && num(opz.discoMin) ? opz.discoMin : 0), disco = cerchio([cx, cy], RD, 40),   // il terreno e' largo almeno 3 volte l'altezza: con il Sole a 18 gradi un'ombra e' lunga 3 volte il suo oggetto
     gcol = [.80, .77, .68], gb = bi; for (const [i, j, k2] of triangola(disco)) T([disco[i][0], disco[i][1], 0], [disco[j][0], disco[j][1], 0], [disco[k2][0], disco[k2][1], 0], [0, 0, 1], [0, 0, 1], [0, 0, 1], gcol, gb);
-  return { id: m.id || "", nome: m.nome || "", centro: m.centro, ingresso: m.ingresso_azimut && num(m.ingresso_azimut.gradi) ? m.ingresso_azimut.gradi : null, tris, nCorpi: corpi.length, corpi, avvisi, mid: [cx, cy, maxZ / 2], R: RT, disco: RD, altezza: maxZ, core: core.length ? core : null, nTriBody: tris.length - disco.length + 2 };
+  return { id: m.id || "", nome: m.nome || "", centro: m.centro, ingresso: m.ingresso_azimut && num(m.ingresso_azimut.gradi) ? m.ingresso_azimut.gradi : null, tris, nCorpi: corpi.length, corpi, avvisi, mid: [cx, cy, maxZ / 2], R: RT, disco: RD, gb, altezza: maxZ, core: core.length ? core : null, nTriBody: tris.length - disco.length + 2 };
 }
 /* ---------- grafica ---------- */
 const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function orientamento(yaw, pitch) {   // v153: dove vanno a finire sullo schermo le direzioni del terreno (azimut da Nord): serve per la bussola sul disegno
+  const cb = cameraBase(yaw, pitch); return { dir: az => { const a = az * RAD, v = [Math.sin(a), Math.cos(a), 0]; let x = dot(v, cb.r), y = -dot(v, cb.u); const l = Math.hypot(x, y) || 1; return [x / l, y / l]; } };
+}
 function cameraBase(yaw, pitch) {   // la camera sta nella direzione «yaw» (azimut da Nord) e all'altezza «pitch» rispetto al centro, e lo guarda
   const y = yaw * RAD, p = clamp(pitch, 3, 89) * RAD, d = [Math.sin(y) * Math.cos(p), Math.cos(y) * Math.cos(p), Math.sin(p)], f = [-d[0], -d[1], -d[2]], r = norm3(cross(f, [0, 0, 1])), u = cross(r, f); return { f, r, u };
 }
@@ -146,12 +154,12 @@ function prepara(mod, o) {   // la parte che dipende solo dalla camera (non dal 
   return { mod, W, H, ids, b0, b1, sc };
 }
 function ombreggia(g, sole, o) {   // il colore di ogni pixel: luce del Sole (con l'ombra vera) + luce del cielo
-  o = o || {}; const { mod, W, H, ids, b0, b1 } = g, alt = sole && num(sole.alt) ? sole.alt : -10, az = sole && num(sole.az) ? sole.az : 0, su = alt > 0;
+  o = o || {}; const terr = o.terreno || null; const { mod, W, H, ids, b0, b1 } = g, alt = sole && num(sole.alt) ? sole.alt : -10, az = sole && num(sole.az) ? sole.az : 0, su = alt > 0;
   const a = az * RAD, e = clamp(alt, 0.4, 90) * RAD, s = [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)], lf = [-s[0], -s[1], -s[2]];
   let lr = cross(lf, [0, 0, 1]); lr = Math.hypot(lr[0], lr[1], lr[2]) < 1e-6 ? [1, 0, 0] : norm3(lr); const lu = cross(lr, lf), SM = o.mappa || 1024;
   let sm = null, u0 = 0, v0 = 0, us = 1;
   if (su) {
-    let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9; for (const t of mod.tris) for (const p of t.p) { const u = dot(p, lr), v = dot(p, lu); a0 = Math.min(a0, u); a1 = Math.max(a1, u); c0 = Math.min(c0, v); c1 = Math.max(c1, v); }
+    let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9; for (let q = 0; q < mod.nTriBody; q++) for (const p of mod.tris[q].p) { const u = dot(p, lr), v = dot(p, lu); a0 = Math.min(a0, u); a1 = Math.max(a1, u); c0 = Math.min(c0, v); c1 = Math.max(c1, v); }
     const ext = Math.max(a1 - a0, c1 - c0) * 1.02 + 1; u0 = (a0 + a1) / 2 - ext / 2; v0 = (c0 + c1) / 2 - ext / 2; us = SM / ext; sm = new Float32Array(SM * SM).fill(Infinity);
     for (let i = 0; i < mod.nTriBody; i++) { const t = mod.tris[i]; raster({ id: 0, s: t.p.map(p => [(dot(p, lr) - u0) * us, (dot(p, lu) - v0) * us, dot(p, lf)]) }, SM, SM, { depth: sm }); }
   }
@@ -161,13 +169,18 @@ function ombreggia(g, sole, o) {   // il colore di ogni pixel: luce del Sole (co
     const id = ids[i]; if (id < 0) continue; const t = mod.tris[id], w0 = b0[i], w1 = b1[i], w2 = 1 - w0 - w1, P = [w0 * t.p[0][0] + w1 * t.p[1][0] + w2 * t.p[2][0], w0 * t.p[0][1] + w1 * t.p[1][1] + w2 * t.p[2][1], w0 * t.p[0][2] + w1 * t.p[1][2] + w2 * t.p[2][2]];
     const N = norm3([w0 * t.n[0][0] + w1 * t.n[1][0] + w2 * t.n[2][0], w0 * t.n[0][1] + w1 * t.n[1][1] + w2 * t.n[2][1], w0 * t.n[0][2] + w1 * t.n[1][2] + w2 * t.n[2][2]]), ndl = Math.max(0, dot(N, s));
     let lit = 0; if (su && ndl > 0) { const x = (dot(P, lr) - u0) * us, y = (dot(P, lu) - v0) * us, d = dot(P, lf), bs = .12 + Math.min(4, texel * 1.5 * Math.sqrt(Math.max(0, 1 - ndl * ndl)) / Math.max(ndl, .03)); lit = (lookup(x - 1, y - 1, d, bs) + lookup(x + 1, y - 1, d, bs) + lookup(x - 1, y + 1, d, bs) + lookup(x + 1, y + 1, d, bs) + 2 * lookup(x, y, d, bs)) / 6; }
-    const k = sunI * ndl * lit, c = t.col, o4 = i * 4; px[o4] = clamp((c[0] * (amb[0] + sunC[0] * k)) * 255, 0, 255); px[o4 + 1] = clamp((c[1] * (amb[1] + sunC[1] * k)) * 255, 0, 255); px[o4 + 2] = clamp((c[2] * (amb[2] + sunC[2] * k)) * 255, 0, 255); px[o4 + 3] = 255;
+    const k = sunI * ndl * lit, c = (terr && t.b === mod.gb && campionaTerreno(terr, P[0], P[1])) || t.col, o4 = i * 4;   // v155: sul terreno, i colori della mappa
+    px[o4] = clamp((c[0] * (amb[0] + sunC[0] * k)) * 255, 0, 255); px[o4 + 1] = clamp((c[1] * (amb[1] + sunC[1] * k)) * 255, 0, 255); px[o4 + 2] = clamp((c[2] * (amb[2] + sunC[2] * k)) * 255, 0, 255); px[o4 + 3] = 255;
   }
   return { w: W, h: H, data: px };
+}
+function campionaTerreno(T, x, y) {   // v155: colore [0..1] del terreno in un punto (metri dal centro del modello); null fuori dalla mappa
+  const i = Math.floor((x + T.R) / (2 * T.R) * T.N), j = Math.floor((T.R - y) / (2 * T.R) * T.N);
+  if (i < 0 || j < 0 || i >= T.N || j >= T.N) return null; const o = (j * T.N + i) * 3; return [T.data[o] / 255, T.data[o + 1] / 255, T.data[o + 2] / 255];
 }
 function render(mod, o) { return ombreggia(prepara(mod, o), o.sole, o); }
 /* quali facce guardano verso il Sole: utile ai test e alla legenda */
 const facce = (sole) => sole && sole.alt > 0 ? { az: sole.az, alt: sole.alt } : null;
-const API = { valida, indice, costruisci, prepara, ombreggia, render, cameraBase, triangola, quote, FORME, MAX_DIST, facce, loc, mLon, M_LAT };
+const API = { corpiLocali, campionaTerreno, orientamento, valida, indice, costruisci, prepara, ombreggia, render, cameraBase, triangola, quote, FORME, MAX_DIST, facce, loc, mLon, M_LAT };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Modello3D = API;
 })(typeof window !== "undefined" ? window : globalThis);

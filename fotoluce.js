@@ -596,57 +596,78 @@ function svgSim(S) {
   const lab = "Pianta dall'alto: " + (S.sole.sopra ? "il Sole è a " + S.sole.punto + ", " + Math.round(S.sole.alt) + "° sopra l'orizzonte" : "il Sole è sotto l'orizzonte") + (S.ombra ? ", le ombre vanno verso " + S.ombra.punto : "");
   return `<svg class="sim-svg" viewBox="0 0 300 300" role="img" aria-label="${esc(lab)}">${g}</svg>`;
 }
+/* ---------- v155 · la mappa del luogo: strade, edifici, Sole, ombre, punti di vista, GPS ---------- */
+const haMappa = id => !!(root.MAPPE && root.MAPPE[id] && root.Mappa);
+const mappaPronta = id => { if (!haMappa(id)) return null; const md = root.MODELLI3D && root.MODELLI3D[id]; try { return root.Mappa.prepara(root.MAPPE[id], md && Array.isArray(md.centro) ? md.centro : null); } catch { return null; } };
+const corpiDi = id => { const md = root.MODELLI3D && root.MODELLI3D[id]; try { return md && root.Modello3D ? root.Modello3D.corpiLocali(md) : []; } catch { return []; } };
+function lucePunto(p, sole) {   // dal punto di vista, guardando il monumento: dov'e' il Sole rispetto a te
+  if (!sole || !(sole.alt > 2)) return sole && sole.alt > -0.833 ? "Sole quasi all'orizzonte: luce debole" : "Sole sotto l'orizzonte";
+  const rel = ((sole.az - p.guardaVerso + 540) % 360) - 180, a = Math.abs(rel);
+  if (a <= 45) return "Sole di fronte a te: controluce sul monumento";
+  if (a >= 135) return "Sole alle tue spalle: il monumento è in piena luce";
+  return rel > 0 ? "Sole sulla destra: luce di lato" : "Sole sulla sinistra: luce di lato";
+}
+function zoomPer(id, i, corrente) {   // il livello di zoom piu' piccolo (da quello attuale in su) che mostra il punto di vista
+  const mp = mappaPronta(id); if (!mp || !mp.pv[i]) return corrente || "zona"; const RV = root.Mappa.raggiVista(mp, corpiDi(id)), p = mp.pv[i], ord = ["mon", "zona", "area"], da = Math.max(0, ord.indexOf(corrente));
+  for (let k = da; k < 3; k++) if (Math.max(Math.abs(p.x), Math.abs(p.y)) <= RV[ord[k]] * 0.93) return ord[k]; return "area";
+}
+function htmlMappa(id, d, minuti, opz) {
+  const Mp = root.Mappa, mp = mappaPronta(id), S = simulazione(id, d, minuti); if (!mp || !S) return "";
+  opz = opz || {}; const corpi = corpiDi(id), zm = ["mon", "zona", "area"].includes(opz.zm) ? opz.zm : "zona";
+  const zb = [["mon", "Monumento"], ["zona", "Zona"], ["area", "Area"]].map(([k, t]) => `<button type="button" data-sim-zm="${k}" aria-pressed="${zm === k}">${t}</button>`).join("");
+  const svg = Mp.svg(mp, corpi, S.sole, { zm, pv: Number.isInteger(opz.pv) ? opz.pv : undefined, gps: opz.gps });
+  const stima = corpi.some(c => c.stimato), senzaH = mp.edifici.some(e => e.height === null || e.height === undefined);
+  const leg = `<p class="sim-leg2"><span><i class="lg lg-l"></i>lato al Sole</span><span><i class="lg lg-o"></i>lato in ombra</span><span><i class="lg lg-s"></i>ombra a terra</span>${stima ? `<span><i class="lg lg-b"></i>altezza stimata</span>` : ""}</p>${senzaH ? `<p class="sim-nd">Gli edifici intorno senza altezza nota non hanno ombra.</p>` : ""}`;
+  return `<div class="sim-zm" role="group" aria-label="Quanto vedere intorno">${zb}</div><div class="sim-fig sim-map">${svg}</div>${leg}<p class="sim-ora" data-sim-ora>${htmlSimOra(id, d, minuti)}</p>`;
+}
+function htmlPunti(id, d, minuti, opz) {
+  const mp = mappaPronta(id), S = simulazione(id, d, minuti); if (!mp || !S || !mp.pv.length) return "";
+  const sel = opz && Number.isInteger(opz.pv) && opz.pv >= 0 && opz.pv < mp.pv.length ? opz.pv : -1, Mo = motore();
+  const li = mp.pv.map((p, i) => { const on = i === sel, lk = Mo && Mo.linkMappa ? Mo.linkMappa(p.punto[0], p.punto[1], 18) : null;
+    const det = on ? `<div class="sim-pvd">${p.cosa_si_vede ? `<p>${esc(p.cosa_si_vede)}</p>` : ""}<p><b>${esc(lucePunto(p, S.sole))}</b></p>${p.luce ? `<p>Luce migliore: ${esc(p.luce)}</p>` : ""}${lk ? `<a class="sim-go" href="${esc(lk)}">Indicazioni fin qui</a>` : ""}${p.fonte ? `<small>Fonte: ${esc(p.fonte)}</small>` : ""}</div>` : "";
+    return `<li><button type="button" class="sim-pvb" data-sim-pvl="${i}" aria-pressed="${on}"><span class="sim-pvn">${i + 1}</span><span class="sim-pvt"><b>${esc(p.nome)}</b><small>a ${Math.round(p.dist)} m · da ${esc(root.Mappa.punto(p.daAz))} · ${esc(p.accesso)}</small></span></button>${det}</li>`; }).join("");
+  return `<section class="sim-pvs"><h4 class="sim-h">Punti di vista</h4><ul class="sim-pvl">${li}</ul></section>`;
+}
+function scena3d(id) {   // il modello 3D con, se c'e' la mappa: il terreno a colori (strade, acqua, verde) e gli edifici intorno di cui si conosce l'altezza (con ombra)
+  const md = root.MODELLI3D && root.MODELLI3D[id]; if (!md) return null; const mp = mappaPronta(id), Mp = root.Mappa;
+  if (!mp) return { dati: md, discoMin: 0, terreno: null, contesto: 0 };
+  const grezzi = (root.MAPPE[id].edifici || []).filter(e => e && Array.isArray(e.vertici) && e.vertici.length >= 3 && e.height > 0), dist = e => { const L = Mp.loc(e.vertici[0], md.centro); return Math.hypot(L[0], L[1]); };
+  const ctx = grezzi.slice().sort((a, b) => dist(a) - dist(b)).slice(0, 60).map((e, i) => ({ nome: e.nome || "Edificio " + (i + 1), forma: "prisma", vertici: e.vertici, min_height: 0, height: e.height, contesto: true, affidabilita: "OSM", fonte: "mappa" }));
+  const e = Mp.raggiVista(mp, corpiDi(id)).monumento, Rt = Math.max(90, Math.min(260, e * 2.4)), ter = Mp.terreno(mp, { N: 640, R: Rt });   // v155: il terreno e' largo in proporzione al monumento (un tempio da 16 m non deve avere i quadratini del terreno da 0,8 m)
+  return { dati: Object.assign({}, md, { corpi: md.corpi.concat(ctx) }), discoMin: ter.R * 1.02, terreno: ter, contesto: ctx.length };
+}
 const ha3D = id => !!(root.MODELLI3D && root.MODELLI3D[id]);
 function htmlSimOra(id, d, minuti) {
   const S = simulazione(id, d, minuti); if (!S) return "";
   const so = S.sole, sole = so.sopra ? "Sole a " + so.punto + ", " + Math.round(so.alt) + "° sopra l'orizzonte" : "Sole sotto l'orizzonte";
   return `<b>${esc(S.ora)}</b><span>${esc(cap1(S.luceNome))} · ${esc(sole)}</span>`;
 }
-function htmlSimFig(id, d, minuti, vista) {
+function htmlSimFig(id, d, minuti, vista, opz) {
   const S = simulazione(id, d, minuti); if (!S) return `<p class="fs-nota">Nessun dato per questo momento.</p>`;
-  if (vista === "3d" && ha3D(id)) return `<div class="sim-fig"><canvas class="sim-cv" data-sim-cv width="340" height="272" role="img" aria-label="${esc("Modello 3D di " + S.nome + ", con il Sole e le ombre alle " + S.ora)}"></canvas></div><div class="sim-gira"><button type="button" data-sim-gira="-30" aria-label="Gira il modello a sinistra">⟲</button><small>Trascina per girare</small><button type="button" data-sim-gira="30" aria-label="Gira il modello a destra">⟳</button></div><p class="sim-ora" data-sim-ora>${htmlSimOra(id, d, minuti)}</p>`;
+  if (vista === "3d" && ha3D(id)) return `<div class="sim-fig"><canvas class="sim-cv" data-sim-cv width="340" height="272" role="img" aria-label="${esc("Modello 3D di " + S.nome + ", con il Sole e le ombre alle " + S.ora)}"></canvas></div><div class="sim-gira"><button type="button" data-sim-gira="-30" aria-label="Gira il modello a sinistra">⟲</button><small>Trascina per girare · N = Nord · ● = da dove viene il Sole</small><button type="button" data-sim-gira="30" aria-label="Gira il modello a destra">⟳</button></div><p class="sim-ora" data-sim-ora>${htmlSimOra(id, d, minuti)}</p>`;
+  if (haMappa(id)) { const m = htmlMappa(id, d, minuti, opz); if (m) return m; }
   return `<div class="sim-fig">${svgSim(S)}</div><p class="sim-ora" data-sim-ora>${htmlSimOra(id, d, minuti)}</p>`;
 }
-function htmlSimDet(id, d, minuti, generica) {
+function htmlSimDet(id, d, minuti, generica, opz) {
   const S = simulazione(id, d, minuti); if (!S) return "";
   const x = doveScattare(d).find(y => y.id === id), w = x && x.finestre[0], so = S.sole, vista = !!(S.orient && S.orient.vista), pre = vista ? "Direzione di vista" : "Faccia";
   const rap = S.ombra ? S.ombra.rapporto : null;
-  const om = S.ombra ? "Le ombre vanno verso " + S.ombra.punto + " e sono lunghe " + (rap > 10 ? "oltre 10 volte l'altezza" : rap < 1.15 ? "circa quanto l'altezza" : "circa " + simN1(rap) + " volte l'altezza") + "." : so.sopra ? "Sole quasi all'orizzonte: le ombre sono lunghissime." : "Sole sotto l'orizzonte: niente ombre nette.";
+  const omOld = S.ombra ? "Le ombre vanno verso " + S.ombra.punto + " e sono lunghe " + (rap > 10 ? "oltre 10 volte l'altezza" : rap < 1.15 ? "circa quanto l'altezza" : "circa " + simN1(rap) + " volte l'altezza") + "." : so.sopra ? "Sole quasi all'orizzonte: le ombre sono lunghissime." : "Sole sotto l'orizzonte: niente ombre nette.";
+  const Hm = root.Mappa && root.Mappa.altezzaMassima ? root.Mappa.altezzaMassima(corpiDi(id)) : 0, om = Hm > 0 && S.ombra ? "Il punto più alto (" + Math.round(Hm) + " m) proietta un'ombra di circa " + Math.round(Hm * rap) + " m verso " + S.ombra.punto + "." : omOld;
   const facce = S.facce.length ? `<ul class="sim-fl">${S.facce.map(fc => `<li><i class="sim-sw ${fc.stato}"></i><span><b>${esc(pre)} ${esc(fc.nome)}</b> · ${esc(SIM_PAROLE[fc.stato])}</span></li>`).join("")}</ul>` : `<p class="sim-nd">Per questo luogo non c'è un orientamento da mostrare (nessuna facciata unica, oppure non ancora misurato): vedi il Sole e le ombre, ma non quali facce sono in luce.</p>`;
   const dentro = w && minuti >= w.da && minuti <= w.a, v = w ? verdettoFascia(id, d, w) : null;
   const fascia = w ? `<p class="sim-fa">Fascia consigliata <b>${esc(fmFin(w))}</b>${dentro ? " · ci sei dentro" : ""}</p>` : "";
   const verd = v ? `<p class="fl-dv-vd ${v.esito}">${esc(v.testo)}</p>` : "";
   const nota = S.orient ? `<p class="fs-nota">${esc(notaOrientamento(FACCIATE[id]))}. Disegno schematico: le facce sono dove guardano, non in scala.</p>` : `<p class="fs-nota">Disegno schematico, non in scala: l'altezza dell'edificio non è nota, per questo l'ombra è un multiplo dell'altezza.</p>`;
-  return `${facce}<p class="sim-omt">${esc(om)}</p>${fascia}${verd}<h4 class="sim-h">La giornata</h4>${htmlStrisciaSim(id, d, minuti)}${nota}`;
+  return `${htmlPunti(id, d, minuti, opz)}${facce}<p class="sim-omt">${esc(om)}</p>${fascia}${verd}<h4 class="sim-h">La giornata</h4>${htmlStrisciaSim(id, d, minuti)}${nota}`;
 }
-function htmlSimulazione(id, d, minuti, generica, vista) {
+function htmlSimulazione(id, d, minuti, generica, vista, opz) {
   const l = luogoPerId(id), x = doveScattare(d).find(y => y.id === id); if (!l || !x) return "";
   const m = Number.isFinite(minuti) ? Math.min(1435, Math.max(0, Math.round(minuti / 5) * 5)) : (Number.isFinite(x.ora) ? x.ora : 600), sc = scenaDi(x), oggi = O.dataIst(Date.now()) === d;
   const top = `<div class="sim-top"><button type="button" class="sim-x" data-sim-chiudi aria-label="Chiudi la simulazione"><svg class="i" aria-hidden="true"><use href="#i-chiudi"/></svg></button><div class="sim-tit"><b>${esc(l.nome)}</b><small>${esc(dataIt(d))} · ${esc(x.citta || "")}${sc ? " · " + esc(sc.nome) : ""}</small></div></div>`;
   const ctrl = `<div class="sim-ctrl"><input type="range" class="sim-r" data-sim-r min="0" max="1435" step="5" value="${m}" aria-label="Ora in India" aria-valuetext="${esc(A.fmt(m))}"><div class="sim-btns"><button type="button" data-sim-passo="-60">−1 h</button><button type="button" data-sim-passo="60">+1 h</button>${x.finestre[0] ? `<button type="button" data-sim-fascia="${x.ora}">Fascia consigliata</button>` : ""}${oggi ? `<button type="button" data-sim-adesso>Adesso</button>` : ""}</div></div>`;
   const az = `<div class="sim-az">${x.link ? `<a class="sim-go" href="${esc(x.link)}">Indicazioni</a>` : ""}<button type="button" class="sim-sv" data-sim-scatto data-sl="${esc(x.citta)}" data-sg="${d}"${sc ? ` data-ss="${sc.id}"` : ""} data-sid="${esc(id)}">Il mio scatto a quest'ora</button></div>`;
-  return `${top}${ha3D(id) ? `<div class="sim-vista" role="group" aria-label="Come vedere il luogo"><button type="button" data-sim-vista="pianta" aria-pressed="${vista !== "3d"}">Pianta</button><button type="button" data-sim-vista="3d" aria-pressed="${vista === "3d"}">Modello 3D</button></div>` : ""}<div data-sim-fig>${htmlSimFig(id, d, m, vista)}</div>${ctrl}<div data-sim-det>${htmlSimDet(id, d, m, generica)}</div>${az}`;
-}
-/* ---------- v148 · «Luce dorata nel programma»: quale giorno ne ha di piu' ----------
-   Conta, giorno per giorno, i luoghi IN PROGRAMMA quel giorno (gli stessi di «Dove scattare») che la ricerca consiglia in luce dorata, esclusi quelli chiusi quel giorno.
-   Accanto, le due fasce dorate del giorno (mattina nella citta' del mattino, sera in quella della sera). Il giorno con piu' luoghi e' segnato (a pari merito, tutti). */
-function riepilogoDorata() {
-  const righe = TUTTI().map(g => {
-    const lista = doveScattare(g.data), dor = lista.filter(x => x.luceNome === "luce dorata" && !(x.regole && x.regole.chiusoOggi));
-    return { d: g.data, titolo: dataIt(g.data), citta: [...new Set([g.cittaMattina, g.cittaSera].filter(Boolean))].join(" → "), n: dor.length, tot: lista.length, nomi: dor.map(x => x.nome), oroM: g.mattina ? g.mattina.oro : null, oroS: g.sera ? g.sera.oro : null };
-  }).filter(r => r.tot > 0);
-  const max = righe.reduce((m, r) => Math.max(m, r.n), 0);
-  return { righe, max, migliori: max > 0 ? righe.filter(r => r.n === max).map(r => r.d) : [], totale: righe.reduce((s, r) => s + r.n, 0), luoghi: righe.reduce((s, r) => s + r.tot, 0) };
-}
-function htmlDorata(ms) {
-  const R = riepilogoDorata(); if (!R.righe.length) return "";
-  const oggi = O.dataIst(Number.isFinite(ms) ? ms : Date.now()), fasce = r => [r.oroM ? "mattina " + fmR(r.oroM) : "", r.oroS ? "sera " + fmR(r.oroS) : ""].filter(Boolean).join(" · ");
-  const righe = R.righe.map(r => {
-    const best = R.migliori.includes(r.d), pct = R.max ? Math.round(r.n / R.max * 100) : 0, nome = r.n === 1 ? "1 luogo" : r.n + " luoghi";
-    return `<li><button type="button" class="dor-r${best ? " dor-best" : ""}" data-lu-vai="${r.d}" aria-label="${esc(r.titolo + (r.d === oggi ? ", oggi" : "") + ": " + (r.n ? nome + " in luce dorata" : "nessun luogo in luce dorata") + (best ? ", il giorno più ricco" : "") + ". Tocca per aprire i luoghi del giorno.")}"><span class="dor-g"><b>${esc(r.titolo)}</b><small>${esc(r.citta)}${r.d === oggi ? " · oggi" : ""}</small></span><span class="dor-b" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="dor-n">${r.n ? esc(String(r.n)) : "—"}${best ? `<small>più ricco</small>` : `<small>su ${r.tot}</small>`}</span></button><small class="dor-f">${esc(fasce(r))}</small></li>`;
-  }).join("");
-  const top = R.migliori.length ? R.righe.filter(r => R.migliori.includes(r.d)) : [], frase = R.max ? (top.length === 1 ? "Il giorno con più luce dorata è " + top[0].titolo + " (" + top[0].citta + "): " + top[0].n + " luoghi su " + top[0].tot + (top[0].nomi.length ? " · " + nomiCorti(top[0].nomi.map(n => ({ nome: n }))) : "") + "." : "I giorni con più luce dorata sono " + top.map(r => r.titolo).join(", ") + ": " + R.max + " luoghi ciascuno.") : "Nessun luogo del programma cade in luce dorata.";
-  return `<section class="fl-w dor"><h3>Luce dorata nel programma</h3><p class="dor-sum">${esc(frase)}</p><ul class="dor-l">${righe}</ul><p class="fs-nota">Conta i luoghi in programma quel giorno che la ricerca consiglia in luce dorata (non quelli chiusi). Le fasce sono quelle del Sole nella città del mattino e della sera.</p></section>`;
+  return `${top}${ha3D(id) ? `<div class="sim-vista" role="group" aria-label="Come vedere il luogo"><button type="button" data-sim-vista="pianta" aria-pressed="${vista !== "3d"}">${haMappa(id) ? "Mappa" : "Pianta"}</button><button type="button" data-sim-vista="3d" aria-pressed="${vista === "3d"}">Modello 3D</button></div>` : ""}<div data-sim-fig>${htmlSimFig(id, d, m, vista, opz)}</div>${ctrl}<div data-sim-det>${htmlSimDet(id, d, m, generica, opz)}</div>${az}`;
 }
 /* ---------- v145 · «Luoghi»: tutti i luoghi del viaggio, divisi per giorno ----------
    Un accordion per giorno (si apre quello di oggi, o il primo se il viaggio non e' cominciato); dentro, i luoghi in ordine di orario con scena e luce. Il tocco porta a «Il mio scatto» a quell'ora (come in «Dove scattare»). */
@@ -665,7 +686,7 @@ function htmlLuoghi(ms, generica, aperti) {
     const citta = [...new Set([g.cittaMattina, g.cittaSera].filter(Boolean))].join(" → "), tit = dataIt(g.data) + (g.data === oggi ? " · oggi" : "");
     return accordion("lu:" + g.data, tit, esc(lista.length + (lista.length === 1 ? " luogo" : " luoghi") + (citta ? " · " + citta : "")), `<ul class="lu-l">${ord.map(x => rigaLuogo(x, g.data)).join("")}</ul>`, aperti, "fl-lu-g");
   }).join("");
-  return `<div class="fl-top"><h2>Luoghi del viaggio</h2></div>${htmlDorata(ms)}<p class="fs-nota lu-in">Giorno per giorno, in ordine di orario. Tocca un luogo per vedere dove sta il Sole e come cadono luce e ombre alle varie ore.</p>${giorni}`;
+  return `<div class="fl-top"><h2>Luoghi del viaggio</h2></div><p class="fs-nota lu-in">Giorno per giorno, in ordine di orario. Tocca un luogo per vedere dove sta il Sole e come cadono luce e ombre alle varie ore.</p>${giorni}`;
 }
 function htmlGiorno(d, I, generica, ms, aperti) {
   const g = giorno(d); if (!g) return "";
@@ -895,7 +916,7 @@ Object.assign(API, { htmlCosaScatto, scenarioPerMomento, opzCosa, fmtOra: m => A
 function passoManuale(man, par, dir, fmin) {   // v136: un passo di 1/3 di stop su uno dei tre valori (dir +1 = piu' luce)
   if (!X || !man || !["f", "t", "iso"].includes(par)) return man; const m = Object.assign({}, man); m[par] = X.passoMan(par, m[par], dir, fmin); return m;
 }
-Object.assign(API, { riepilogoDorata, htmlDorata, fmt: m => A.fmt(m), ha3D, htmlSimOra, SIM, simulazione, stricciaSim, htmlStrisciaSim, svgSim, htmlSimFig, htmlSimDet, htmlSimulazione, giornoLuoghiIniziale, rigaLuogo, htmlLuoghi, parolaFac, FAC_COME, notaOrientamento, MIGLIORE, campioniFaccia, righeMomenti, migliorFaccia, verdettoFascia, scattoLuogo, verdettoLuogo, partenzaRiga, tesseraCieloAnteprima, FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
+Object.assign(API, { fmt: m => A.fmt(m), haMappa, mappaPronta, htmlMappa, htmlPunti, lucePunto, zoomPer, scena3d, ha3D, htmlSimOra, SIM, simulazione, stricciaSim, htmlStrisciaSim, svgSim, htmlSimFig, htmlSimDet, htmlSimulazione, giornoLuoghiIniziale, rigaLuogo, htmlLuoghi, parolaFac, FAC_COME, notaOrientamento, MIGLIORE, campioniFaccia, righeMomenti, migliorFaccia, verdettoFascia, scattoLuogo, verdettoLuogo, partenzaRiga, tesseraCieloAnteprima, FACCIATE, FAC_NOME, luceFaccia, finestreFaccia, testoFinestreFaccia, htmlFacciataDove, htmlFacciataScatto, REGOLE_LUOGO, noteLuogo, avvisoOrario, htmlCieloScatto, tesseraCielo, cieloDi, htmlDashboard, scenaDi, SCENA_LUOGO, FOLLA, passoManuale, etichettaPoseGiorno, quandoPose, datiPose, sintesiPose, righePose, widgetPoseNuovo, htmlCosaEPose, accordion, sintesiLuce, sintesiDove, htmlDoveLista, finestreDa, cittaVicina, doveScattare, widgetDove, MSG_BUSSOLA, rotta, scarto, testoDirezione, posRosa, rosaHtml, htmlDirezione, adessoVale, prossimiEventi, fmtTra, htmlTra, adessoIndia, EVENTI_LUCE, segnoOra, gruppiLuce, GPS_ID, gpsValido, luogoValido, luogoIniziale, nomeLuogo, soggiorno, giorniDi, intervalli, etichettaLuogo, giornoPerLuogo });
 API.html = html; API.htmlGiorno = htmlGiorno; API.selettore = selettore; API.giorniScelta = giorniScelta;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.FotoLuce = API;
 })(typeof window !== "undefined" ? window : globalThis);
