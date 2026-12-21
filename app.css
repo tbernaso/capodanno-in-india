@@ -2171,3 +2171,40 @@ button.db-tra{cursor:pointer}
 .pst-az>.btn.lg-m{flex:1 1 100%;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--h-btn,48px);text-decoration:none}
 .pst-az>.btn.lg-m .i{width:18px;height:18px;flex:none}
 .pst-az>.pst-gm{background:var(--ink);color:#fff}
+
+/* v168 · mappa dei posti nel Piano */
+.pstm{margin:10px var(--m) 4px}
+.pstm>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:var(--h-tap,44px);padding:0 14px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pstm>summary::-webkit-details-marker{display:none}
+.pstm>summary>span:first-child{flex:1}
+.pstm-n{font-size:var(--t-note);color:var(--sec);font-weight:400}
+.pstm[open]>summary .pst-chv{rotate:225deg}
+.pstm-c{padding:10px 0 2px}
+.pm-fr{aspect-ratio:1/1;max-height:70vh}
+.pm-pins{position:absolute;inset:0}
+.pm-pin{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--saffron);box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pm-pin::after{content:"";position:absolute;inset:-4px}
+.pm-pin .i{width:15px;height:15px}
+.pm-pin.sel{background:var(--saffron);color:var(--ink);z-index:2;scale:1.2}
+.pm-cap{margin:8px 0 0;font-size:var(--t-note);line-height:1.4;color:var(--sec);overflow-wrap:anywhere}
+.pm-cap b{color:var(--text)}
+.pm-apri,.pm-tutti{height:36px;margin:6px 6px 0 0;padding:0 14px;border:0;border-radius:999px;background:var(--fill);color:var(--text);font:700 var(--t-note) Arial,Helvetica,sans-serif;cursor:pointer}
+
+/* v171 · mappa dei posti: la citta' attiva si vede (prima solo aria-pressed) */
+.pstm .mp-chips button[aria-pressed=true]{background:var(--ink);color:var(--saffron)}
+/* v172 · cerchio col numero: piu' posti vicini */
+.pm-cl{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;padding:0;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:var(--saffron);color:var(--ink);font:700 var(--t-sec) Arial,Helvetica,sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pm-cl:active{scale:.94}
+
+/* v174 · animazioni che mancavano (misurate con il tocco simulato: 14 elementi su 15 non cambiavano niente alla pressione).
+   Stesso linguaggio dell'app: «scale» con var(--ease), pressione 0,96 (come .nav button); niente movimenti nuovi quando si ha «riduci movimento» (la regola globale in fondo li spegne tutti). */
+.info-b.kit-piu,.lg-gg,.apri-tutto,.doc-fb,.tabs-p label,.pstm>summary,.pst>summary,.pm-tutti,.pm-apri,.pm-pin,.pm-cl,.ch-scene{transition:scale .16s var(--ease)}
+.info-b.kit-piu:active,.lg-gg:active,.apri-tutto:active,.doc-fb:active,.tabs-p label:active,.pstm>summary:active,.pst>summary:active,.pm-tutti:active,.pm-apri:active,.ch-scene:active{scale:.96}
+.pm-pin:active{scale:.9}.pm-pin.sel:active{scale:1.08}
+.lg-ck i{transition:background .25s,border-color .25s,color .25s,transform .35s cubic-bezier(.3,1.6,.5,1),scale .15s var(--ease)}
+.lg-ck:active i{scale:.86}
+.mappa .pt:active .dot{scale:.85}
+.pstm[open]>.pstm-c{animation:pst-apri .3s var(--ease) both}
+/* v174 · difetto trovato misurando: .pst-sez .pst{animation:fl-voce} (2153) batteva .pst.evid{animation:pst-evid} (2151), quindi l'evidenza di una scheda-posto non partiva mai (ne' da «Apri scheda», ne' da «Posti vicini» nella scheda di un luogo).
+   Si tengono tutte e due le animazioni: l'entrata (gia' finita) non riparte quando si toglie la classe, perche' il suo nome non cambia. */
+.pst-sez .pst.evid{animation:fl-voce .4s var(--ease) both,pst-evid 1.5s ease-out}

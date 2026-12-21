@@ -5,7 +5,7 @@ const F = require(A_ + "fotoluce.js"), FA = F.FACCIATE, ang = (a, b) => { const 
 test("v162 facciate: India Gate e Toorji (valori del file, coerenti con i punti A e B)", () => {
   assert.equal(Object.keys(FA).length, 22);
   assert.deepEqual(FA["l-indiagate"].facce, [["Ovest", 272.2], ["Est", 92.2]]); assert.equal(FA["l-indiagate"].m, "osm"); assert.ok(/non ha nome/.test(FA["l-indiagate"].base) && /affidabilità bassa/.test(FA["l-indiagate"].base), "il dubbio e' scritto");
-  assert.deepEqual(FA["l-toorji"].facce, [["Sud", 180.9]]); assert.equal(FA["l-toorji"].m, "utente"); assert.ok(/da confermare/.test(FA["l-toorji"].base), "l'assegnazione da confermare e' scritta");
+  assert.deepEqual(FA["l-toorji"].facce, [["Sud", 180.9]]); assert.equal(FA["l-toorji"].m, "utente"); assert.ok(/confermata da te/.test(FA["l-toorji"].base) && !/da confermare/.test(FA["l-toorji"].base), "v169: l'assegnazione e' confermata");
   assert.ok(ang(FA["l-toorji"].facce[0][1], 180.911) <= 0.05, "Toorji: rilevamento A-B " + 180.911); assert.ok(ang(FA["l-indiagate"].facce[0][1], 271.592) <= 0.7 && ang(FA["l-indiagate"].facce[1][1], 91.591) <= 0.7, "India Gate: rilevamenti dai punti A-B arrotondati a 5 decimali (" + 271.592 + ", " + 91.591 + ")");
   assert.ok(Math.abs(FA["l-indiagate"].facce[0][1] - FA["l-indiagate"].facce[1][1]) === 180, "le due facce sono opposte");
   assert.equal(F.notaOrientamento(FA["l-toorji"]), "Orientamento misurato da te sulla mappa (±3°)"); assert.equal(F.notaOrientamento(FA["l-indiagate"]), "Orientamento misurato sul contorno dell'edificio in OpenStreetMap (±4°)");

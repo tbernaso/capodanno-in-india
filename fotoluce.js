@@ -250,7 +250,7 @@ function avvisoOrario(w, orari) {
    Un orientamento sbagliato di 10° sposta i confini della luce anche di un'ora: per questo c'e' il margine e gli orari sono «di massima». facce[0] e' la principale. */
 const FACCIATE = {
   /* v144: orientamenti MISURATI (ricerca del 19/12: contorni OpenStreetMap, Street View, satellite, punti A-B presi da te sulla mappa). m = come e' stato ottenuto; tol = margine d'errore in gradi.
-     Esclusi apposta perche' la ricerca li dava con affidabilita' bassa o con l'assegnazione da confermare: India Gate, Bagore Ki Haveli, Toorji, Delhi Gate di Agra. Nessuna facciata (scelta): Qutub Minar, Lotus Temple, Jantar Mantar, Sarnath, Kuldhara, Forte di Jaisalmer, Sahelion, City Palace di Jaipur.
+     Esclusi apposta perche' la ricerca li dava con affidabilita' bassa o con l'assegnazione da confermare: India Gate, Bagore Ki Haveli, Delhi Gate di Agra (Toorji: confermato da te in v169, ma qui l'elenco e' storico). Nessuna facciata (scelta): Qutub Minar, Lotus Temple, Jantar Mantar, Sarnath, Kuldhara, Forte di Jaisalmer, Sahelion, City Palace di Jaipur.
      Fanno eccezione i ghat e City Palace di Udaipur: restano con un margine largo (il lato e' certo, l'angolo no). */
   "l-taj": { tol: 2, m: "osm", base: "il mausoleo è quadrato e segue gli assi del giardino; dal giardino si vede la faccia Sud", facce: [["Sud", 179.6], ["Est", 89.3], ["Ovest", 270.1], ["Nord", 359.6]] },
   "l-humayun": { tol: 3, m: "osm", base: "la tomba è quadrata sulla sua terrazza e l'ingresso è sul lato Ovest; l'angolo è quello della terrazza", facce: [["Ovest", 268.8], ["Sud", 178.8], ["Est", 88.8], ["Nord", 358.8]] },
@@ -268,9 +268,9 @@ const FACCIATE = {
   "l-haveli": { tol: 6, m: "utente", base: "hai scelto la facciata sulla via del Patwa Haveli; la via è stretta e la misura è su soli 15 m", facce: [["Sud-Sud-Ovest", 195.7]] },
   "l-fatehpur": { tol: 6, m: "street", base: "è il Buland Darwaza: la scalinata e l'arco principale guardano a Sud", facce: [["Sud", 181]] },
   "l-agrafort": { tol: 6, m: "street", base: "è l'Amar Singh Gate, ingresso dei visitatori, lato esterno; l'ingresso a gomito rende incerto il muro", facce: [["Sud-Sud-Ovest", 205]] },
-  /* v162: dal file degli azimut (19/12). India Gate: contorno OSM senza nome, assunto come il monumento (affidabilita' bassa nel file); Toorji: due punti presi a mano che il file aveva etichettato Kuldhara ma cadono a Jodhpur, assegnati al pozzo per la posizione (da confermare) */
+  /* v162: dal file degli azimut (19/12). India Gate: contorno OSM senza nome, assunto come il monumento (affidabilita' bassa nel file); Toorji: due punti presi a mano che il file aveva etichettato Kuldhara ma cadono a Jodhpur, assegnati al pozzo per la posizione (v169: assegnazione e 180,9° confermati da te) */
   "l-indiagate": { tol: 4, m: "osm", base: "è il lato Ovest, da dove si arriva da Kartavya Path; il contorno in OpenStreetMap non ha nome ed è assunto come India Gate (affidabilità bassa)", facce: [["Ovest", 272.2], ["Est", 92.2]] },
-  "l-toorji": { tol: 3, m: "utente", base: "hai misurato la facciata sul lato Sud del pozzo; i due punti erano stati assegnati per posizione a Toorji Ka Jhalra (da confermare) e distano solo 22 m", facce: [["Sud", 180.9]] },
+  "l-toorji": { tol: 3, m: "utente", base: "hai misurato la facciata sul lato Sud del pozzo; i due punti erano stati assegnati per posizione a Toorji Ka Jhalra (assegnazione confermata da te) e distano solo 22 m", facce: [["Sud", 180.9]] },
   "l-itimad": { tol: 5, m: "sat", base: "la tomba è ruotata di circa 15° dal Nord; l'ingresso è a Est (Sahapedia), ma un testo del 1937 dice che solo la porta Sud è vera", facce: [["Est", 105.5]] },
   "l-ghat": { tol: 25, m: "dedotto", base: "i ghat sono sulla riva ovest del Gange e guardano a Est, verso il fiume e l'alba", facce: [["Est, sul fiume", 90]] },
   "l-assi": { tol: 25, m: "dedotto", base: "i ghat sono sulla riva ovest del Gange e guardano a Est, verso il fiume e l'alba", facce: [["Est, sul fiume", 90]] },

@@ -64,6 +64,16 @@ function orariBreve(txt) {
   else b = "Orari non precisi";
   return { breve: b, dettagli: !/^\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}$/.test(t) };
 }
+/* v165 · come per gli orari: nella scheda va solo l'essenziale, il testo intero (con la fonte) sta nel modale «Dettagli». Non si scrive niente di nuovo: si toglie quello che sta tra parentesi, il nome della fonte davanti («Tripoto: ...») e tutto dopo il «;». Sopra 40 caratteri si taglia a una parola e si mette «…». */
+const MAX_BREVE = 40;
+function accorcia(t, togli) {
+  const o = String(t == null ? "" : t).trim(); if (!o) return { breve: "", dettagli: false };
+  let b = o.replace(/\s*\([^)]*\)/g, "").split(";")[0].trim(); b = togli(b).replace(/[\s,:.]+$/, "").trim();
+  if (b.length > MAX_BREVE) { const c = b.slice(0, MAX_BREVE + 1), i = c.lastIndexOf(" "); b = (i > 15 ? c.slice(0, i) : b.slice(0, MAX_BREVE)).replace(/[\s,:.]+$/, "") + "…"; }
+  return { breve: b, dettagli: b !== o };
+}
+const momentoBreve = t => accorcia(t, b => b.replace(/^[A-ZÀ-Ý][\w' ]{1,25}:\s*/, ""));
+function costoBreve(t) { const r = accorcia(t, b => b.split(":")[0].replace(/^costo\s+/i, "")); return /^non so$/i.test(String(t == null ? "" : t).trim()) ? { breve: "", dettagli: false } : r; }
 /* il bottone che apre la finestra «info» dell'app (stessa di «Leggi tutto» nelle schede dei luoghi): il gestore e' globale, in spese.js */
 const infoBtn = (titolo, par, etichetta, cl) => `<button type="button" class="info-b kit-piu${cl ? " " + cl : ""}" data-info="${esc(JSON.stringify({ t: titolo, p: par }))}" aria-haspopup="dialog" aria-label="${esc(etichetta + ": " + titolo)}">${esc(etichetta)}</button>`;
 const AFF = { alta: "alta, più fonti", media: "media, una fonte seria", bassa: "bassa, una sola fonte debole" };
@@ -82,8 +92,9 @@ function schedaPosto(v, nomi, ic) {
   if (ob.breve) righe.push(["Orari", ob.breve, ob.dettagli ? infoBtn("Orari · " + v.nome, [["Secondo le fonti: ", String(v.orari)], "Orari e chiusure cambiano: controlla sul posto."], "Dettagli") : ""]);
   if (cv.chiuso.length) righe.push(["Chiuso", elenco(cv.chiuso) + " · secondo la fonte", ""]);
   if (cv.forse.length) righe.push(["Forse chiuso", elenco(cv.forse) + " · fonti non concordi", ""]);
-  if (v.quando) righe.push(["Momento", v.quando, ""]);
-  righe.push(["Accesso", v.accesso || "non so", ""]); if (v.costo && v.costo !== "non so") righe.push(["Costo", v.costo, ""]);
+  const mb = momentoBreve(v.quando), cb = costoBreve(v.costo);
+  if (mb.breve) righe.push(["Momento", mb.breve, mb.dettagli ? infoBtn("Momento · " + v.nome, [["Secondo le fonti: ", String(v.quando)], "Orari e luce cambiano: controlla sul posto."], "Dettagli") : ""]);
+  righe.push(["Accesso", v.accesso || "non so", ""]); if (cb.breve) righe.push(["Costo", cb.breve, cb.dettagli ? infoBtn("Costo · " + v.nome, [["Secondo le fonti: ", String(v.costo)], "I prezzi cambiano: controlla sul posto."], "Dettagli") : ""]);
   const det = []; if (v.perche && v.perche !== v.cosa_e) det.push(v.perche); if (v.avvertenze) det.push(["Attenzione: ", v.avvertenze]); if (/stimat/i.test(v.note || "") && v.note) det.push(v.note);
   det.push(["Affidabilità: ", AFF[v.affidabilita] || "non nota"]); det.push(["Fonte: ", String(v.fonte)]);
   const vic = v.vicino_a && nomi[v.vicino_a.id] ? `<button type="button" class="pst-lg" data-luogo-vai="${esc(v.vicino_a.id)}">${ic("indietro")}<span>Vicino a <b>${esc(nomi[v.vicino_a.id].nome)}</b> · ${v.vicino_a.distanza_m} m</span></button>` : "";
@@ -97,13 +108,13 @@ function htmlTappa(tappa, ic) {
   ic = ic || icona; const G = postiTappa(tappa); if (!G.length) return ""; const nomi = luoghiGuida(), n = nPosti(tappa), due = G.length > 1, ver = root.POSTI && root.POSTI.verificato_il;
   const corpo = G.map(c => (due ? `<h4 class="pst-citta">${esc(c.citta)} <span>${c.n}</span></h4>` : "") + c.gruppi.map(g => `<p class="lbl pst-k">${esc(CAT[g.cat][0])} <span>${g.voci.length}</span></p><div class="pst-l">${g.voci.map(v => schedaPosto(v, nomi, ic)).join("")}</div>`).join("")).join("");
   return `<section class="pst-sez" id="posti-${esc(tappa)}" data-posti="${esc(tappa)}"><h3 class="cap-s">Posti da conoscere <span>${n}</span></h3>`
-    + `<p class="pst-in">Mercati, terrazze, negozi e punti panoramici da fonti pubbliche, con la fonte in ogni scheda.${ver ? " Verificati il " + esc(dataLunga(ver)) + ": orari e chiusure cambiano." : ""}</p>${corpo}</section>`;
+    + `<p class="pst-in">Mercati, terrazze, negozi e punti panoramici da fonti pubbliche, con la fonte in ogni scheda.${ver ? " Verificati il " + esc(dataLunga(ver)) + ": orari e chiusure cambiano." : ""}</p>${root.MappaPosti ? root.MappaPosti.htmlBlocco(tappa, n) : ""}${corpo}</section>`;
 }
 /* dentro la scheda di un luogo: i posti entro 600 m (con la fonte), dal piu' vicino */
 function htmlVicini(luogoId, ic) {
   ic = ic || icona; const L = postiVicini(luogoId); if (!L.length) return "";
   return `<p class="lbl">Qui vicino</p><div class="pst-vic">${L.map(v => { const c = CAT[v.categoria] || CAT.altro; return `<button type="button" class="pst-v" data-posto-vai="${esc(v.id)}"><i class="pst-ic">${ic(c[2])}</i><span><b>${esc(v.nome)}</b><small>${esc(c[1])} · a ${v.vicino_a.distanza_m} m</small></span></button>`; }).join("")}</div>`;
 }
-const API = { CAT, TAPPA_DI, CITTA_DI, conteggi, tappaDi, postiTappa, nPosti, postiVicini, perId, giornoSett, chiusureViaggio, schedaPosto, htmlTappa, htmlVicini, orariBreve, linkRecensioni };
+const API = { CAT, TAPPA_DI, CITTA_DI, conteggi, tappaDi, postiTappa, nPosti, postiVicini, perId, giornoSett, chiusureViaggio, schedaPosto, htmlTappa, htmlVicini, orariBreve, momentoBreve, costoBreve, linkRecensioni };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Posti = API;
 })(typeof window !== "undefined" ? window : globalThis);
