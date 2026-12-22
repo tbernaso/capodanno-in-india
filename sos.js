@@ -154,7 +154,7 @@ function avvia() {
   /* v176: le polizze sono nella riga riservata «k-polizze», non nei file pubblici */
   function htmlPolizze() {
     const r = (root.Sync && root.Sync.riservato ? root.Sync.riservato() : {})["k-polizze"] || {};
-    const h = [r.assicurazione, r.assicurazioneGiuditta].filter(a => a && Array.isArray(a.coperture) && Array.isArray(a.passi) && Array.isArray(a.chi) && Array.isArray(a.condizioni) && Array.isArray(a.esclusioni)).map(htmlAssicurazione).join("");
+    const h = [r.assicurazione, r.assicurazioneGiuditta, r.assicurazioneDavide].filter(a => a && Array.isArray(a.coperture) && Array.isArray(a.passi) && Array.isArray(a.chi) && Array.isArray(a.condizioni) && Array.isArray(a.esclusioni)).map(htmlAssicurazione).join("");
     return h || `<section class="blocco"><h2 class="sez">Assicurazione</h2><p class="nota nota-m">Le polizze compaiono qui dopo lo scarico dei dati, con la rete. Intanto il numero di assistenza è sulla tua carta o sul certificato.</p></section>`;
   }
   function htmlTour() {
