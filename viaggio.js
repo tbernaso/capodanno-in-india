@@ -32,9 +32,9 @@ function tasti(e) { if (e.key === "Escape") chiudi(); }
 API.apri = () => {
   const K = root.UIKit; if (!K) return; chiudi();
   const { esc, ic } = K, doc = root.document;
-  const campo = (k, et) => `<label class="campo"><span>${et}</span><input data-conv="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(valori[k])}"></label>`;
+  const campo = (k, et) => `<label class="campo"><span>${et}</span><input data-conv="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(valori[k])}"></label>`;
   const el = doc.createElement("div"); el.className = "modale conv-modale"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "conv-t");
-  el.innerHTML = `<div class="modale-c"><div class="modale-h"><h2 id="conv-t">Quanto fa?</h2><button type="button" class="cerchio" data-conv-chiudi aria-label="Chiudi">${ic("chiudi")}</button></div><div class="modale-b"><div class="conv">${campo("inr", "Rupie ₹")}${campo("eur", "Euro €")}</div><button type="button" class="btn" data-conv-spesa${spesaDa(valori.inr) ? "" : " disabled"}>${ic("piu")}Segna come spesa</button><p class="conv-nota">1 € = ${esc(fmt(cambio(), 2))} ₹ · si cambia nelle impostazioni di Spese</p></div></div>`;
+  el.innerHTML = `<div class="modale-c"><div class="modale-h"><h2 id="conv-t">Quanto fa?</h2><button type="button" class="cerchio" data-conv-chiudi aria-label="Chiudi">${ic("chiudi")}</button></div><div class="modale-b"><div class="conv">${campo("inr", "Rupie ₹")}${campo("eur", "Euro €")}</div><button type="button" class="btn" data-conv-spesa${spesaDa(valori.inr) ? "" : " disabled"}>${ic("piu")}Segna come spesa</button><p class="conv-nota">1 € = ${esc(fmt(cambio(), 2))} ₹ · cambio in Impostazioni</p></div></div>`;
   el.addEventListener("click", e => {
     if (e.target === el || e.target.closest("[data-conv-chiudi]")) return chiudi();
     if (!e.target.closest("[data-conv-spesa]")) return;

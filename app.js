@@ -470,10 +470,33 @@ function kit() {
 function renderPiano() {
   const v = $("#v-piano");
   v.innerHTML = testata() + tabs() + `<div id="pc">${(ultimoHtml = contenuto())}</div>`;
-  v.querySelectorAll("input[name=pt]").forEach(r => r.addEventListener("change", () => { state.tab = r.value; store.set("piano.tab", r.value); trz($("#pc"), aggiornaContenuto); }));
+  v.querySelectorAll("input[name=pt]").forEach(r => r.addEventListener("change", () => { state.tab = r.value; store.set("piano.tab", r.value); trz($("#pc"), aggiornaContenuto); setTimeout(() => { inVista(); barraPiano(); }, 260); }));
   sfumaSchede(v.querySelector(".tabs-p"));
   agganciaContenuto(); avviaScene();
 }
+const menoMoto = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* prima della partenza la testata è alta: scegliendo una sezione la si porta in vista */
+function inVista() {
+  const t = $("#v-piano .tabs-p"); if (!t || state.tab === "oggi") return;
+  const y = t.getBoundingClientRect().top;
+  if (y > innerHeight * .35) window.scrollTo({ top: window.scrollY + y - 8, behavior: menoMoto() ? "auto" : "smooth" });
+}
+/* quando le sezioni scorrono via resta una barra con il nome di quella aperta: il tasto SOS non copre più i contenuti, e un tocco riporta su */
+let barraP = null;
+function barraPiano() {
+  const t = $("#v-piano .tabs-p"), su = state.sez === "piano" && !!t && t.getBoundingClientRect().bottom < 0;
+  if (!barraP) {
+    if (!su) return;
+    barraP = document.createElement("button"); barraP.type = "button"; barraP.className = "pn-top";
+    barraP.addEventListener("click", () => window.scrollTo({ top: 0, behavior: menoMoto() ? "auto" : "smooth" }));
+    document.body.appendChild(barraP);
+  }
+  const nome = su ? (t.querySelector("input:checked+label span") || {}).textContent || "Piano" : null;
+  if (nome && barraP.dataset.nome !== nome) { barraP.dataset.nome = nome; barraP.innerHTML = `<span>${esc(nome)}</span><i aria-hidden="true">↑</i>`; barraP.setAttribute("aria-label", nome + ": torna in cima"); }
+  barraP.classList.toggle("su", su); barraP.tabIndex = su ? 0 : -1;
+  document.body.classList.toggle("pn-su", su);
+}
+addEventListener("scroll", barraPiano, { passive: true }); document.addEventListener("sezione", () => setTimeout(barraPiano, 60));
 /* se le schede non ci stanno, il bordo sfumato dice che si scorre */
 function sfumaSchede(t) {
   if (!t) return;

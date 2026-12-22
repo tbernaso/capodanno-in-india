@@ -2267,8 +2267,6 @@ button.db-tra{cursor:pointer}
 /* v176: revisione di chiarezza */
 /* un pulsante spento resta pieno: con la trasparenza si leggeva il testo dietro */
 .pagina .barra-btn .btn:disabled{opacity:1;background:#d9d5ca;color:#4f5156;box-shadow:none}
-/* la fascia sotto i pulsanti fissi sfuma nel fondo, così il testo che scorre non si mescola */
-.pagina .barra-btn,.sp .barra-btn{background:linear-gradient(to bottom,transparent,var(--bg) 55%);padding-top:18px}
 /* il pulsante del cambio dice da sé cosa fa */
 .sp .barra-btn .conv-apri{padding:0;border:0;font:700 17px/1 Arial;white-space:nowrap}
 .conv-apri i{font-style:normal;font-size:13px;margin:0 1px;color:var(--sec)}
@@ -2295,3 +2293,38 @@ button.db-tra{cursor:pointer}
 .conv-modale .conv .campo{border-bottom:0;padding:12px 12px 8px}
 .conv-modale .conv .campo::after{display:none}
 .conv-modale .conv .campo input{border:0;min-height:44px;padding:0}
+
+/* v177: revisione di impaginazione */
+.tot-fisso[hidden],.dmap-r.vuota{display:none}
+/* giorno in Spese e Diario: maiuscola solo all'inizio («Martedì 5 gennaio»), e un filo d'aria prima delle schede */
+.gh span:first-child{text-transform:none;display:inline-block}
+.gh span:first-child::first-letter{text-transform:uppercase}
+#v-spese .gh{margin-bottom:10px}
+#v-diario .gh,#v-vocabolario .gh{margin-bottom:10px}
+/* cambio: pulsante spento pieno e zero come segnaposto */
+.conv-modale .btn:disabled{opacity:1;background:#d9d5ca;color:#4f5156;box-shadow:none}
+.conv-modale .conv input::placeholder{color:#b9b6ad}
+/* Vocabolario: il numero è un contorno, la ricerca deve stare in alto */
+#v-vocabolario .hero .num{margin:8px 0 4px}
+#v-vocabolario .hero .num>:first-child{font-size:72px}
+.leg-v summary::after{content:"";width:8px;height:8px;margin:-4px 0 0 10px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg}
+.leg-v[open] summary::after{rotate:225deg;margin-top:4px}
+/* SOS: pulsanti di chiamata staccati fra loro */
+.sos .sos-r .sos-tel+.sos-tel{margin-top:8px}
+/* sezioni del Piano: tutte e sei visibili a 390 px */
+.tabs-p{gap:11px}
+@media (max-width:360px){.tabs-p label.tab-oggi{padding:0 12px 0 10px}}
+
+/* v177: barra del Piano mentre si scorre (come nelle altre pagine) */
+.pn-top{position:fixed;left:0;right:0;top:0;z-index:18;display:flex;align-items:center;gap:8px;height:calc(var(--safe-top) + var(--h-tap) + 12px);padding:var(--safe-top) var(--m) 0;border:0;background:var(--bg);color:var(--ink);font-family:inherit;font-size:22px;font-weight:700;line-height:1;letter-spacing:-.02em;text-align:left;box-shadow:0 1px 0 var(--line);visibility:hidden;translate:0 -100%}
+.pn-top i{font-style:normal;font-size:16px;color:var(--sec)}
+.pn-top.su{visibility:visible;translate:0 0}
+body.pn-su .lg-nav{top:calc(var(--safe-top) + var(--h-tap) + 18px)}
+body.ospite .pn-top,body.bloccata .pn-top,body.blocca-m .pn-top{box-shadow:none}
+@media (prefers-reduced-motion:no-preference){.pn-top{transition:translate .24s var(--ease),visibility .24s}.lg-nav{transition:top .24s var(--ease)}}
+/* v177: niente parole da sole a capo */
+h1,h2,h3,.btn,.hint-b{text-wrap:balance}
+p,li,.nota{text-wrap:pretty}
+.cap-pst{min-height:40px}
+/* dettaglio: il titolo allineato al resto */
+.pagina .corpo-d .hero .t-ric{margin-left:0;margin-right:0}

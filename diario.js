@@ -55,7 +55,7 @@ function proietta() {
   const pts = []; for (const c of pm.citta) { const g = M.CITTA.find(x => x[0] === c[0]); if (g) pts.push({ lat: g[1], lon: g[2], x: c[1], y: c[2] }); }
   proiez = M.adattaMappa(pts); return proiez;
 }
-const rigaNumero = n => `<div class="dmap-r"><div class="dmap-num"><b>${n}</b><small>${n === 1 ? "ricordo" : "ricordi"}</small></div><p class="dmap-info" data-dinfo role="status"></p></div>`;
+const rigaNumero = n => `<div class="dmap-r${n ? "" : " vuota"}"><div class="dmap-num"><b>${n}</b><small>${n === 1 ? "ricordo" : "ricordi"}</small></div><p class="dmap-info" data-dinfo role="status"></p></div>`;
 function mappaHtml(attivi, n) {
   INFO = { senza: 0, fuori: 0, nPin: 0, per: new Map() };
   const pm = window.PIANO && window.PIANO.mappa, pr = proietta();
@@ -86,7 +86,7 @@ function mappaHtml(attivi, n) {
 function testoInfo() {
   const extra = [INFO.senza && `${INFO.senza} senza posizione`, INFO.fuori && `${INFO.fuori} fuori mappa`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
   if (p) return `«${p.titolo}» · ${luogoTxt(p.pos)} · tocca di nuovo per aprirlo`;
-  if (!INFO.nPin) return "Nessun ricordo sulla mappa" + (extra ? " · " + extra : "");
+  if (!INFO.nPin) return extra ? "Non ancora sulla mappa: " + extra : "Nessun ricordo sulla mappa";
   return "Tocca un pin per trovare il ricordo" + (extra ? " · " + extra : "");
 }
 function misuraTop() { if (!root) return; const t = $(".top", root); if (t && t.offsetHeight) root.style.setProperty("--topH", t.offsetHeight + "px"); }
@@ -187,7 +187,7 @@ const luogoGuidaRiga = v => {
   const L = LUOGHI(), id = M.luogoDiRicordo(v, L), l = id && L.find(x => x.id === id);
   if (v.luogo === "none") return datoRiga("Luogo", "nessuno (scelto da te)");
   if (l) return datoRiga(v.luogo ? "Luogo" : "Luogo (dal GPS)", esc(l.nome));
-  return v.pos || v.deleted ? "" : datoRiga("Luogo", "non associato: manca la posizione");
+  return v.pos || v.deleted ? "" : datoRiga("Luogo", "nessuno: manca la posizione");
 };
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
@@ -523,8 +523,9 @@ function aggiornaForm(el) {
   let ok = true, msg = "";
   if (!r.mem) { ok = false; msg = r.errore; }
   else if (!cambiato) { ok = false; msg = "Nessuna modifica ancora."; }
-  $("[data-hint]", el).textContent = msg;
-  const b = $("[data-az=salva]", el); b.textContent = vec ? "Salva modifiche" : "Salva ricordo"; b.disabled = !ok;
+  const vuoto = !r.mem && /titolo o un commento/.test(msg);   // ricordo ancora vuoto: lo dice il pulsante spento, senza un avviso che copre i tasti delle foto
+  $("[data-hint]", el).textContent = vuoto ? "" : msg;
+  const b = $("[data-az=salva]", el); b.textContent = vuoto ? "Scrivi o allega qualcosa" : vec ? "Salva modifiche" : "Salva ricordo"; b.disabled = !ok;
 }
 async function salva(el) {
   const btn = $("[data-az=salva]", el); btn.disabled = true;

@@ -64,7 +64,7 @@ function avvia() {
     if (Met.inCorso()) return "Aggiorno le previsioni…";
     const base = !d ? "Previsioni non ancora scaricate: servono la rete e un po’ di pazienza. Appena c’è rete l’app le prende da sola."
       : "Previsioni aggiornate il " + Met.quandoIst(d.ts) + " (ora dell’India)" + (Met.vecchia() ? ". Sono vecchie: senza rete restano queste." : ".");
-    return base + (er ? " Ultimo tentativo non riuscito (" + er + ")." : "");
+    return base + (er ? " Ultimo tentativo non riuscito: riprova con la rete." : "");
   }
   const mesiTxt = cl => { const r = Math.round, m = cl.mesi || {}, p = []; if (m.dic) p.push("dicembre " + r(m.dic[0]) + "–" + r(m.dic[1]) + " °C"); if (m.gen) p.push("gennaio " + r(m.gen[0]) + "–" + r(m.gen[1]) + " °C"); return p.join(" · "); };
   const nebbiaTxt = cl => { const g = cl.giorniNebbia || {}, p = []; if (g.dic != null) p.push("dicembre " + Math.round(g.dic)); if (g.gen != null) p.push("gennaio " + Math.round(g.gen)); return p.join(" · "); };
@@ -117,7 +117,7 @@ function avvia() {
       <p class="nota">Ricerca del ${esc(g + "." + m + "." + a)}. Dove manca la fonte non l’ho scritto.</p>`;
   }
   function html() {
-    return `<section class="ut"><div class="k">Utile</div><h2>Tocca una voce per aprirla.</h2>
+    return `<section class="ut"><div class="k">Utile</div><h2>Consigli per il viaggio.</h2>
       ${sezione("nebbia", "avviso", "Nebbia", "il rischio vero per voli e treni", htmlNebbia())}
       ${sezione("meteo", "sole", "Meteo e vestiti", "previsioni e clima delle 7 città", `<div data-meteo-sez>${htmlMeteo()}</div>`)}
       ${sezione("pianob", "valigia", "Se qualcosa salta", D.pianoB.length + " scenari", `<p class="nota">Prima di tutto chiama l’agenzia: ha prenotato lei auto, hotel e treno.</p>${htmlPianoB()}`)}

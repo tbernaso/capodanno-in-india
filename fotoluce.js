@@ -541,7 +541,7 @@ function htmlDashboard(ms, d, generica) {
   const so = mo.sole, lu = mo.luna, ill = Math.round(lu.illum * 100);
   const tSole = tile("Sole", so.sopra ? gradi(so.alt) : "Sotto", so.sopra ? "verso " + so.punto + " · sopra l'orizzonte" : gradi(-so.alt) + " sotto l'orizzonte", "data-db-scatto");
   const gl = prima ? null : (giorno(d) || {}).luna, tLuna = tile("Luna", (gl ? pct(gl.illum) : ill + "%"), (gl ? gl.nome : lu.nome) + " · " + (lu.sopra ? "alta " + gradi(Math.max(0, lu.alt)) : "sotto l'orizzonte"), 'data-db-acc="luce"');   // la percentuale e' quella dell'accordion «Luce, Luna e stelle» (stesso giorno), l'altezza e' di adesso
-  const tTram = tile(L.tramonto != null && min < L.tramonto ? "Tramonto" + (due ? " " + L.cittaSera : "") : "Alba", A.fmt(L.tramonto != null && min < L.tramonto ? L.tramonto : (L.alba != null ? L.alba : 0)), (L.alba != null ? "alba " + diM + A.fmt(L.alba) : "") + (L.oroSera ? " · dorata " + fmR(L.oroSera) : ""), 'data-db-acc="luce"');
+  const tTram = tile(L.tramonto != null && min < L.tramonto ? "Tramonto" + (due ? " " + L.cittaSera : "") : "Alba", A.fmt(L.tramonto != null && min < L.tramonto ? L.tramonto : (L.alba != null ? L.alba : 0)), [L.alba != null && L.tramonto != null && min < L.tramonto ? "alba " + diM + A.fmt(L.alba) : "", L.oroSera ? "dorata " + fmR(L.oroSera) : ""].filter(Boolean).join(" · "), 'data-db-acc="luce"');
   const cs = cit(L.cittaSera) || c, C = A.stelle(cs[0], cs[1], oggi, O.TZ), qs = C && C.senzaLuna, [da, aa] = C ? (qs || C.buio) : [null, null];
   const tStelle = C ? tile("Stelle", A.fmt(da) + "–" + fm(aa), qs ? "senza Luna" : "con Luna", 'data-db-acc="luce"') : "";
   // che scena conviene adesso (e i numeri, per chi ha la Z7 II)

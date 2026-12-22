@@ -641,11 +641,11 @@ function riepilogoHtml(s) {
 }
 // totale fisso in alto: importo scritto e controvalore
 function aggTot(el) {
-  const bx = $("[data-tot]", el); if (!bx) return;
+  const bx = $("[data-tot]", el); if (!bx) return; bx.hidden = true;
   const imp = leggiImporto(el);
   if (imp.errore) { bx.innerHTML = `<span class="tl">Totale</span><b class="tv">—</b>`; return; }
   const inr = imp.cur === "INR", eur = M.converti(imp.cur, imp.amount, imp.rate, imp.eurOverride).amountEUR;
-  bx.innerHTML = `<span class="tl">Totale</span><b class="v-${inr ? "inr" : "eur"}">${inr ? M.fmtINR(imp.amount) : M.fmtEUR(imp.amount)}</b><b class="v-${inr ? "eur" : "inr"}">${inr ? M.fmtEUR(eur) : "≈ " + M.fmtINR(rup(eur))}</b>`;
+  bx.hidden = false; bx.innerHTML = `<span class="tl">Totale</span><b class="v-${inr ? "inr" : "eur"}">${inr ? M.fmtINR(imp.amount) : M.fmtEUR(imp.amount)}</b><b class="v-${inr ? "eur" : "inr"}">${inr ? M.fmtEUR(eur) : "≈ " + M.fmtINR(rup(eur))}</b>`;
 }
 const PASSI = ["Quanto e cosa", "Chi ha pagato", "Come dividere", "Riepilogo"];
 function aggiorna(el, id) {
@@ -654,7 +654,7 @@ function aggiorna(el, id) {
   const cambiaPasso = el._pv !== undefined && el._pv !== p; el._pv = p;
   $$("[data-passo]", el).forEach(x => { const mostra = +x.dataset.passo === p; x.hidden = !mostra; if (mostra && cambiaPasso) anima(x); });
   $$(".passi i", el).forEach((i, k) => { i.className = k + 1 < p ? "fatto" : k + 1 === p ? "on" : ""; });
-  $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]} · * obbligatorio`;
+  $("[data-pt]", el).textContent = `Passo ${p} di 4 · ${PASSI[p - 1]}`;
   let ok = false, err = null, sp = null;
   if (p === 1) { ok = !imp.errore; err = imp.errore ? imp : null; }
   else if (p === 2) { const x = imp.errore ? imp : leggiPagatori(el, imp); ok = !x.errore; err = x.errore ? x : null; }
@@ -834,7 +834,7 @@ function paginaRimborso(sugg, vecchio) {
 /* ================= DETTAGLIO ================= */
 const VERBI = { crea: "ha aggiunto", modifica: "ha modificato", elimina: "ha eliminato", ripristina: "ha ripristinato" };
 const frase = (azione, ric) => azione === "posizione" ? `ha aggiunto la posizione ${ric ? "al ricordo" : "alla voce"}` : `${VERBI[azione] || azione} ${ric ? "il ricordo" : "la voce"}`;
-const quandoTxt = (ms, tzMin) => { const k = M.giornoChiave(ms, tzMin); return `${M.fmtGiorno(k)} ${k.slice(0, 4)}, ${M.fmtOraSec(ms, tzMin)} (${M.fmtFuso(tzMin)})`; };
+const quandoTxt = (ms, tzMin) => { const k = M.giornoChiave(ms, tzMin); return `${M.fmtGiorno(k)} ${k.slice(0, 4)}, ${M.fmtOraSec(ms, tzMin).slice(0, 5)} (${M.fmtFuso(tzMin)})`; };
 function cronologiaHtml(ref) {
   const righe = D.log().filter(e => e.ref === ref).sort((a, b) => b.at - a.at);
   if (!righe.length) return "";
