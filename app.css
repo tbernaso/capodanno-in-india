@@ -2222,11 +2222,39 @@ button.db-tra{cursor:pointer}
 
 /* v176: schermi bassi, il totale lascia posto alle spese */
 @media (max-height:640px){#v-spese .hero .num{margin:6px 0 8px;row-gap:6px}#v-spese .hero .num>:first-child{font-size:60px}}
-.og .conv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
-.og .conv .campo{min-width:0}
-.og .conv input{width:100%}
-.og .conv~[data-conv-spesa]{width:100%;margin:0 0 8px}
-.og .btn:disabled{opacity:.45;box-shadow:none}
 /* prima di partire il conto dei giorni è già nella testata */
 .og .og-top.og-doppio{display:none}
 .og .og-pronti li{padding:6px 0;align-items:center}
+/* convertitore: pulsante tondo accanto ad «Aggiungi spesa» e finestra in alto */
+.sp .barra-btn.con-conv{display:flex;gap:10px;align-items:center}
+.sp .barra-btn.con-conv .btn{flex:1;width:auto;min-width:0}
+.sp .barra-btn .conv-apri{flex:none;width:56px;height:56px;border-radius:50%;pointer-events:auto;background:#fff;color:var(--ink);box-shadow:0 10px 28px rgba(18,18,18,.32),0 2px 6px rgba(18,18,18,.2)}
+.conv-modale{place-items:start center}
+.conv-modale .conv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.conv-modale .conv .campo{min-width:0}
+.conv-modale .conv input{width:100%}
+.conv-modale .btn{width:100%;margin:0 0 12px}
+.conv-modale .btn:disabled{opacity:.45}
+.conv-modale .conv-nota{margin:0;font-size:15px;color:var(--sec)}
+
+/* v176: micro animazioni. Solo movimento: senza, l'app è identica. Con «riduci movimento» non partono. */
+@media (prefers-reduced-motion:no-preference){
+/* Oggi: i riquadri arrivano uno dopo l'altro quando si apre la scheda */
+.vista.ent .og>*,.tr-in .og>*{animation:fl-voce .32s var(--ease) both}
+.vista.ent .og>:nth-child(2),.tr-in .og>:nth-child(2){animation-delay:.03s}
+.vista.ent .og>:nth-child(3),.tr-in .og>:nth-child(3){animation-delay:.06s}
+.vista.ent .og>:nth-child(4),.tr-in .og>:nth-child(4){animation-delay:.09s}
+.vista.ent .og>:nth-child(n+5),.tr-in .og>:nth-child(n+5){animation-delay:.12s}
+/* Pronti a partire: spunte e avvisi compaiono con un piccolo scatto */
+.vista.ent .og-pronti li i,.tr-in .og-pronti li i{animation:pop .28s var(--ease) .1s both}
+/* pulsante € e pulsanti tondi: risposta al tocco */
+.cerchio{transition:scale .16s var(--ease),background-color .2s}
+.sp .barra-btn .conv-apri{transition:scale .18s var(--ease),background-color .2s}
+.sp .barra-btn .conv-apri .i{transition:rotate .3s var(--ease)}
+.sp .barra-btn .conv-apri:active{scale:.9}
+.sp .barra-btn .conv-apri:active .i{rotate:-18deg}
+/* finestra del convertitore: «Segna come spesa» si accende quando c'è un importo */
+.conv-modale .btn{transition:opacity .25s,scale .16s var(--ease)}
+.conv-modale .btn .i{transition:rotate .3s var(--ease)}
+.conv-modale .btn:disabled .i{rotate:-90deg}
+}

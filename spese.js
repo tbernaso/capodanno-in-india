@@ -370,7 +370,7 @@ function render() {
       <div data-rapide hidden></div>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
-      <div class="barra-btn"><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
+      <div class="barra-btn con-conv"><button type="button" class="cerchio conv-apri" data-az="convertitore" aria-label="Converti rupie ed euro">${ic("euro")}</button><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
     caricaMiniature(root); if (window.Rapide && Rapide.disegna) Rapide.disegna(root);
     const nEl = $(".hero .num>:first-child", root), prec = ULT.spese; ULT.spese = pt;
     if (!root.hidden) conta(nEl, prec === undefined ? pt : prec, pt, M.fmtEUR, 900, "spese");
@@ -394,6 +394,7 @@ function azione(az, b) {
     case "seg": selFetta(b.closest(".dsez"), +b.dataset.i, !!b.closest("svg")); break;
     case "seg-off": selFetta(b.closest(".dsez"), -1); break;
     case "sw-elimina": eliminaSwipe(b.dataset.swId); break;
+    case "convertitore": if (window.Viaggio && Viaggio.apri) Viaggio.apri(); break;
     case "impostazioni": paginaImpostazioni(); break;
     case "filtri": paginaFiltri(); break;
     case "altre": S.limite += 30; render(); break;

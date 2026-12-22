@@ -1,4 +1,4 @@
-/* viaggio.js · tre piccole cose per la scheda «Oggi»: convertitore rupie/euro, spazio occupato da foto e video, avvisi su date particolari.
+/* viaggio.js · tre piccole cose: convertitore rupie/euro (pulsante in Spese), spazio occupato da foto e video, avvisi su date particolari.
    Funziona senza rete. Il cambio è quello dell'app (impostazione «cambio», modificabile in Spese). */
 (function (root) {
 "use strict";
@@ -23,9 +23,26 @@ if (typeof module !== "undefined" && module.exports) { module.exports = API; ret
 let usato = null;
 const cambio = () => (root.UIKit && root.UIKit.cambio ? root.UIKit.cambio() : CAMBIO_BASE);
 const valori = { inr: "", eur: "" };   // restano se la scheda si ridisegna
-API.htmlConvertitore = (esc, ic) => {
+/* finestra del convertitore, dalla pagina Spese: sta in alto perché sotto c'è la tastiera */
+let finestra = null;
+function chiudi(subito) {
+  if (!finestra) return; const el = finestra; finestra = null;
+  if (subito === true || (root.matchMedia && root.matchMedia("(prefers-reduced-motion:reduce)").matches)) el.remove(); else { el.classList.add("esce"); el.style.pointerEvents = "none"; setTimeout(() => el.remove(), 200); } root.document.body.classList.remove("blocca-m"); root.document.removeEventListener("keydown", tasti, true); }
+function tasti(e) { if (e.key === "Escape") chiudi(); }
+API.apri = () => {
+  const K = root.UIKit; if (!K) return; chiudi();
+  const { esc, ic } = K, doc = root.document;
   const campo = (k, et) => `<label class="campo"><span>${et}</span><input data-conv="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder=" " value="${esc(valori[k])}"></label>`;
-  return `<div class="og-c"><h3>${ic("ricevuta")}Rupie ed euro</h3><div class="conv">${campo("inr", "Rupie")}${campo("eur", "Euro")}</div><button type="button" class="btn s" data-conv-spesa${spesaDa(valori.inr) ? "" : " disabled"}>${ic("piu")}Segna come spesa</button><p class="og-ind">Cambio ${esc(fmt(cambio(), 2))} ₹ per 1 €. Si cambia nelle impostazioni di Spese.</p></div>`;
+  const el = doc.createElement("div"); el.className = "modale conv-modale"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "conv-t");
+  el.innerHTML = `<div class="modale-c"><div class="modale-h"><h2 id="conv-t">Rupie ed euro</h2><button type="button" class="cerchio" data-conv-chiudi aria-label="Chiudi">${ic("chiudi")}</button></div><div class="modale-b"><div class="conv">${campo("inr", "Rupie")}${campo("eur", "Euro")}</div><button type="button" class="btn" data-conv-spesa${spesaDa(valori.inr) ? "" : " disabled"}>${ic("piu")}Segna come spesa</button><p class="conv-nota">Cambio ${esc(fmt(cambio(), 2))} ₹ per 1 €. Si cambia nelle impostazioni di Spese.</p></div></div>`;
+  el.addEventListener("click", e => {
+    if (e.target === el || e.target.closest("[data-conv-chiudi]")) return chiudi();
+    if (!e.target.closest("[data-conv-spesa]")) return;
+    const pre = spesaDa(valori.inr), U = root.SpeseUI;
+    if (pre && U && U._s && U._s.paginaSpesa) { chiudi(true); U._s.paginaSpesa(null, pre); }
+  });
+  doc.body.appendChild(el); doc.body.classList.add("blocca-m"); finestra = el; doc.addEventListener("keydown", tasti, true);
+  el.querySelector("[data-conv=inr]").focus({ preventScroll: true });
 };
 async function misura() {
   if (!root.Dati || !root.Dati.pronto || !root.Dati.pesoMedia) return;
@@ -41,12 +58,7 @@ root.document.addEventListener("input", e => {
   const da = e.target && e.target.dataset ? e.target.dataset.conv : null; if (!da) return;
   const altro = da === "inr" ? "eur" : "inr"; valori[da] = e.target.value; valori[altro] = converti(da, e.target.value, cambio());
   const o = e.target.closest(".conv").querySelector(`[data-conv=${altro}]`); if (o) o.value = valori[altro];
-  const bt = e.target.closest(".og-c").querySelector("[data-conv-spesa]"); if (bt) bt.disabled = !spesaDa(valori.inr);
-});
-root.document.addEventListener("click", e => {
-  if (!e.target.closest || !e.target.closest("[data-conv-spesa]")) return;
-  const pre = spesaDa(valori.inr), U = root.SpeseUI;
-  if (pre && U && U._s && U._s.paginaSpesa) U._s.paginaSpesa(null, pre);
+  const bt = e.target.closest(".modale-b").querySelector("[data-conv-spesa]"); if (bt) bt.disabled = !spesaDa(valori.inr);
 });
 root.Viaggio = API;
 setTimeout(misura, 4000); root.document.addEventListener("visibilitychange", () => { if (!root.document.hidden) misura(); });

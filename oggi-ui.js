@@ -93,7 +93,6 @@ function html(ms) {
     const p = m.primo, g = giornoDi(p && p.id);
     return `<section class="og"><div class="og-top og-doppio"><div class="k">Prima di partire</div><div class="og-big">${esc(m.giorni)}</div><p class="og-s">${m.giorni === 1 ? "giorno" : "giorni"} alla partenza · 25.12</p></div>
       ${htmlPronti(ris, k => (D && D.pronto) ? D.imp(k) : undefined)}
-      ${root.Viaggio && root.Viaggio.htmlConvertitore ? root.Viaggio.htmlConvertitore(esc, ic) : ""}
       <div class="og-c"><h3>${ic("valigia")}Da chiudere</h3>${m.daChiudere.length ? `<ul class="og-l og-chk">${m.daChiudere.map(x => `<li><i></i><b>${esc(x.t.replace(/^\d+\s*·\s*/, ""))}</b></li>`).join("")}</ul>` : `<p class="og-ok">${ic("spunta")}Tutto fatto</p>`}<button type="button" class="btn s" data-og="kit">${ic("valigia")}Apri il kit</button></div>
       <div class="og-c"><h3>${ic("calendario")}Primo giorno · 26.12 · Delhi</h3><p>${esc(g ? g.gancio : "Arrivo a Delhi alle 03:15, poi la città vecchia.")}</p></div>${azioni()}</section>`;
   }
@@ -115,7 +114,7 @@ function html(ms) {
   const luoghi = tutti.length ? `<div class="og-c"><h3>${ic("calendario")}Oggi in programma</h3><ul class="og-l og-lg">${mostrati.map(l => `<li><i>${ic("posizione")}</i><span><b>${esc(l.nome)}</b>${l.aperto ? (l.orario ? `<small>${esc(corto(l.orario, 38))}</small>` : "") : `<small class="og-av">potrebbe non essere visitabile</small>`}</span></li>`).join("")}</ul>${tutti.length > 5 ? `<p class="og-ind">e altri ${tutti.length - 5} luoghi</p>` : ""}${m.id ? `<button type="button" class="btn s" data-og="giorno" data-id="${esc(m.id)}">${ic("calendario")}Il giorno nel dettaglio</button>` : ""}</div>` : "";
   const V = root.Viaggio, av = V && V.avvisoDi(m.data);
   const avviso = av ? `<div class="og-c"><h3>${ic("avviso")}${esc(av.titolo)}</h3><p>${esc(av.testo)}</p></div>` : "";
-  const extra = V && V.htmlConvertitore ? V.htmlConvertitore(esc, ic) + V.htmlSpazioPieno(esc, ic) : "";
+  const extra = V && V.htmlSpazioPieno ? V.htmlSpazioPieno() : "";
   const dom = m.domani ? `<div class="og-dom"><i>${ic("avanti")}</i><span><small>Domani · ${esc(m.domani.dataIt)}</small>${m.domani.citta ? esc(m.domani.citta) : ""}${m.domani.titolo ? " · " + esc(m.domani.titolo) : ""}</span></div>` : "";
   return `<section class="og"><div class="og-top"><div class="k">${esc(m.dataIt)}${m.giorno ? " · " + esc(m.giorno) : ""} · giorno ${m.n} di ${m.di}</div><h2>${esc(m.titolo)}</h2><p class="og-s">${esc(m.gancio)}</p></div>
     ${chips ? `<div class="og-chips">${chips}</div>` : ""}${avviso}${voli}${notte}${luoghi}${pren}${extra}${dom}${azioni()}</section>`;
