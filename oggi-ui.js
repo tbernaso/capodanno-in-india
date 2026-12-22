@@ -16,6 +16,14 @@ function luoghiDi(id) {
   const G = root.GUIDA, PR = root.PRATICO || {}; if (!G || !id) return [];
   return Object.values(G).flatMap(t => t.luoghi).filter(l => (l.giorni || []).some(x => x[0] === id)).map(l => { const p = PR[l.id] || {}; return { id: l.id, nome: l.nome, orario: p.o || "", aperto: p.a !== false }; });
 }
+/* «Cosa serve»: le regole d'ingresso dei posti del giorno (dalle schede dei luoghi). Dalle 18 in India si guarda già a domani.
+   In vista restano le prime due (i droni per ultimi: si ripetono ovunque); il resto si apre. */
+function cosaServe(ms, data, oggiId, domaniId) {
+  const sera = new Date(ms + 19800000).getUTCHours() >= 18 && new Date(ms + 19800000).toISOString().slice(0, 10) === data && !!domaniId;
+  const PR = root.PRATICO || {};
+  const posti = luoghiDi(sera ? domaniId : oggiId).map(l => { const r = ((PR[l.id] || {}).r || []).filter(Boolean); return { nome: l.nome, tutte: r, prime: r.filter(x => !/dron/i.test(x)).slice(0, 2) }; }).filter(x => x.prime.length);
+  return posti.length ? { domani: sera, posti } : null;
+}
 function hotelDi(ris, citta) {
   const r = ris && ris["k-hotel"]; if (!citta || !r || !Array.isArray(r.voci)) return null;
   const v = r.voci.find(x => Array.isArray(x) && typeof x[0] === "string" && x[0].startsWith(citta + " ·") && x[2] && typeof x[2] === "object" && x[2].ind);
@@ -56,6 +64,7 @@ function modello(ms, ris, imp) {
   out.notte = r.notte; out.inTreno = r.notte === null && r.mov === "treno";
   out.hotel = hotelDi(ris, r.notte); out.luoghi = luoghiDi(r.id); out.voli = voliDi(ris, r.d); out.prenotazioni = prenotazioniDi(ris, r.d);
   const dom = O.perData(new Date(Date.UTC(...r.d.split("-").map((x, k) => k === 1 ? x - 1 : +x)) + 86400000).toISOString().slice(0, 10));
+  out.serve = cosaServe(ms, r.d, r.id, dom ? dom.id : null);
   if (dom) { const gd = giornoDi(dom.id), sd = SPECIALI[dom.d]; out.domani = { dataIt: ft(dom.d), titolo: gd ? gd.titolo : sd ? sd[0] : "", citta: dom.mattina || dom.notte || "" }; }
   return out;
 }
@@ -112,14 +121,15 @@ function html(ms) {
   else if (m.notte) notte = `<div class="og-c"><h3>${ic("letto")}Stanotte dormiamo</h3><p class="og-hn"><b>${esc(m.notte)}</b></p><p class="og-ind">L’hotel compare qui dopo il primo scarico dei dati, con la rete.</p></div>`;
   const tutti = m.luoghi, mostrati = tutti.slice(0, 5);
   const luoghi = tutti.length ? `<div class="og-c"><h3>${ic("calendario")}Oggi in programma</h3><ul class="og-l og-lg">${mostrati.map(l => `<li><i>${ic("posizione")}</i><span><b>${esc(l.nome)}</b>${l.aperto ? (l.orario ? `<small>${esc(corto(l.orario, 38))}</small>` : "") : `<small class="og-av">potrebbe non essere visitabile</small>`}</span></li>`).join("")}</ul>${tutti.length > 5 ? `<p class="og-ind">e altri ${tutti.length - 5} luoghi</p>` : ""}${m.id ? `<button type="button" class="btn s" data-og="giorno" data-id="${esc(m.id)}">${ic("calendario")}Il giorno nel dettaglio</button>` : ""}</div>` : "";
+  const serve = m.serve ? `<div class="og-c og-serve"><h3>${ic("valigia")}Cosa serve ${m.serve.domani ? "domani" : "oggi"}</h3><ul>${m.serve.posti.map(p => `<li><b>${esc(p.nome)}</b><span>${p.prime.map(esc).join(" · ")}</span>${p.tutte.length > p.prime.length ? piu("Cosa serve · " + p.nome, p.tutte, "Tutte le regole") : ""}</li>`).join("")}</ul></div>` : "";
   const V = root.Viaggio, av = V && V.avvisoDi(m.data);
   const avviso = av ? `<div class="og-c"><h3>${ic("avviso")}${esc(av.titolo)}</h3><p>${esc(av.testo)}</p></div>` : "";
   const extra = V && V.htmlSpazioPieno ? V.htmlSpazioPieno() : "";
   const dom = m.domani ? `<div class="og-dom"><i>${ic("avanti")}</i><span><small>Domani · ${esc(m.domani.dataIt)}</small>${m.domani.citta ? esc(m.domani.citta) : ""}${m.domani.titolo ? " · " + esc(m.domani.titolo) : ""}</span></div>` : "";
   return `<section class="og"><div class="og-top"><div class="k">${esc(m.dataIt)}${m.giorno ? " · " + esc(m.giorno) : ""} · giorno ${m.n} di ${m.di}</div><h2>${esc(m.titolo)}</h2><p class="og-s">${esc(m.gancio)}</p></div>
-    ${chips ? `<div class="og-chips">${chips}</div>` : ""}${avviso}${voli}${notte}${luoghi}${pren}${extra}${dom}${azioni()}</section>`;
+    ${chips ? `<div class="og-chips">${chips}</div>` : ""}${avviso}${voli}${notte}${luoghi}${serve}${pren}${extra}${dom}${azioni()}</section>`;
 }
-const API = { modello, pronti, html, giornoDi, luoghiDi, hotelDi, voliDi, prenotazioniDi };
+const API = { cosaServe, modello, pronti, html, giornoDi, luoghiDi, hotelDi, voliDi, prenotazioniDi };
 if (typeof module !== "undefined" && module.exports) { module.exports = API; }
 else {
   root.OggiUI = API;
