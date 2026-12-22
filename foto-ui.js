@@ -107,7 +107,7 @@ function avvia() {
   }
   /* cursore e scorciatoie ridisegnano solo il risultato (non la pagina), cosi' il cursore non perde il dito */
   function aggiornaScatto() {
-    if (!el) return; const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps), r = el.querySelector("[data-fs-ris]"); if (!r) return;
+    if (!el) return; const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps, Date.now()), r = el.querySelector("[data-fs-ris]"); if (!r) return;
     const prima = lettura(), accPrima = accesi();
     r.innerHTML = F.htmlRisultatoScatto(d, l, ora, I, gps, cosa.mon); aggiornaBussola();
     const cs = el.querySelector("[data-fc]"); if (cs) cs.innerHTML = F.htmlCosaEPose(d, l, ora, { ...cosa, gps, aperti: [...aperti] }, versione(chiMem()));
@@ -208,7 +208,7 @@ function avvia() {
       const dv = t.closest("[data-dv]"); if (dv) { modo = "scatto"; luogo = dv.dataset.dvL; giornoS = dv.dataset.dvG; ora = Number(dv.dataset.dvO); cosa = { ...cosa, mon: dv.dataset.dvId || undefined }; if (dv.dataset.dvS) cosa = { ...cosa, man: undefined, scenario: dv.dataset.dvS, ndFattore: undefined, ndTempo: undefined }; chiediGps(); disegna(true); el.scrollTop = 0; try { root.scrollTo(0, 0); } catch {} return; }   // v128: un luogo del giorno porta a «Il mio scatto» alla sua ora
       const bu = t.closest("[data-fs-bussola]"); if (bu) { if (bus.stato === "ok" || bus.stato === "cerco") bussolaOff(); else bussolaOn(); return; }   // v126
       const adesso = t.closest("[data-fs-adesso]"); if (adesso) { cosa = { ...cosa, mon: undefined }; ora = F.oraAttuale(); giornoS = null; luogo = null; chiediGps(); disegna(true); return; }   // v125: torna a ora, giorno e luogo di adesso (e rilegge la posizione, se ti sei spostato)
-      const va = t.closest("[data-fs-vai]"); if (va) { ora = Number(va.dataset.fsVai); const dd = va.dataset.fsVaig, l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(F.giornoScelto(Date.now(), giornoS), gps); if (dd && F.giorniDi(l).includes(dd)) giornoS = dd; disegna(true); return; }   // v124: il conto alla rovescia porta all'ora dell'evento
+      const va = t.closest("[data-fs-vai]"); if (va) { ora = Number(va.dataset.fsVai); const dd = va.dataset.fsVaig, l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(F.giornoScelto(Date.now(), giornoS), gps, Date.now()); if (dd && F.giorniDi(l).includes(dd)) giornoS = dd; disegna(true); return; }   // v124: il conto alla rovescia porta all'ora dell'evento
       const pa = t.closest("[data-fs-passo]"); if (pa) { if (ev.detail === 0) passo(Number(pa.dataset.fsPasso)); return; }   // detail 0 = da tastiera; col dito il passo parte da pointerdown (e si ripete tenendo premuto)
       const pr = t.closest("[data-fc-par]"); if (pr) { cosa = { ...cosa, par: pr.dataset.fcPar }; aggiornaScatto(); return; }   // v136: quale dei tre valori cambi
       const pa2 = t.closest("[data-fc-pas]"); if (pa2) {   // v136: un passo di 1/3 di stop (+ = piu' luce) sul valore scelto; parte dai valori consigliati
@@ -274,7 +274,7 @@ function avvia() {
     /* v124: il conto alla rovescia si aggiorna da solo ogni 15 secondi (solo quella riga, mai la pagina: il dito sulla barra non si perde) */
     const giro = root.setInterval(() => {
       if (!el || !el.isConnected || doc.hidden) return; if (modo === "giorno") { aggiornaDove(); return; } if (modo === "luoghi") { aggiornaLuoghi(); return; } if (modo !== "scatto") return; const w = el.querySelector("[data-fs-tra-w]"); if (!w) return;
-      const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps), h = F.htmlTra(Date.now(), l, gps); if (w.innerHTML !== h) w.innerHTML = h;
+      const d = F.giornoScelto(Date.now(), giornoS), l = F.luogoValido(luogo, gps) ? luogo : F.luogoIniziale(d, gps, Date.now()), h = F.htmlTra(Date.now(), l, gps); if (w.innerHTML !== h) w.innerHTML = h;
       const ad = el.querySelector("[data-fs-adesso]"); if (ad) ad.setAttribute("aria-pressed", String(F.adessoVale(Date.now(), d, l, ora, gps)));   // v125: passati 5 minuti si spegne da solo
     }, 15000); if (giro && giro.unref) giro.unref();
     el.addEventListener("toggle", ev => { const t = ev.target; if (t && t.matches && t.matches("details[data-acc]")) { if (t.open) aperti.add(t.dataset.acc); else aperti.delete(t.dataset.acc); } }, true);   // v131: «toggle» non risale: si ascolta in cattura

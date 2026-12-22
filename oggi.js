@@ -43,7 +43,9 @@ function luceDiGiorno(d) {
   const o = { alba: sa ? A.fmt(sa.alba) : "", tramonto: st ? A.fmt(st.tramonto) : "", albaMin: sa ? sa.alba : null, tramontoMin: st ? st.tramonto : null, cittaAlba: r.mattina, cittaTramonto: r.sera };
   return o.alba || o.tramonto ? o : null;
 }
-function testoLuce(d) { const l = luceDiGiorno(d); return l ? [l.alba && "alba " + l.alba, l.tramonto && "tramonto " + l.tramonto].filter(Boolean).join(" · ") : ""; }
+/* v176: nei giorni di spostamento alba e tramonto sono di due citta' diverse, e si scrivono. */
+function testoLuce(d) { const l = luceDiGiorno(d); if (!l) return ""; const due = l.cittaAlba && l.cittaTramonto && l.cittaAlba !== l.cittaTramonto, c = x => due ? x + " " : "";
+  return [l.alba && "alba " + c(l.cittaAlba) + l.alba, l.tramonto && "tramonto " + c(l.cittaTramonto) + l.tramonto].filter(Boolean).join(" · "); }
 const testoLuceId = id => { const r = perId(id); return r ? testoLuce(r.d) : ""; };
 const API = { PARTENZA, RITORNO, DURATA, TZ, CITTA, GIORNI, dataIst, giorniTra, info, perData, perId, luceDiGiorno, testoLuce, testoLuceId };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Oggi = API;

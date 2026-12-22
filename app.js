@@ -114,6 +114,8 @@ function testata() {
   else if (fine >= 0) { valore = String(1 - g); etichetta = "giorno di viaggio"; }
   else { valore = "Casa"; etichetta = "viaggio concluso"; }
   const stats = P.stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  /* v176: in viaggio la testata sta in una riga, così «Oggi» si vede senza scorrere */
+  if (g <= 0 && fine >= 0) return `<header class="hb hb-viaggio" data-tema="zafferano"><div class="k">Capodanno 2026/27</div><div class="lbl">Giorno <b>${esc(valore)}</b> di viaggio</div></header>`;
   return `<header class="hb" data-tema="zafferano"><div><div class="k">Capodanno 2026/27 · 25.12 → 10.01</div>
     <div class="big${valore.length > 4 ? " testo" : ""}">${esc(valore)}</div><div class="lbl">${esc(etichetta)}</div></div>
     <div class="carta">${SC.hero}</div></header><dl class="stats">${stats}</dl>`;
@@ -467,12 +469,30 @@ function kit() {
 
 function renderPiano() {
   const v = $("#v-piano");
-  v.innerHTML = testata() + tabs() + `<div id="pc">${contenuto()}</div>`;
+  v.innerHTML = testata() + tabs() + `<div id="pc">${(ultimoHtml = contenuto())}</div>`;
   v.querySelectorAll("input[name=pt]").forEach(r => r.addEventListener("change", () => { state.tab = r.value; store.set("piano.tab", r.value); trz($("#pc"), aggiornaContenuto); }));
+  sfumaSchede(v.querySelector(".tabs-p"));
   agganciaContenuto(); avviaScene();
 }
+/* se le schede non ci stanno, il bordo sfumato dice che si scorre */
+function sfumaSchede(t) {
+  if (!t) return;
+  const agg = () => { t.classList.toggle("altro-dx", t.scrollLeft + t.clientWidth < t.scrollWidth - 2); t.classList.toggle("altro-sx", t.scrollLeft > 2); };
+  t.addEventListener("scroll", agg, { passive: true }); requestAnimationFrame(agg);
+}
 function contenuto() { return state.tab === "oggi" ? (window.OggiUI ? OggiUI.html() : "") : state.tab === "rotta" ? rotta() : state.tab === "tappe" ? tappe() : state.tab === "luoghi" ? luoghi() : state.tab === "utile" ? (window.Utile ? Utile.html() : "") : kit(); }
-function aggiornaContenuto() { $("#pc").innerHTML = contenuto(); agganciaContenuto(); avviaScene(); }
+let ultimoHtml = "", rimandato = false;
+function aggiornaContenuto() { ultimoHtml = contenuto(); $("#pc").innerHTML = ultimoHtml; agganciaContenuto(); avviaScene(); }
+/* dati arrivati dalla sincronizzazione: non si ridisegna se non cambia nulla, né mentre si sta scrivendo in Oggi (si chiuderebbe la tastiera) */
+function arrivatiDati() {
+  if (!(state.sez === "piano" && (state.tab === "kit" || state.tab === "oggi"))) return;
+  const a = document.activeElement;
+  if (a && a.matches && a.matches("#pc input")) {
+    if (!rimandato) { rimandato = true; a.addEventListener("blur", () => setTimeout(() => { rimandato = false; arrivatiDati(); }, 400), { once: true }); }
+    return;
+  }
+  if (contenuto() !== ultimoHtml) aggiornaContenuto();
+}
 function agganciaContenuto() {
   const pc = $("#pc");
   pc.querySelectorAll(".mappa .pt").forEach(g => {
@@ -517,7 +537,7 @@ function applicaRuolo() {
 }
 if (window.Sync) { Sync.onStato(applicaRuolo); applicaRuolo(); }
 document.addEventListener("chi-cambiato", aggiornaFoto); if (window.Sync) Sync.onStato(aggiornaFoto); aggiornaFoto();
-document.addEventListener("riservato", () => { if (state.sez === "piano" && (state.tab === "kit" || state.tab === "oggi")) aggiornaContenuto(); });
+document.addEventListener("riservato", arrivatiDati);
 document.addEventListener("piano-tab", e => { state.tab = e.detail; store.set("piano.tab", e.detail); if (state.sez !== "piano") vai("piano"); renderPiano(); });
 document.addEventListener("piano-giorno", e => { if (state.sez !== "piano") vai("piano"); vaiAGiorno(e.detail); });
 requestAnimationFrame(tick);

@@ -80,9 +80,10 @@ function consigli(g, generica) {
     const e = X.lunaEsposizione(100);
     out.push({ k: "luna", i: "luna", o: "dalle " + A.fmt(l.sorge + 120), t: "Luna quasi piena", s: "70-180 a 180 mm: f/11, " + X.fmtPosa(e.tempoS) + ", ISO 100. Aspetta che salga." });
   }
-  const blu = unisci(m && fmR(m.blu), s && fmR(s.blu));
+  const due = g.cittaMattina && g.cittaSera && g.cittaMattina !== g.cittaSera, dove = (x, c) => x && due ? x + " " + c : x;
+  const blu = unisci(m && dove(fmR(m.blu), g.cittaMattina), s && dove(fmR(s.blu), g.cittaSera));
   if (blu) out.push({ k: "blu", i: "camera", o: blu, t: "Ora blu", s: "26 mm sul cavalletto, con autoscatto." });
-  const oro = unisci(m && fmR(m.oro), s && fmR(s.oro));
+  const oro = unisci(m && dove(fmR(m.oro), g.cittaMattina), s && dove(fmR(s.oro), g.cittaSera));
   if (oro) out.push({ k: "oro", i: "sole", o: oro, t: "Luce dorata", s: "70-180 per i dettagli, 50 mm per la strada." });
   const c = ACQUA[g.cittaMattina] ? g.cittaMattina : ACQUA[g.cittaSera] ? g.cittaSera : null;
   if (c) {
@@ -520,26 +521,28 @@ function tesseraCieloAnteprima(luogo, d) {
   return box((tr && tr.lettura ? tr : al).lettura.titolo, [riga("Alba", L.alba, al), riga("Tramonto", L.tramonto, tr), (tr && tr.lettura ? tr : al).lettura.testo].filter(Boolean));
 }
 function htmlDashboard(ms, d, generica) {
-  const t = Number.isFinite(ms) ? ms : Date.now(), oggi = O.dataIst(t), luogo = luogoDelGiorno(d), c = cit(luogo); if (!c) return "";
+  const t = Number.isFinite(ms) ? ms : Date.now(), oggi = O.dataIst(t), luogo = cittaAdesso(d, t), c = cit(luogo); if (!c) return "";
   const prima = oggi < dateViaggio()[0];   // v141: prima della partenza e' un'anteprima: Delhi com'e' adesso
-  const ad = adessoIndia(t), min = Math.floor(ad), mo = A.momento(c[0], c[1], oggi, min, O.TZ), L = A.luce(c[0], c[1], oggi, O.TZ); if (!mo || !L) return "";
+  const ad = adessoIndia(t), min = Math.floor(ad), mo = A.momento(c[0], c[1], oggi, min, O.TZ), L = luceViaggio(oggi) || A.luce(c[0], c[1], oggi, O.TZ); if (!mo || !L) return "";
+  const due = L.cittaMattina && L.cittaMattina !== L.cittaSera, diM = due ? L.cittaMattina + " " : "", diS = due ? L.cittaSera + " " : "";
   const gBar = { mattina: L.alba != null ? { alba: L.alba, blu: L.bluMattina, oro: L.oroMattina } : null, sera: L.tramonto != null ? { tramonto: L.tramonto, oro: L.oroSera, blu: L.bluSera, buio: L.notteInizio } : null };
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
   const tile = (et, val, sub, attr, mod) => `<button type="button" class="db-t${mod ? " " + mod : ""}" ${attr}><span class="db-e">${esc(et)}</span><b>${esc(val)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</button>`;
   // la luce adesso e tra quanto cambia
-  const p = prossimiEventi(t, luogo), e = p && p.eventi[0], q = p && p.eventi[1];
+  const p = prossimiEventi(t, luogo, null, true), e = p && p.eventi[0], q = p && p.eventi[1];
   let tra = "";
   if (e) {
-    const corpo = `<span class="db-tra-n">${esc(fmtTra(e.tra))}</span><span class="db-tra-t">${esc(e.t)} · ${esc(e.alle)}</span>${q ? `<small>poi ${esc(q.t)} ${esc(q.alle)}</small>` : ""}`;
-    tra = giorniDi(luogo).includes(e.data) ? `<button type="button" class="db-tra" data-db-scatto data-db-l="${esc(luogo)}" data-db-g="${e.data}" data-db-o="${e.minuto}" aria-label="${esc(fmtTra(e.tra) + ": " + e.t + " alle " + e.alle + ". Tocca per vedere le condizioni a quell'ora.")}">${corpo}</button>` : `<div class="db-tra" role="status">${corpo}</div>`;
+    const lv = luceViaggio(e.data), le = lv ? (e.m % 1440 < 720 ? lv.cittaMattina : lv.cittaSera) : luogo;
+    const corpo = `<span class="db-tra-n">${esc(fmtTra(e.tra))}</span><span class="db-tra-t">${esc(e.t)} · ${esc(e.alle)}${due ? " · " + esc(le) : ""}</span>${q ? `<small>poi ${esc(q.t)} ${esc(q.alle)}</small>` : ""}`;
+    tra = giorniDi(le).includes(e.data) ? `<button type="button" class="db-tra" data-db-scatto data-db-l="${esc(le)}" data-db-g="${e.data}" data-db-o="${e.minuto}" aria-label="${esc(fmtTra(e.tra) + ": " + e.t + " alle " + e.alle + ". Tocca per vedere le condizioni a quell'ora.")}">${corpo}</button>` : `<div class="db-tra" role="status">${corpo}</div>`;
   }
   const hero = `<section class="db-h"><p class="db-e">${prima ? "Anteprima · " + esc(nomeLuogo(luogo)) + " adesso" : "Adesso · " + esc(nomeLuogo(luogo))} · ${esc(A.fmt(min))}</p><b class="db-luce">${esc(cap(mo.luceNome))}</b><div class="db-bar">${barraLuce(gBar, segnoOra(ad), 0)}</div>${tra}${prima ? partenzaRiga(oggi) : ""}</section>`;
   // Sole, Luna, tramonto, stelle
   const so = mo.sole, lu = mo.luna, ill = Math.round(lu.illum * 100);
   const tSole = tile("Sole", so.sopra ? gradi(so.alt) : "Sotto", so.sopra ? "verso " + so.punto + " · sopra l'orizzonte" : gradi(-so.alt) + " sotto l'orizzonte", "data-db-scatto");
   const gl = prima ? null : (giorno(d) || {}).luna, tLuna = tile("Luna", (gl ? pct(gl.illum) : ill + "%"), (gl ? gl.nome : lu.nome) + " · " + (lu.sopra ? "alta " + gradi(Math.max(0, lu.alt)) : "sotto l'orizzonte"), 'data-db-acc="luce"');   // la percentuale e' quella dell'accordion «Luce, Luna e stelle» (stesso giorno), l'altezza e' di adesso
-  const tTram = tile(L.tramonto != null && min < L.tramonto ? "Tramonto" : "Alba", A.fmt(L.tramonto != null && min < L.tramonto ? L.tramonto : (L.alba != null ? L.alba : 0)), (L.alba != null ? "alba " + A.fmt(L.alba) : "") + (L.oroSera ? " · dorata " + fmR(L.oroSera) : ""), 'data-db-acc="luce"');
-  const C = A.stelle(c[0], c[1], oggi, O.TZ), qs = C && C.senzaLuna, [da, aa] = C ? (qs || C.buio) : [null, null];
+  const tTram = tile(L.tramonto != null && min < L.tramonto ? "Tramonto" + (due ? " " + L.cittaSera : "") : "Alba", A.fmt(L.tramonto != null && min < L.tramonto ? L.tramonto : (L.alba != null ? L.alba : 0)), (L.alba != null ? "alba " + diM + A.fmt(L.alba) : "") + (L.oroSera ? " · dorata " + fmR(L.oroSera) : ""), 'data-db-acc="luce"');
+  const cs = cit(L.cittaSera) || c, C = A.stelle(cs[0], cs[1], oggi, O.TZ), qs = C && C.senzaLuna, [da, aa] = C ? (qs || C.buio) : [null, null];
   const tStelle = C ? tile("Stelle", A.fmt(da) + "–" + fm(aa), qs ? "senza Luna" : "con Luna", 'data-db-acc="luce"') : "";
   // che scena conviene adesso (e i numeri, per chi ha la Z7 II)
   const scen = scenarioPerMomento({ luce: mo.luce, lunaSopra: lu.sopra, lunaDati: lu }), nomeSc = nomeScena(scen);
@@ -629,7 +632,9 @@ function frazionePunto(id, i) {   /* dove sta il punto di vista i sulla mappa in
 }
 function zoomIniziale(id) {   /* la mappa si apre ingrandita sul monumento (che occupa circa due terzi della cornice); «mappa intera» la mostra tutta. Senza monumento: tutta l'area */
   const mp = mappaPronta(id); if (!mp) return 1; const e = root.Mappa.raggiVista(mp, corpiDi(id)).monumento; if (!(e > 0)) return 1;
-  return Math.round(Math.min(6, Math.max(1, mp.R / (1.5 * Math.max(e, 40)))) * 10) / 10;
+  const z = Math.round(Math.min(6, Math.max(1, mp.R / (1.5 * Math.max(e, 40)))) * 10) / 10, f = mp.pv && mp.pv.length ? frazionePunto(id, 0) : null;
+  const d = f ? Math.max(Math.abs(f.fx - .5), Math.abs(f.fy - .5)) : 0;   // v176: il punto di vista 1 si vede all'apertura
+  return d > .45 / z ? Math.max(1, Math.floor(.45 / d * 10) / 10) : z;
 }
 function svgDiMappa(id, mp, S, opz) {
   const corpi = corpiDi(id), senza3d = !corpi.length, RV = root.Mappa.raggiVista(mp, corpi);   // v158: dove non c'e' il modello 3D si mostrano le facce come nella pianta di prima (barrette colorate), fuori dal contorno del monumento
@@ -803,11 +808,11 @@ function gruppiLuce(d, luogo, gps) { const c = cit(luogo, gps), L = c ? A.luce(c
    Gli eventi sono quelli della barra: ora blu, luce dorata, Sole che sorge e tramonta, buio per le stelle. Dopo l'ultimo evento di oggi si guarda domani. */
 const EVENTI_LUCE = [["bluMattina", 0, "inizia l'ora blu"], ["oroMattina", 0, "inizia la luce dorata"], ["alba", null, "sorge il Sole"], ["oroMattina", 1, "finisce la luce dorata"], ["oroSera", 0, "inizia la luce dorata"], ["tramonto", null, "tramonta il Sole"], ["bluSera", 0, "inizia l'ora blu"], ["bluSera", 1, "finisce l'ora blu"], ["notteInizio", null, "inizia il buio per le stelle"], ["notteFine", null, "finisce il buio per le stelle"]];
 const adessoIndia = ms => (((ms + O.TZ * 60000) % 86400000) + 86400000) % 86400000 / 60000;
-function prossimiEventi(ms, luogo, gps) {
+function prossimiEventi(ms, luogo, gps, viaggio) {
   const c = cit(luogo, gps); if (!c || !Number.isFinite(ms)) return null;
   const oggi = O.dataIst(ms), dom = A.dataSuccessiva(oggi), adesso = adessoIndia(ms), tutti = [];
   for (const [d, off] of [[oggi, 0], [dom, 1440]]) {
-    const L = d ? A.luce(c[0], c[1], d, O.TZ) : null; if (!L) continue;
+    const L = d ? (viaggio && luceViaggio(d)) || A.luce(c[0], c[1], d, O.TZ) : null; if (!L) continue;
     for (const [k, i, t] of EVENTI_LUCE) { const v = i === null ? L[k] : (L[k] || [])[i]; if (Number.isFinite(v)) tutti.push({ m: v + off, d, t }); }
   }
   const futuri = tutti.filter(e => e.m > adesso).sort((a, b) => a.m - b.m);
@@ -826,7 +831,7 @@ function htmlTra(ms, luogo, gps) {
 /* v125: «Adesso» = la schermata e' ferma sul momento attuale: ora attuale in India (a passi di 5 minuti), giorno di oggi e luogo di partenza (GPS se c'e', altrimenti la tappa di oggi) */
 function adessoVale(ms, d, luogo, minuti, gps) {
   const t = Number.isFinite(ms) ? ms : Date.now(), oggi = giornoScelto(t, null);
-  return minuti === oraAttuale(t) && d === oggi && luogo === luogoIniziale(oggi, gps);
+  return minuti === oraAttuale(t) && d === oggi && luogo === luogoIniziale(oggi, gps, t);
 }
 function htmlControlliScatto(d, luogo, minuti, gps, opz) {
   const ms = opz && Number.isFinite(opz.ms) ? opz.ms : Date.now(), oggi = O.dataIst(ms), stato = opz && opz.gpsStato, okGps = gpsValido(gps);
@@ -967,7 +972,15 @@ const gpsValido = g => !!g && typeof g === "object" && Number.isFinite(g.lat) &&
 const cit = (l, gps) => l === GPS_ID ? (gpsValido(gps) ? [gps.lat, gps.lon] : null) : (typeof l === "string" && Object.prototype.hasOwnProperty.call(O.CITTA, l) ? O.CITTA[l] : null);
 const luogoValido = (l, gps) => !!cit(l, gps);
 const nomeLuogo = l => l === GPS_ID ? "La mia posizione" : l;
-const luogoIniziale = (d, gps) => gpsValido(gps) ? GPS_ID : luogoDelGiorno(d);
+/* v176: oggi, prima di mezzogiorno, si e' ancora nella citta' dove ci si e' svegliati. */
+const cittaAdesso = (d, ms) => { const t = Number.isFinite(ms) ? ms : Date.now(), r = O.perData(d); return r && r.mattina && O.dataIst(t) === d && adessoIndia(t) < 720 ? r.mattina : luogoDelGiorno(d); };
+const luogoIniziale = (d, gps, ms) => gpsValido(gps) ? GPS_ID : cittaAdesso(d, ms);
+/* v176: la luce di un giorno di viaggio: mattina nella citta' del risveglio, sera in quella di arrivo. */
+function luceViaggio(d) {
+  const r = O.perData(d); if (!r) return null; const m = r.mattina || r.sera, s = r.sera || r.mattina; if (!m || !s) return null;
+  const Lm = A.luce(O.CITTA[m][0], O.CITTA[m][1], d, O.TZ), Ls = A.luce(O.CITTA[s][0], O.CITTA[s][1], d, O.TZ); if (!Lm || !Ls) return null;
+  return Object.assign({}, Ls, { alba: Lm.alba, bluMattina: Lm.bluMattina, oroMattina: Lm.oroMattina, notteFine: Lm.notteFine, cittaMattina: m, cittaSera: s });
+}
 /* Ranakpur e' una sosta nella giornata Jodhpur-Udaipur (1 gennaio): non e' ne' «mattina» ne' «sera» di nessun giorno, quindi si dice qui */
 const PASSAGGIO = { Ranakpur: ["2027-01-01"] };
 /* v121: l'elenco dei giorni del viaggio si calcola una volta sola (prima TUTTI() rifaceva i calcoli astronomici di tutti i giorni a ogni tendina: la schermata era 4 volte piu' lenta) */

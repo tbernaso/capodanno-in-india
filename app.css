@@ -2208,3 +2208,25 @@ button.db-tra{cursor:pointer}
 /* v174 · difetto trovato misurando: .pst-sez .pst{animation:fl-voce} (2153) batteva .pst.evid{animation:pst-evid} (2151), quindi l'evidenza di una scheda-posto non partiva mai (ne' da «Apri scheda», ne' da «Posti vicini» nella scheda di un luogo).
    Si tengono tutte e due le animazioni: l'entrata (gia' finita) non riparte quando si toglie la classe, perche' il suo nome non cambia. */
 .pst-sez .pst.evid{animation:fl-voce .4s var(--ease) both,pst-evid 1.5s ease-out}
+
+/* v176: testata compatta in viaggio e schede sfumate quando continuano */
+.hb.hb-viaggio{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:calc(var(--safe-top) + 16px) calc(var(--m) + var(--h-tap) + 8px) 16px var(--m);min-height:calc(var(--safe-top) + var(--h-tap) + 8px)}
+.hb.hb-viaggio .lbl{max-width:none}
+.tabs-p.altro-dx{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+.tabs-p.altro-sx{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+.tabs-p.altro-sx.altro-dx{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.og .og-pronti li{display:flex;gap:10px;align-items:flex-start}
+.og .og-pronti li i .i{width:20px;height:20px}
+.og .og-pronti li.no i{color:var(--accent)}
+.og .og-pronti span{display:flex;flex-direction:column}
+
+/* v176: schermi bassi, il totale lascia posto alle spese */
+@media (max-height:640px){#v-spese .hero .num{margin:6px 0 8px;row-gap:6px}#v-spese .hero .num>:first-child{font-size:60px}}
+.og .conv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
+.og .conv .campo{min-width:0}
+.og .conv input{width:100%}
+.og .conv~[data-conv-spesa]{width:100%;margin:0 0 8px}
+.og .btn:disabled{opacity:.45;box-shadow:none}
+/* prima di partire il conto dei giorni è già nella testata */
+.og .og-top.og-doppio{display:none}
+.og .og-pronti li{padding:6px 0;align-items:center}

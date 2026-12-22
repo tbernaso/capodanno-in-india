@@ -142,14 +142,20 @@ function avvia() {
     if (!a) return "";
     const lista = v => `<ul class="ut-l">${v.map(x => `<li><b>${esc(x)}</b></li>`).join("")}</ul>`, det = (t, v, corpo) => `<details class="sos-c"><summary>${esc(t)}<em>${v}</em></summary>${corpo}</details>`;
     const cop = `<ul class="ut-l">${a.coperture.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ul>`;
-    const att = a.attivita ? `<p class="lbl">Coperte</p>${lista(a.attivita.coperte)}<p class="lbl">Escluse</p>${lista(a.attivita.escluse)}<p class="lbl">Da chiedere ad American Express</p>${lista(a.attivita.chiedere)}` : "";
+    const att = a.attivita ? `<p class="lbl">Coperte</p>${lista(a.attivita.coperte)}<p class="lbl">Escluse</p>${lista(a.attivita.escluse)}<p class="lbl">Da chiedere all’assicurazione</p>${lista(a.attivita.chiedere)}` : "";
     const sin = a.sinistri ? `<a class="sos-tel s" target="_blank" rel="noopener" href="${esc(a.sinistri)}">${ic("link")}<span>Sinistri online</span></a>` : "";
-    return `<section class="blocco"><h2 class="sez">${esc(a.titolo || "Assicurazione · Amex Platinum")}</h2><div class="campi">
+    return `<section class="blocco"><h2 class="sez">${esc(a.titolo || "Assicurazione")}</h2><div class="campi">
       <p class="nota nota-m"><b>${esc(a.stato)}</b> ${esc(a.chi_nota)}</p>
       <div class="sos-ac d2">${num(telHref(a.tel), a.tel, "Assistenza e spese mediche")}${sin}</div>
       ${det("Se stai male o perdi qualcosa", a.passi.length, lista(a.passi))}${det("Cosa copre", a.coperture.length, cop)}${det("Chi è coperto", a.chi.length, lista(a.chi))}
       ${det("Condizioni", a.condizioni.length, lista(a.condizioni))}${a.attivita ? det("Attività del viaggio", a.attivita.coperte.length + a.attivita.escluse.length, att) : ""}${det("Cosa non è coperto", a.esclusioni.length, lista(a.esclusioni))}
       <p class="nota nota-m">Fonte: ${esc(a.fonte)}. Per i dettagli vale il testo della polizza.</p></div></section>`;
+  }
+  /* v176: le polizze sono nella riga riservata «k-polizze», non nei file pubblici */
+  function htmlPolizze() {
+    const r = (root.Sync && root.Sync.riservato ? root.Sync.riservato() : {})["k-polizze"] || {};
+    const h = [r.assicurazione, r.assicurazioneGiuditta].filter(a => a && Array.isArray(a.coperture) && Array.isArray(a.passi) && Array.isArray(a.chi) && Array.isArray(a.condizioni) && Array.isArray(a.esclusioni)).map(htmlAssicurazione).join("");
+    return h || `<section class="blocco"><h2 class="sez">Assicurazione</h2><p class="nota nota-m">Le polizze compaiono qui dopo lo scarico dei dati, con la rete. Intanto il numero di assistenza è sulla tua carta o sul certificato.</p></section>`;
   }
   function htmlTour() {
     const c = contattiTour(root.Sync && root.Sync.riservato ? root.Sync.riservato() : {});
@@ -162,7 +168,7 @@ function avvia() {
     const [a, m, g] = String(DATI.consultato).split("-"), pag = apri(`${topBar("SOS")}<div class="forma sos">
       <section class="blocco sos-top">${htmlNumeri()}</section>${htmlHindi()}${htmlPosizione()}
       <section class="blocco"><h2 class="sez">Schede dei tre</h2><div data-sos-persone>${htmlPersone()}</div></section>
-      ${htmlTour()}${htmlAssicurazione(DATI.assicurazione)}${htmlAssicurazione(DATI.assicurazioneGiuditta)}${htmlOspedali()}${htmlAmbasciata()}
+      ${htmlTour()}${htmlPolizze()}${htmlOspedali()}${htmlAmbasciata()}
       <p class="nota nota-m">Numeri e Ambasciata presi da siti ufficiali il ${g}.${m}.${a}. Dove c’è «Da verificare» il dato non è confermato.</p></div>`);
     pag.classList.add("sos"); sosPag = pag;
   }

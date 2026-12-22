@@ -724,7 +724,7 @@ function paginaSpesa(vecchio, pre) {
         <p class="nota nota-m" data-nota-div hidden>Scrivi i valori che conosci: l’ultimo si compila da solo.</p></div></section>
       <div data-msg></div><div data-prev></div></div>
     <div data-passo="4" hidden>
-      ${pre ? `<button type="button" class="btn s piu-b rp-cambia" data-az="vai" data-p="1">Cambia importo, descrizione o categoria</button>` : ""}
+      ${pre && !pre.daInizio ? `<button type="button" class="btn s piu-b rp-cambia" data-az="vai" data-p="1">Cambia importo, descrizione o categoria</button>` : ""}
       <section class="blocco"><h2 class="sez"><span class="ix">01</span>Riepilogo</h2><div class="riep" data-riep></div></section>
       ${bloccoQuando("02", tzMin, ms)}
       <section class="blocco"><h2 class="sez"><span class="ix">03</span>Cambia qualcosa</h2><div class="campi">
@@ -735,7 +735,7 @@ function paginaSpesa(vecchio, pre) {
     <div class="barra-btn due"><button type="button" class="btn t" data-az="indietro-p" hidden>Indietro</button><button type="button" class="btn" data-az="avanti" disabled>Avanti</button></div>`;
   const st = { pos: vecchio ? vecchio.pos : null, p: Promise.resolve(vecchio ? vecchio.pos : null) };
   apri(html, el => {
-    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo || !!pre; el._p = nuovo && !pre ? 1 : 4;   // precompilata: si parte dal riepilogo, con «Importo, descrizione, categoria» per cambiare
+    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo || (!!pre && !pre.daInizio); el._p = nuovo && (!pre || pre.daInizio) ? 1 : 4;   // precompilata: si parte dal riepilogo, con «Importo, descrizione, categoria» per cambiare
     el._foto = undefined; el._fotoVecchia = vecchio && vecchio.photo ? vecchio.photo : null; disegnaFoto(el);
     sincronizza(el); gestisciPos(el, nuovo, st); aggiorna(el, id);
     const g = $("[data-f=descr]", el); g.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); g.blur(); } });
@@ -933,6 +933,7 @@ async function condividi(files) {
   return "scaricato";
 }
 function paginaImpostazioni() {
+  if (window.Viaggio) Viaggio.misura();
   const me = chi(), voci = D.conti(), nDemo = D.voci().filter(v => v.demo).length;
   const html = `${topBar("Impostazioni")}<div class="forma">
     <section class="blocco"><h2 class="sez"><span class="ix">01</span>Chi sei${infoBtn("Chi sei", ["Ogni modifica porta il nome di chi l’ha fatta."])}</h2><div class="campi">${M.IDS.map(p => `<div class="opz-w"><label class="opz"><input type="radio" name="chi" value="${p}"${p === me ? " checked" : ""}><span>${esc(nome(p))}</span></label></div>`).join("")}</div></section>
@@ -945,10 +946,10 @@ function paginaImpostazioni() {
       <button type="button" class="btn s piu-b" data-az="sync-apri">Apri la sincronizzazione</button></div></section>
     ${window.Luoghi ? `<section class="blocco"><h2 class="sez"><span class="ix">04</span>Nome dei luoghi${infoBtn("Nome dei luoghi", ["Quando c’è la rete, l’app chiede a OpenStreetMap il nome del posto (monumento, quartiere, città) e se lo ricorda. Invia solo la posizione, arrotondata a circa 10 metri: mai il testo dei ricordi né i nomi. Senza rete, o con questa opzione spenta, vedi la città più vicina."])}</h2><div class="campi">
       <div class="opz-w"><label class="opz"><input type="checkbox" data-f="luoghi"${Luoghi.attivo ? " checked" : ""}><span>Mostra il nome dei posti</span></label></div></div></section>` : ""}
-    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati${infoBtn("Dati e copie di sicurezza", ["I dati restano sempre su questo telefono e la sincronizzazione ne tiene una copia online. In più, per fare una copia di sicurezza o unire i telefoni a mano: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente."])}</h2><div class="campi">
-      ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}
+    <section class="blocco"><h2 class="sez"><span class="ix">05</span>Dati${infoBtn("Dati e copie di sicurezza", ["I dati restano sempre su questo telefono e la sincronizzazione ne tiene una copia online. In più, per fare una copia di sicurezza o unire i telefoni a mano: esporta il backup da uno e importalo sugli altri. Le voci si fondono senza duplicati e vince la modifica più recente.", "Nel file ci sono spese, note, foto e audio. Video e modelli 3D non ci sono, perché pesano troppo: restano sul telefono e nella copia online."])}</h2><div class="campi">
+      ${datoRiga("Voci registrate", String(voci.filter(v => !v.deleted).length))}${window.Viaggio ? datoRiga("Foto, audio e video", `<span data-spazio>${Viaggio.spazioTesto()}</span>`) : ""}${datoRiga("Salvataggio su questo telefono", D.persistente ? "attivo" : "non attivo")}
       <button type="button" class="btn s piu-b" data-az="csv">Esporta i dati in CSV</button>
-      <button type="button" class="btn s piu-b" data-az="backup">Esporta il backup completo</button>
+      <button type="button" class="btn s piu-b" data-az="backup">Esporta il backup (senza video e 3D)</button>
       <label class="btn s piu-b" for="imp-file">Importa un backup</label><input class="sr" type="file" id="imp-file" accept=".json,application/json,text/plain">
       <button type="button" class="btn s piu-b" data-az="registro">Registro delle modifiche</button>
       ${nDemo ? `<button type="button" class="btn s piu-b" data-az="demo-via">Rimuovi i dati d’esempio (${nDemo})</button>` : ""}</div></section>

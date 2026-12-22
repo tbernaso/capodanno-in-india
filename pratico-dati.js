@@ -526,7 +526,7 @@ window.PRATICO = {
  "l-sarnath": {
   "a": true,
   "c": "media",
-  "o": "Siti archeologici e museo in genere 09:00-17:00",
+  "o": "Museo 10:00-17:00, chiuso il venerdì; area archeologica in genere 09:00-17:00",
   "cs": "venerdì per il museo ASI; alcuni siti possono chiudere il venerdì",
   "p": "No",
   "m": "Mattina del 09/01/2027",
@@ -552,7 +552,7 @@ window.PRATICO = {
   "a": true,
   "c": "alta",
   "o": "09:00-17:00",
-  "cp": "Possibili orari ridotti il 1° gennaio; verificare prima della partenza",
+  "cp": "Il sito ufficiale indica apertura tutti i giorni (verificato il 22.12.2026)",
   "p": "Consigliato online per biglietti e lift",
   "m": "Mattina del 01/01/2027, prima di Ranakpur e Udaipur",
   "x": [
@@ -939,7 +939,7 @@ window.PRATICO = {
   "c": "alta",
   "o": "05/01 e 06/01: apertura 30 minuti prima dell'alba e chiusura 30 minuti prima del tramonto",
   "cs": "venerdì per la visita ordinaria",
-  "cp": "Il Taj è chiuso il venerdì. La visita notturna esiste solo nelle notti intorno alla luna piena (24/12/2026 e 22/01/2027): non cade nei giorni del viaggio.",
+  "cp": "4–6 gennaio 2027: Urs di Shah Jahan, ingresso gratuito (il 4 e il 5 dalle 14, il 6 tutto il giorno) e folla molto alta. Il Taj è chiuso il venerdì. La visita notturna esiste solo nelle notti intorno alla luna piena (24/12/2026 e 22/01/2027): non cade nei giorni del viaggio.",
   "p": "Sì, biglietto online ASI consigliato",
   "m": "Tramonto del 05/01/2027 per luce calda; alba del 06/01/2027 per minor folla",
   "x": [

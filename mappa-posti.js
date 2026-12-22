@@ -92,7 +92,7 @@ function collega(doc) {
     if ((x = t.closest("[data-pm-apri]"))) { const d = doc.getElementById("pst-" + x.dataset.pmApri); if (d) { const ridotto = !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches); d.open = true; d.scrollIntoView({ block: "center", behavior: ridotto ? "auto" : "smooth" }); if (!ridotto) { d.classList.remove("evid"); void d.offsetWidth; d.classList.add("evid"); setTimeout(() => d.classList.remove("evid"), 1600); } } return; }
     if ((x = t.closest("[data-pm-z]"))) { const sel = st.sel && punti(sec.dataset.pm).find(q => q.id === st.sel); if (sel) st.c = { lat: sel.lat, lon: sel.lon }; st.z = Math.max(M.ZMIN, Math.min(M.ZMAX, st.z + (x.dataset.pmZ === "piu" ? 1 : -1))); disegna(sec); return; }
     if ((x = t.closest("[data-pm-citta]"))) { st.citta = x.dataset.pmCitta; st.sel = null; adattaStato(sec, st); sec.querySelector("[data-pm-cap]").textContent = "Tocca un segnaposto per vedere il posto."; disegna(sec); return; }
-    if (t.closest("[data-pm-tutti]")) { adattaStato(sec, st); disegna(sec); }
+    if (t.closest("[data-pm-tutti]")) { st.sel = null; sec.querySelector("[data-pm-cap]").textContent = "Tocca un segnaposto per vedere il posto."; adattaStato(sec, st); disegna(sec); }   // v175: «Mostra tutti» riporta alla vista iniziale e toglie anche la scelta: il posto scelto non si fonde mai in un cerchio e restava sopra uno vicino
   });
 }
 const API = { punti, citta, adatta, posizioni, dentro, raggruppa, htmlBlocco, htmlInterno, htmlPins, htmlCap, collega, PAD, SOGLIA };

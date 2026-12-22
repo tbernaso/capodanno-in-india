@@ -46,6 +46,13 @@
   }
   const tutto = store => new Promise((res, rej) => { const q = db.transaction(store).objectStore(store).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   const chiavi = store => new Promise((res, rej) => { const q = db.transaction(store).objectStore(store).getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  /* v176: byte di foto, audio, modelli e video salvati (uno alla volta, senza caricarli tutti insieme) */
+  async function pesoMedia() {
+    let s = 0;
+    if (!db) { for (const m of [fotoMem, audioMem, modMem, videoMem]) for (const x of m.values()) s += x.bytes || 0; return s; }
+    for (const store of ["foto", "audio", "modelli", "video"]) await new Promise((res, rej) => { const q = db.transaction(store).objectStore(store).openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); s += c.value.bytes || 0; c.continue(); }; q.onerror = () => rej(q.error); });
+    return s;
+  }
   const uno = (store, k) => new Promise((res, rej) => { const q = db.transaction(store).objectStore(store).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); });
   function scrivi(stores, fn) {
     if (!db) return Promise.resolve();
@@ -266,7 +273,7 @@
   async function contaFoto() { return db ? (await chiavi("foto")).length : fotoMem.size; }
   async function contaModelli() { return db ? (await chiavi("modelli")).length : modMem.size; }
   async function contaAudio() { return db ? (await chiavi("audio")).length : audioMem.size; }
-  root.Dati = { FORMATO, impTutte: () => clona(imp), init, uuid, salva, foto, audio, modello, miniatura, contaFoto, contaAudio, contaModelli, contaVideo, video, MAX_MODELLO, MAX_VIDEO, impostaK, esporta, importa, rimuoviDemo, azzera, eliminaPerSempre,
+  root.Dati = { pesoMedia, FORMATO, impTutte: () => clona(imp), init, uuid, salva, foto, audio, modello, miniatura, contaFoto, contaAudio, contaModelli, contaVideo, video, MAX_MODELLO, MAX_VIDEO, impostaK, esporta, importa, rimuoviDemo, azzera, eliminaPerSempre,
     voci: () => voci, conti: () => voci.filter(v => v.kind !== "memory" && !v.purged), ricordi: () => voci.filter(v => v.kind === "memory" && !v.purged),
     log: () => log, imp: k => imp[k] ? imp[k].valore : undefined, impInfo: k => imp[k] || null,
     onChange: f => ascoltatori.push(f), get persistente() { return persistente; }, get pronto() { return pronto; } };

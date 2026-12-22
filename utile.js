@@ -90,7 +90,7 @@ function avvia() {
   function htmlMeteo() {
     return `<p class="nota ut-st" data-meteo-stato>${esc(stato())}</p>
       <button type="button" class="btn s piu-b" data-ut="meteo">${ic("aggiorna")}Aggiorna ora</button>${CITTA.map(htmlCittaMeteo).join("")}
-      <p class="nota">Previsioni: Open-Meteo.com. Coprono circa 16 giorni; per le date più lontane c’è solo il clima tipico. «Giorni nebbiosi» non vuol dire voli fermi: conta quanto è fitta.</p>`;
+      <p class="nota">Previsioni: Open-Meteo.com; qualità dell’aria: CAMS ENSEMBLE via Open-Meteo. Coprono circa 16 giorni; per le date più lontane c’è solo il clima tipico. «Giorni nebbiosi» non vuol dire voli fermi: conta quanto è fitta.</p>`;
   }
   function htmlPianoB() {
     return D.pianoB.map(p => `<details class="ut-c"><summary>${esc(p.titolo)}</summary><ol class="ut-o">${p.passi.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
