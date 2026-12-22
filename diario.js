@@ -516,7 +516,7 @@ function disegnaLista(el) {
     return `<div class="al-r">${lead}<div class="m"><b>${esc(x.sfera ? "Foto 360°" : titoloTipo(x.k))}</b><span class="sec">${x.info}</span></div><button type="button" class="btn t" data-az="al-togli" data-i="${i}" aria-label="Togli ${esc(x.sfera ? "Foto 360°" : titoloTipo(x.k))} ${i + 1}">Togli</button></div>`;
   }).join("");
   caricaMiniature(box);
-  $("[data-al-n]", el).textContent = n ? `${n} ${n === 1 ? "media aggiunto" : "media aggiunti"}. Puoi aggiungerne altri.` : "Nessun media: va bene anche così. Aggiungine quanti ne vuoi.";
+  $("[data-al-n]", el).textContent = n ? `${n} ${n === 1 ? "allegato" : "allegati"}. Puoi aggiungerne altri.` : "Facoltativi: aggiungine quanti ne vuoi.";
 }
 function aggiornaForm(el) {
   const vec = el._vec, r = costruisci(el, el._tz, el._st), cambiato = !vec || (r.mem && M.descriviModificaRicordo(vec, r.mem).length > 0);
@@ -658,13 +658,13 @@ function paginaRicordo(vec) {
       <label class="campo"><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
       <label class="campo"><span>Commento</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label></div></section>
     ${bloccoQuando("", tzMin, ms)}
-    <section class="blocco"><h2 class="sez"><span class="ix"></span>Luogo della guida</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix"></span>Collega a un luogo</h2><div class="campi">
       <label class="campo sel"><span>Luogo</span><select data-f="luogo" aria-describedby="luogo-n"></select></label>
       <p class="nota nota-m" id="luogo-n" data-luogo-n role="status"></p></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix"></span>Media</h2><div class="campi">
+    <section class="blocco"><h2 class="sez"><span class="ix"></span>Foto, video e audio</h2><div class="campi">
       <p class="nota nota-m" data-al-n></p>
       <div class="al-lista" data-al-lista></div>
-      <p class="nota nota-m">Aggiungi un media:</p>
+      
       <div class="al-ch" role="group" aria-label="Aggiungi un media">${TIPI.map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="nuovo-media" data-k="${k}">${ic(i)}${l}</button>`).join("")}</div>${APP_CTA()}</div></section>
   </div>
   <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="salva">Salva ricordo</button></div>`;

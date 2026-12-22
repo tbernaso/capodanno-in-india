@@ -474,7 +474,7 @@
     if (video) r.video = video;
     if (media.length) r.media = media;
     if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
-    must(elementiRicordo(r).length > 0, "EMPTY", "Scrivi un titolo o un commento, oppure aggiungi un media.");
+    must(elementiRicordo(r).length > 0, "EMPTY", "Scrivi un titolo o un commento, oppure una foto, un video o un audio.");
     return r;
   }
   function anteprimaRicordo(r) {

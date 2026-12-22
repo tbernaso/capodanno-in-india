@@ -354,7 +354,7 @@ function render() {
   try {
     const voci = D.conti(), st = stat(voci), pt = M.aTesta(st.totalEUR), tot = M.fmtEUR(pt);
     const baseTxt = st.base === "media" ? `in base alla media di ${M.fmtEUR(M.aTesta(st.mediaGiorno))} al giorno` : `in base a ${M.fmtEUR(M.aTesta(st.budget))} al giorno (stima iniziale)`;
-    const tabs = [["spese", "Spese"], ["saldi", "Saldi"], ["dash", "Dashboard"]], me = chi();
+    const tabs = [["spese", "Spese"], ["saldi", "Saldi"], ["dash", "Grafici"]], me = chi();
     const avv = D.persistente ? "" : `<p class="avv-p">${ic("avviso", "g")}Questo telefono non permette di salvare i dati qui. Apri l’app dall’icona sulla Home.</p>`;
     const corpo = corpoHtml(voci);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Spese</span></span><div class="gr">
@@ -370,7 +370,7 @@ function render() {
       <div data-rapide hidden></div>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
       <div class="corpo-s">${corpo}</div>
-      <div class="barra-btn con-conv"><button type="button" class="cerchio conv-apri" data-az="convertitore" aria-label="Converti rupie ed euro">${ic("euro")}</button><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
+      <div class="barra-btn con-conv"><button type="button" class="cerchio conv-apri" data-az="convertitore" aria-label="Converti rupie ed euro"><span aria-hidden="true">₹<i>⇄</i>€</span></button><button type="button" class="btn" data-az="nuova-spesa">${ic("piu")}Aggiungi spesa</button></div>`;
     caricaMiniature(root); if (window.Rapide && Rapide.disegna) Rapide.disegna(root);
     const nEl = $(".hero .num>:first-child", root), prec = ULT.spese; ULT.spese = pt;
     if (!root.hidden) conta(nEl, prec === undefined ? pt : prec, pt, M.fmtEUR, 900, "spese");
@@ -708,7 +708,7 @@ function paginaSpesa(vecchio, pre) {
           <label class="btn s" for="ft-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="ft-cam" accept="image/*" capture="environment" data-fin>
           <label class="btn s" for="ft-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="ft-gal" accept="image/*" data-fin></div>
         <div class="foto-az" data-fcambia hidden><label class="btn s" for="ft-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
-        <p class="nota nota-m">Una foto per spesa, ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div></div></section>
+        <p class="nota nota-m">Facoltativa, una per spesa (per esempio lo scontrino).</p><div data-fmsg></div></div></section>
       <div data-msg></div></div>
     <div data-passo="2" hidden>
       <section class="blocco"><h2 class="sez"><span class="ix">01</span><span class="req">Chi ha pagato</span></h2><div class="campi">

@@ -94,12 +94,12 @@ function avvia() {
   /* il primo passo di «Aggiungi spesa» */
   function scelta() {
     if (ospite()) return;
-    const pag = apri(`${topBar("Nuova spesa")}<div class="forma rp-sc"><p class="rp-q">Da dove vuoi partire?</p>
-      <section class="blocco"><h2 class="sez">Spese tipiche</h2><p class="nota nota-m">Importo, descrizione e categoria sono già scritti: li controlli nel riepilogo e li cambi se serve.</p>
+    const pag = apri(`${topBar("Nuova spesa")}<div class="forma rp-sc"><p class="rp-q">Che spesa aggiungi?</p>
+      <section class="blocco"><h2 class="sez">Spese tipiche</h2><p class="nota nota-m">Tocca un tasto: è già tutto scritto, controlli il riepilogo e salvi.</p>
         <div class="rp-g" data-rp-griglia>${griglia()}</div>
         <button type="button" class="btn t piu-b" data-rp="modifica-tasti">Modifica le spese tipiche</button></section>
       <div data-rp-oggi>${rigaOggi()}</div></div>
-      <div class="barra-btn"><button type="button" class="btn" data-rp="zero">${ic("piu")}Da zero</button></div>`);
+      <div class="barra-btn"><button type="button" class="btn" data-rp="zero">${ic("piu")}Altra spesa</button></div>`);
     sceltaPag = pag;
   }
   function aggiornaScelta() { if (sceltaPag && sceltaPag.isConnected) { const g = sceltaPag.querySelector("[data-rp-griglia]"); if (g) g.innerHTML = griglia(); } }

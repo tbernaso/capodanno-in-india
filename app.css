@@ -2263,3 +2263,35 @@ button.db-tra{cursor:pointer}
 .og .og-serve li:first-child{border-top:0;padding-top:0}
 .og .og-serve li span{font-size:16px;line-height:1.35}
 .voc-g .voc-pref{width:100%;margin:10px 0 0}
+
+/* v176: revisione di chiarezza */
+/* un pulsante spento resta pieno: con la trasparenza si leggeva il testo dietro */
+.pagina .barra-btn .btn:disabled{opacity:1;background:#d9d5ca;color:#4f5156;box-shadow:none}
+/* la fascia sotto i pulsanti fissi sfuma nel fondo, così il testo che scorre non si mescola */
+.pagina .barra-btn,.sp .barra-btn{background:linear-gradient(to bottom,transparent,var(--bg) 55%);padding-top:18px}
+/* il pulsante del cambio dice da sé cosa fa */
+.sp .barra-btn .conv-apri{padding:0;border:0;font:700 17px/1 Arial;white-space:nowrap}
+.conv-apri i{font-style:normal;font-size:13px;margin:0 1px;color:var(--sec)}
+/* finestra del cambio: due riquadri grandi */
+.conv-modale .conv .campo{margin:0;padding:12px 12px 6px;border-radius:16px;background:#fff}
+.conv-modale .conv input{font-size:28px;font-weight:700;letter-spacing:-.02em;border-bottom-color:transparent}
+.conv-modale .conv .campo:focus-within{box-shadow:0 0 0 2px var(--ink)}
+.conv-modale .conv-nota{text-align:center;font-size:14px}
+
+/* v176: finestre, passi e riquadri che si aprono */
+@keyframes mod-su{from{opacity:0;transform:translateY(36px) scale(.92)}}
+@keyframes mod-giu{from{opacity:0;transform:translateY(-44px) scale(.9)}}
+@media (prefers-reduced-motion:no-preference){
+.modale .modale-c{animation:mod-su .4s cubic-bezier(.2,.9,.25,1.15) both}
+.conv-modale .modale-c{animation:mod-giu .42s cubic-bezier(.2,.9,.25,1.2) both}
+.conv-modale .conv .campo{animation:fl-voce .34s var(--ease) .1s both}
+.conv-modale .conv .campo+.campo{animation-delay:.15s}
+.conv-modale .modale-b>.btn,.conv-modale .conv-nota{animation:fl-voce .34s var(--ease) .2s both}
+.pagina .passo>[data-passo]:not([hidden]){animation:entra-su .34s var(--ease) both}
+#pc details[open]>:not(summary){animation:fl-voce .32s var(--ease) both}
+.pagina .rp-t{animation:fl-voce .34s var(--ease) both}
+.pagina .rp-t:nth-child(2){animation-delay:.03s}.pagina .rp-t:nth-child(3){animation-delay:.06s}.pagina .rp-t:nth-child(4){animation-delay:.09s}.pagina .rp-t:nth-child(5){animation-delay:.12s}.pagina .rp-t:nth-child(n+6){animation-delay:.15s}
+}
+.conv-modale .conv .campo{border-bottom:0;padding:12px 12px 8px}
+.conv-modale .conv .campo::after{display:none}
+.conv-modale .conv .campo input{border:0;min-height:44px;padding:0}

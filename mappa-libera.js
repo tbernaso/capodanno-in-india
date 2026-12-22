@@ -214,7 +214,7 @@ function collega(el) {
     if ((x = b("[data-mp-passo]"))) { imposta(stato.m + Number(x.dataset.mpPasso), true); return; }
     if ((x = b("[data-mp-ev]"))) { const ev = x.dataset.mpEv, fz = fuso(stato.P.lat, stato.P.lon); if (ev === "adesso") { stato.d = dataLocale(Date.now(), fz.min); imposta(oraLocale(Date.now(), fz.min), true); return; } const I = stato.info, L = I && I.luce, v = L && (ev === "alba" ? L.alba : L.tramonto); if (num(v)) imposta(clamp(ev === "alba" ? Math.ceil(v / PASSO) * PASSO : Math.floor(v / PASSO) * PASSO, 0, 1435), true); return; }   // alba: al primo passo da 5 minuti col Sole gia' sopra; tramonto: all'ultimo col Sole ancora sopra
   });
-  el.addEventListener("error", e => { const t = e.target; if (t && t.classList && t.classList.contains("mp-t")) { const n = radice && radice.querySelector("[data-mp-offline]"); if (n) n.hidden = false; } }, true);
+  el.addEventListener("error", e => { const t = e.target; if (t && t.classList && t.classList.contains("mp-t")) { t.remove(); const n = radice && radice.querySelector("[data-mp-offline]"); if (n) n.hidden = false; } }, true);
   el.addEventListener("load", e => { const t = e.target; if (t && t.classList && t.classList.contains("mp-t")) { const n = radice && radice.querySelector("[data-mp-offline]"); if (n) n.hidden = true; } }, true);
 }
 const API = { TILE, ZMIN, ZMAX, PASSO, mondo, daMondo, geoSotto, centroTenendo, centroDopoPan, tessere, metriPerPixel, scalaMetri, distanza, rotta, fmtDist, raggio, fuso, dataLocale, oraLocale, dataOk, sposta, luceAlPunto, relazioneSole, TESTO_REL, urlRicerca, zoomDaRango, leggiRisultati, svgOverlay, htmlInfo, html, ridisegna, collega,
