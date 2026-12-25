@@ -380,9 +380,29 @@
     if ((a.updatedAt || 0) !== (b.updatedAt || 0)) return (a.updatedAt || 0) > (b.updatedAt || 0);
     return true;
   }
+  /* v181: commenti ai ricordi. Non vince l'ultimo che salva: si sommano quelli di tutti i telefoni (per id). Uno tolto resta come impronta vuota, cosi' non ricompare. */
+  const MAX_COMMENTO = 500;
+  function unisciCommenti(a, b) {
+    const m = new Map();
+    for (const c of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+      if (!c || typeof c.id !== "string" || !c.id) continue;
+      const p = m.get(c.id);
+      if (!p || (c.del && !p.del)) m.set(c.id, c.del ? { id: c.id, by: c.by, at: c.at, text: "", del: true } : { id: c.id, by: c.by, at: c.at, text: String(c.text || "").slice(0, MAX_COMMENTO) });
+    }
+    return [...m.values()].sort((x, y) => (x.at - y.at) || (x.id < y.id ? -1 : 1));
+  }
+  const commentiDi = r => unisciCommenti(r && r.commenti, []).filter(c => !c.del && c.text);
+  const firmaCommenti = c => unisciCommenti(c, []).map(x => x.id + (x.del ? "-" : "+")).join();
+  /* la versione che vince riceve i commenti dell'altra; se a una delle due ne mancava qualcuno, sale di versione e viene rimandata al server */
+  function conCommenti(vince, locale, ricevuta) {
+    if (vince.kind !== "memory" || vince.purged || !(locale.commenti || ricevuta.commenti)) return vince;
+    const tutti = unisciCommenti(locale.commenti, ricevuta.commenti), f = firmaCommenti(tutti);
+    if (f === firmaCommenti(vince.commenti) && f === firmaCommenti(ricevuta.commenti)) return vince;
+    return Object.assign({}, vince, { commenti: tutti, version: (vince.version || 1) + 1, updatedAt: (vince.updatedAt || 0) + 1 });
+  }
   function unisci(locali, ricevute) {
     const m = new Map(locali.map(v => [v.id, v])); let nuove = 0, aggiornate = 0;
-    for (const r of ricevute) { const l = m.get(r.id); if (!l) { m.set(r.id, r); nuove++; } else if (!aVince(l, r)) { m.set(r.id, r); aggiornate++; } }
+    for (const r of ricevute) { const l = m.get(r.id); if (!l) { m.set(r.id, r); nuove++; } else { const w = conCommenti(aVince(l, r) ? l : r, l, r); if (w !== l) { m.set(r.id, w); aggiornate++; } } }
     return { voci: [...m.values()], nuove, aggiornate };
   }
   function unisciLog(a, b) {
@@ -582,6 +602,6 @@
 
   const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, kitSegno, linkHotel, chiaveChiuso,
     fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, allegatiDi, luogoDiRicordo, luoghiDiRicordo, luoghiPerPosizione, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
+    msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, unisciCommenti, commentiDi, MAX_COMMENTO, allegatiDi, luogoDiRicordo, luoghiDiRicordo, luoghiPerPosizione, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

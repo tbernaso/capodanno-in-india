@@ -28,8 +28,9 @@ function indirizzoAudio(el, rec) {
 /* ================= ELENCO ================= */
 let root = null;
 const nDi = (al, k) => al.filter(x => x.k === k);
+const nComm = r => { const n = M.commentiDi(r).length; return n && (n === 1 ? "1 commento" : `${n} commenti`); };
 const chipsDi = r => { const al = M.allegatiDi(r), ff = nDi(al, "foto"), f = ff.filter(x => !x.sfera), sf = ff.filter(x => x.sfera), a = nDi(al, "audio"), mo = nDi(al, "modello"), vi = nDi(al, "video");
-  return [f.length && (f.length > 1 ? `${f.length} foto` : "Foto"), sf.length && (sf.length > 1 ? `${sf.length} × 360°` : "360°"), a.length && (a.length > 1 ? `${a.length} audio` : `Audio ${M.fmtDurata(a[0].dur)}`), mo.length && (mo.length > 1 ? `${mo.length} × 3D` : "3D"), vi.length && (vi.length > 1 ? `${vi.length} video` : `Video ${M.fmtDurata(vi[0].dur)}`)].filter(Boolean); };
+  return [f.length && (f.length > 1 ? `${f.length} foto` : "Foto"), sf.length && (sf.length > 1 ? `${sf.length} × 360°` : "360°"), a.length && (a.length > 1 ? `${a.length} audio` : `Audio ${M.fmtDurata(a[0].dur)}`), mo.length && (mo.length > 1 ? `${mo.length} × 3D` : "3D"), vi.length && (vi.length > 1 ? `${vi.length} video` : `Video ${M.fmtDurata(vi[0].dur)}`), nComm(r)].filter(Boolean); };
 /* colore = zona di riferimento (tappa del Piano); grigio se fuori zona o senza posizione */
 const GRIGIO = ["#6B675F", "#E6E1D5"], ZCOL = { delhi: PAL[6], jaisalmer: PAL[0], jodhpur: PAL[1], jaipur: PAL[2], varanasi: PAL[3] };
 const colZona = pos => { const z = pos && pos.lat != null ? M.zonaDi(pos) : null; return (z && ZCOL[z]) || GRIGIO; };
@@ -193,6 +194,21 @@ const luogoGuidaRiga = v => {
   if (l) return datoRiga(v.luogo ? "Luogo" : "Luogo (dal GPS)", esc(l.nome));
   return v.pos || v.deleted ? "" : datoRiga("Luogo", "nessuno: manca la posizione");
 };
+/* v181: commenti dei tre viaggiatori (l'account ospite li legge soltanto) */
+const puoCommentare = v => !v.deleted && !(window.Sync && Sync.ospite && Sync.ospite());
+function commentiHtml(v) {
+  const l = M.commentiDi(v), me = chi() || M.IDS[0], scrive = puoCommentare(v);
+  if (!l.length && !scrive) return "";
+  return `<h2>Commenti</h2>` + l.map(c => `<div class="comm"><p class="sec"><b>${esc(nome(c.by))}</b> · ${esc(quandoTxt(c.at, -new Date(c.at).getTimezoneOffset()))}</p><p class="comm-t">${esc(c.text)}</p>${scrive && c.by === me ? `<button type="button" class="btn t" data-az="comm-togli" data-id="${esc(c.id)}">Elimina commento</button>` : ""}</div>`).join("")
+    + (scrive ? `<div class="campi"><label class="campo"><span>Il tuo commento</span><textarea data-comm-t rows="2" maxlength="${M.MAX_COMMENTO}" placeholder=" "></textarea></label></div><button type="button" class="btn s piu-b" data-az="comm-invia">Commenta</button>` : "");
+}
+async function cambiaCommenti(el, id, cambio, detto) {
+  const v = D.ricordi().find(x => x.id === id); if (!v) return;
+  const nuovo = Object.assign({}, v, { commenti: cambio(v.commenti || []) });
+  await D.salva(nuovo, "modifica", chi() || M.IDS[0], `${detto} su «${M.anteprimaRicordo(v)}»`, [detto]);
+  const box = $("[data-comm]", el); if (box) box.innerHTML = commentiHtml(D.ricordi().find(x => x.id === id));
+  toast(detto + ".");
+}
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
   chiudiTutte(true);
@@ -207,6 +223,7 @@ function apriDettaglio(id) {
   const mo = per("modello"); mo.forEach((x, i) => { corpo += tit("Modello 3D", mo.length, i) + (i === 0 ? `<div class="mod-live" data-live><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>`
       : `<div class="mod-live"><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span></div>`) + `<div class="mod-az" data-mod="${esc(x.id)}"><span class="sec">Cerco il modello…</span></div>`; });
   const vi = per("video"); vi.forEach((x, i) => { corpo += tit("Video", vi.length, i) + `<div class="vid-box" data-vid="${esc(x.id)}"><img data-foto="${esc(x.prev.id)}" alt="Fotogramma del video"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("video", "g")}</span></div><div class="mod-az" data-vidaz="${esc(x.id)}"><span class="sec">Cerco il video…</span></div>`; });
+  corpo += `<div data-comm>${commentiHtml(v)}</div>`;
   corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
   corpo += `<h2>Chi l’ha scritto</h2>` + datoRiga("Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
@@ -228,6 +245,18 @@ function apriDettaglio(id) {
       } catch (err) { toast(err.message || "Non riesco a usare questa foto.", true); }
     });
     el.addEventListener("click", async e => {
+      const bc = e.target.closest("[data-az^=comm-]");
+      if (bc) {
+        if (bc.disabled) return; bc.disabled = true;
+        try {
+          if (bc.dataset.az === "comm-invia") {
+            const text = $("[data-comm-t]", el).value.trim(); if (!text) { toast("Scrivi prima il commento.", true); bc.disabled = false; return; }
+            await cambiaCommenti(el, id, l => l.concat([{ id: D.uuid(), by: chi() || M.IDS[0], at: Date.now(), text }]), "Commento aggiunto");
+          } else if (window.confirm("Eliminare questo commento?")) await cambiaCommenti(el, id, l => l.map(c => c.id === bc.dataset.id ? { id: c.id, by: c.by, at: c.at, text: "", del: true } : c), "Commento eliminato");
+          else bc.disabled = false;
+        } catch (err) { toast(err.message || "Non riesco a salvare il commento.", true); bc.disabled = false; }
+        return;
+      }
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
       try {
         if (az === "foto-grande") apriFotoGrande(b.dataset.id, titoloRicordo(v));
@@ -537,6 +566,7 @@ async function salva(el) {
     const st = el._st, vec = el._vec, r = costruisci(el, el._tz, st); if (!r.mem) { aggiorna(el); return; }
     if (!vec && !st.pos) { await Promise.race([st.p, sleep(2500)]); aggiornaLuogo(el); }
     const mem = costruisci(el, el._tz, st).mem || r.mem; mem.pos = st.pos || null;
+    if (!mem.media && vec && vec.media) mem.media = [];      // v181: tolto l'ultimo allegato: senza questa riga il salvataggio lo rimetteva
     const me = chi() || M.IDS[0], nuovi = [];
     for (const x of el._al.filter(y => !y.existing)) nuovi.push(x.k === "audio" ? { k: "audio", id: x.id, data: await x.blob.arrayBuffer(), mime: x.scheda.mime, dur: x.scheda.dur } : x.payload);
     const tiene = k => el._al.some(x => x.legacy && x.k === k);

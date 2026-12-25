@@ -86,6 +86,7 @@
     v.version = prima ? (prima.version || 1) + 1 : 1; v.updatedAt = adesso; v.updatedBy = autore;
     if (!prima) { v.createdAt = adesso; v.createdBy = autore; } else { v.createdAt = prima.createdAt; v.createdBy = prima.createdBy; }
     if (extra && extra.demo) v.demo = true;
+    if (v.kind === "memory" && ((prima && prima.commenti) || v.commenti)) v.commenti = M.unisciCommenti(prima && prima.commenti, v.commenti);   // v181: modificare un ricordo non perde i commenti
     let rec = null, recA = null, recM = null, recP = null, modVia = null, recV = null, recVP = null, vidVia = null;
     if (foto === null) v.photo = null;
     else if (foto) {
