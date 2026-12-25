@@ -39,6 +39,10 @@ const MAX_ESTRATTO = 140;
 const estratto = t => { const a = Array.from(String(t || "").trim().replace(/\n\s*\n+/g, "\n")); return a.length > MAX_ESTRATTO ? a.slice(0, MAX_ESTRATTO).join("").trimEnd() + "…" : a.join(""); };
 function riga(r) {
   const col = colZona(r.pos);
+  if (r.citazione) {   // v182: la card di una citazione e' il testo stesso, in corsivo, con l'autore
+    const nc = nComm(r), piede = `${nc ? `<span class="chip">${esc(nc)}</span>` : ""}${r.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminato</span>` : ""}`;
+    return `<div class="riga cit${r.deleted ? " elim" : ""}" style="${stileCol(col)}" role="button" tabindex="0" data-id="${esc(r.id)}"><p class="cit-q">${esc(r.text)}</p>${r.autore ? `<p class="aut">— ${esc(r.autore)}</p>` : ""}${piede ? `<div class="cit-p">${piede}</div>` : ""}</div>`;
+  }
   const sub = `${esc(M.fmtOra(r.when, r.tzMin))} · ${esc(nome(r.createdBy))} · ${luogoSpan(r.pos)}`;
   const al = M.allegatiDi(r), f1 = al.find(x => x.k === "foto"), m1 = al.find(x => x.k === "modello"), v1 = al.find(x => x.k === "video"), a1 = al.find(x => x.k === "audio");
   const lead = f1 ? `<span class="mini"><img data-foto="${esc(f1.id)}" data-mini alt=""></span>`
@@ -67,6 +71,7 @@ function mappaHtml(attivi, n) {
   if (!pm || !pr || !attivi.length) return `<section class="dmap-w">${rigaNumero(n)}</section>`;
   const punti = [];
   for (const r of attivi) {
+    if (r.citazione) continue;                                    // una citazione non ha un posto: non conta tra i «senza posizione»
     if (!r.pos || r.pos.lat == null || r.pos.lon == null) { INFO.senza++; continue; }
     const q = pr(r.pos.lat, r.pos.lon);
     if (!(q.x >= VB.x && q.x <= VB.x + VB.w && q.y >= VB.y && q.y <= VB.y + VB.h)) { INFO.fuori++; continue; }
@@ -212,22 +217,23 @@ async function cambiaCommenti(el, id, cambio, detto) {
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
   chiudiTutte(true);
-  let corpo = `<section class="hero"><div class="kk"><span>Ricordo</span><span>${v.deleted ? "eliminato" : "versione " + v.version}</span></div><h1 class="t-ric">${esc(titoloRicordo(v))}</h1></section>`;
-  if (v.text) corpo += `<h2>Testo</h2><p class="testo-r">${esc(v.text)}</p>`;
+  let corpo = `<section class="hero"><div class="kk"><span>${v.citazione ? "Dai libri" : "Ricordo"}</span><span>${v.deleted ? "eliminato" : "versione " + v.version}</span></div><h1 class="t-ric">${v.citazione ? "Citazione" : esc(titoloRicordo(v))}</h1></section>`;
+  if (v.citazione) corpo += `<p class="testo-r cit-t">${esc(v.text)}</p>${v.autore ? `<p class="aut">— ${esc(v.autore)}</p>` : ""}`;
+  else if (v.text) corpo += `<h2>Testo</h2><p class="testo-r">${esc(v.text)}</p>`;
   const al = M.allegatiDi(v), per = k => al.filter(x => x.k === k), tit = (k, n, i) => `<h2>${k}${n > 1 ? ` ${i + 1} di ${n}` : ""}</h2>`;
   const fl = per("foto").filter(x => !x.sfera), sl = per("foto").filter(x => x.sfera);
   sl.forEach((x, i) => { corpo += tit("Foto a 360°", sl.length, i) + `<button type="button" class="sf-prev" data-az="sfera-apri" data-id="${esc(x.id)}" aria-label="Apri la foto a 360°"><img data-foto="${esc(x.id)}" alt="Foto a 360° «${esc(titoloRicordo(v))}»"><span class="sf-badge">360°</span><span class="sf-ent">${ic("giro")}Entra</span></button>`; });
   fl.forEach((x, i) => { corpo += tit("Foto", fl.length, i) + `<button type="button" class="foto-d" data-az="foto-grande" data-id="${esc(x.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(x.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`; });
-  if (!fl.length && !sl.length && !v.deleted) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
+  if (!fl.length && !sl.length && !v.deleted && !v.citazione) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
   const au = per("audio"); au.forEach((x, i) => { corpo += tit("Audio", au.length, i) + `<div class="aud" data-aud="${esc(x.id)}"><span class="sec">Carico l’audio…</span></div>`; });
   const mo = per("modello"); mo.forEach((x, i) => { corpo += tit("Modello 3D", mo.length, i) + (i === 0 ? `<div class="mod-live" data-live><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>`
       : `<div class="mod-live"><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span></div>`) + `<div class="mod-az" data-mod="${esc(x.id)}"><span class="sec">Cerco il modello…</span></div>`; });
   const vi = per("video"); vi.forEach((x, i) => { corpo += tit("Video", vi.length, i) + `<div class="vid-box" data-vid="${esc(x.id)}"><img data-foto="${esc(x.prev.id)}" alt="Fotogramma del video"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("video", "g")}</span></div><div class="mod-az" data-vidaz="${esc(x.id)}"><span class="sec">Cerco il video…</span></div>`; });
   corpo += `<div data-comm>${commentiHtml(v)}</div>`;
-  corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
-  corpo += `<h2>Chi l’ha scritto</h2>` + datoRiga("Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
+  if (!v.citazione) corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
+  corpo += `<h2>${v.citazione ? "Chi l’ha aggiunta" : "Chi l’ha scritto"}</h2>` + datoRiga(v.citazione ? "Aggiunta da" : "Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
   corpo += cronologiaHtml(id);
-  const html = `${topBar("Ricordo")}<div class="corpo-d">${corpo}
+  const html = `${topBar(v.citazione ? "Citazione" : "Ricordo")}<div class="corpo-d">${corpo}
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questo ricordo</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questo ricordo</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => {
@@ -505,6 +511,12 @@ function costruisci(el, tzMin, st) {
   const s = stato(el), vec = el._vec, w = $("[data-f=quando]", el).value;
   const when = vec && w === M.msToWall(vec.when, vec.tzMin) ? vec.when : M.wallToMs(w, tzMin);     // se la data non e' stata toccata si tengono anche i secondi
   if (when == null) return { errore: "Scegli data e ora." };
+  if ($("[data-f=citazione]", el)?.checked) {
+    if (el._al.length) return { errore: "Una citazione è solo testo e autore: togli prima gli allegati." };
+    const text = $("[data-f=testo]", el).value.trim(); if (!text) return { errore: "Scrivi il testo della citazione." };
+    try { return { mem: M.buildMemory({ id: el._id, title: "", text, citazione: true, autore: $("[data-f=autore]", el).value, when, tzMin, pos: null, luogo: "none" }) }; }
+    catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message }; throw e; }
+  }
   const tiene = k => el._al.some(x => x.legacy && x.k === k);
   const photo = vec && tiene("foto") ? vec.photo : null, audio = vec && tiene("audio") ? vec.audio : null, model = vec && tiene("modello") ? vec.model : null, video = vec && tiene("video") ? vec.video : null;
   const media = el._al.filter(x => !x.legacy).map(x => x.scheda);
@@ -558,14 +570,14 @@ function aggiornaForm(el) {
   else if (!cambiato) { ok = false; msg = "Nessuna modifica ancora."; }
   const vuoto = !r.mem && /titolo o un commento/.test(msg);   // ricordo ancora vuoto: lo dice il pulsante spento, senza un avviso che copre i tasti delle foto
   $("[data-hint]", el).textContent = vuoto ? "" : msg;
-  const b = $("[data-az=salva]", el); b.textContent = vuoto ? "Scrivi o allega qualcosa" : vec ? "Salva modifiche" : "Salva ricordo"; b.disabled = !ok;
+  const b = $("[data-az=salva]", el); b.textContent = vuoto ? "Scrivi o allega qualcosa" : vec ? "Salva modifiche" : $("[data-f=citazione]", el)?.checked ? "Pubblica citazione" : "Salva ricordo"; b.disabled = !ok;
 }
 async function salva(el) {
   const btn = $("[data-az=salva]", el); btn.disabled = true;
   try {
     const st = el._st, vec = el._vec, r = costruisci(el, el._tz, st); if (!r.mem) { aggiorna(el); return; }
-    if (!vec && !st.pos) { await Promise.race([st.p, sleep(2500)]); aggiornaLuogo(el); }
-    const mem = costruisci(el, el._tz, st).mem || r.mem; mem.pos = st.pos || null;
+    if (!vec && !st.pos && !r.mem.citazione) { await Promise.race([st.p, sleep(2500)]); aggiornaLuogo(el); }
+    const mem = costruisci(el, el._tz, st).mem || r.mem; mem.pos = mem.citazione ? null : st.pos || null;
     if (!mem.media && vec && vec.media) mem.media = [];      // v181: tolto l'ultimo allegato: senza questa riga il salvataggio lo rimetteva
     const me = chi() || M.IDS[0], nuovi = [];
     for (const x of el._al.filter(y => !y.existing)) nuovi.push(x.k === "audio" ? { k: "audio", id: x.id, data: await x.blob.arrayBuffer(), mime: x.scheda.mime, dur: x.scheda.dur } : x.payload);
@@ -574,7 +586,7 @@ async function salva(el) {
     const modObj = vec && vec.model && !tiene("modello") ? null : undefined, vidObj = vec && vec.video && !tiene("video") ? null : undefined;
     if (!vec) {
       const cnt = {}; for (const x of M.allegatiDi(mem)) cnt[x.k] = (cnt[x.k] || 0) + 1;
-      const nm = { foto: "foto", audio: "audio", modello: "modelli 3D", video: "video" }, parti = [mem.title && "Titolo", mem.text && "Commento", ...Object.entries(cnt).map(([k, n]) => `${n} ${nm[k]}`)].filter(Boolean);
+      const nm = { foto: "foto", audio: "audio", modello: "modelli 3D", video: "video" }, parti = [mem.title && "Titolo", mem.text && (mem.citazione ? "Citazione" : "Commento"), ...Object.entries(cnt).map(([k, n]) => `${n} ${nm[k]}`)].filter(Boolean);
       await D.salva(mem, "crea", me, `Nuovo ricordo «${M.anteprimaRicordo(mem)}»`, [`Contiene: ${parti.join(", ")}`], undefined, undefined, undefined, undefined, undefined, piu);
       pulisci(el); toast("Ricordo salvato."); chiudiTutte();
     } else {
@@ -687,16 +699,18 @@ function pulisci(el) {
 }
 function paginaRicordo(vec) {
   const id = vec ? vec.id : D.uuid(), tzMin = vec ? vec.tzMin : tz(), ms = vec ? vec.when : Date.now();
-  const html = `<div class="pg-head">${topBar(vec ? "Modifica ricordo" : "Nuovo ricordo")}</div>
-  <div class="forma tabf">
+  const html = `<div class="pg-head">${topBar(vec ? (vec.citazione ? "Modifica citazione" : "Modifica ricordo") : "Nuovo ricordo")}</div>
+  <div class="forma tabf${vec && vec.citazione ? " citazione" : ""}">
     <section class="blocco"><div class="campi">
-      <label class="campo"><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
-      <label class="campo"><span>Commento</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label></div></section>
-    ${bloccoQuando("", tzMin, ms)}
-    <section class="blocco"><h2 class="sez"><span class="ix"></span>Collega a un luogo</h2><div class="campi">
+      <label class="spunta"><input type="checkbox" data-f="citazione"${vec && vec.citazione ? " checked" : ""}><span>È una citazione (da un libro)</span></label>
+      <label class="campo" data-no-cit><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
+      <label class="campo"><span data-testo-et>${vec && vec.citazione ? "Citazione" : "Commento"}</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label>
+      <label class="campo" data-si-cit><span>Autore</span><input data-f="autore" type="text" maxlength="80" autocomplete="off" placeholder=" " value="${vec && vec.autore ? esc(vec.autore) : ""}"></label></div></section>
+    <div data-no-cit>${bloccoQuando("", tzMin, ms)}</div>
+    <section class="blocco" data-no-cit><h2 class="sez"><span class="ix"></span>Collega a un luogo</h2><div class="campi">
       <label class="campo sel"><span>Luogo</span><select data-f="luogo" aria-describedby="luogo-n"></select></label>
       <p class="nota nota-m" id="luogo-n" data-luogo-n role="status"></p></div></section>
-    <section class="blocco"><h2 class="sez"><span class="ix"></span>Foto, video e audio</h2><div class="campi">
+    <section class="blocco" data-no-cit><h2 class="sez"><span class="ix"></span>Foto, video e audio</h2><div class="campi">
       <p class="nota nota-m" data-al-n></p>
       <div class="al-lista" data-al-lista></div>
       
@@ -714,7 +728,7 @@ function paginaRicordo(vec) {
     gestisciPos(el, !vec, st); disegnaLista(el); aggiornaLuogo(el); aggiorna(el);
     if (!vec) st.p.then(() => { aggiornaLuogo(el); aggiorna(el); });
     el.addEventListener("input", e => { if (e.target.matches("[data-f=quando]")) aggiornaLuogo(el); aggiorna(el); });
-    el.addEventListener("change", e => { if (e.target.matches("[data-f=luogo]")) { el._luogoTocco = true; aggiornaLuogo(el); aggiorna(el); } else if (e.target.matches("[data-f=quando]")) { aggiornaLuogo(el); aggiorna(el); } });
+    el.addEventListener("change", e => { if (e.target.matches("[data-f=citazione]")) { const si = e.target.checked; $(".forma", el).classList.toggle("citazione", si); $("[data-testo-et]", el).textContent = si ? "Citazione" : "Commento"; $(".pg-head .marchio span", el) && ($(".pg-head .marchio span", el).textContent = vec ? (si ? "Modifica citazione" : "Modifica ricordo") : (si ? "Nuova citazione" : "Nuovo ricordo")); aggiorna(el); } else if (e.target.matches("[data-f=luogo]")) { el._luogoTocco = true; aggiornaLuogo(el); aggiorna(el); } else if (e.target.matches("[data-f=quando]")) { aggiornaLuogo(el); aggiorna(el); } });
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-az]"); if (!b) return;
       if (clickComune(el, b)) { if (b.dataset.az === "pos-riprova") st.p.then(() => { aggiornaLuogo(el); aggiorna(el); }); return; }

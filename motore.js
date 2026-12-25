@@ -494,6 +494,7 @@
     if (video) r.video = video;
     if (media.length) r.media = media;
     if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
+    if (inp.citazione === true) { r.citazione = true; r.autore = String(inp.autore ?? "").trim().slice(0, 80); }   // v182: citazione = dai libri: solo testo e autore
     must(elementiRicordo(r).length > 0, "EMPTY", "Scrivi un titolo o un commento, oppure una foto, un video o un audio.");
     return r;
   }
@@ -510,6 +511,8 @@
     const out = [], q = v => `${giornoChiave(v.when, v.tzMin)} ${fmtOra(v.when, v.tzMin)}`;
     if ((a.title || "") !== (b.title || "")) out.push(a.title ? (b.title ? `Titolo «${a.title}» → «${b.title}»` : "Titolo tolto") : `Titolo aggiunto: «${b.title}»`);
     if ((a.text || "") !== (b.text || "")) out.push(a.text ? (b.text ? "Testo modificato" : "Testo tolto") : "Testo aggiunto");
+    if (!a.citazione !== !b.citazione) out.push(b.citazione ? "Diventata una citazione" : "Non è più una citazione");
+    else if ((a.autore || "") !== (b.autore || "")) out.push("Autore modificato");
     const fa = a.photo && a.photo.id, fb = b.photo && b.photo.id;
     if (!fa && fb) out.push("Foto aggiunta"); else if (fa && !fb) out.push("Foto rimossa"); else if (fa && fb && fa !== fb) out.push("Foto sostituita");
     const aa = a.audio && a.audio.id, ab = b.audio && b.audio.id;

@@ -2342,3 +2342,15 @@ p,li,.nota{text-wrap:pretty}
 .comm .sec{margin:0}
 .comm-t{margin:4px 0 0;font-size:var(--t-body);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .comm .btn.t{min-height:44px;padding-left:0}
+
+/* v182 · Diario: citazioni */
+.spunta{margin:0 var(--m);display:flex;align-items:center;gap:12px;min-height:44px;font-size:var(--t-body);font-weight:700}
+.spunta input{width:24px;height:24px;flex:none;margin:0;accent-color:currentColor}
+.forma.citazione [data-no-cit]{display:none}
+.forma:not(.citazione) [data-si-cit]{display:none}
+#v-diario .riga.cit{display:block;padding:18px 20px}
+#v-diario .riga.cit .cit-q{margin:0;font-style:italic;font-size:var(--t-body);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#v-diario .riga.cit .aut{margin:10px 0 0;font-weight:700}
+#v-diario .riga.cit .cit-p{display:flex;gap:8px;margin-top:10px}
+.cit-t{font-style:italic}
+.corpo-d>.aut{margin:8px var(--m) 0;font-weight:700}
