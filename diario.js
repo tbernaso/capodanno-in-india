@@ -29,10 +29,13 @@ function indirizzoAudio(el, rec) {
 let root = null;
 const nDi = (al, k) => al.filter(x => x.k === k);
 const chipsDi = r => { const al = M.allegatiDi(r), ff = nDi(al, "foto"), f = ff.filter(x => !x.sfera), sf = ff.filter(x => x.sfera), a = nDi(al, "audio"), mo = nDi(al, "modello"), vi = nDi(al, "video");
-  return [r.text && "Testo", f.length && (f.length > 1 ? `${f.length} foto` : "Foto"), sf.length && (sf.length > 1 ? `${sf.length} × 360°` : "360°"), a.length && (a.length > 1 ? `${a.length} audio` : `Audio ${M.fmtDurata(a[0].dur)}`), mo.length && (mo.length > 1 ? `${mo.length} × 3D` : "3D"), vi.length && (vi.length > 1 ? `${vi.length} video` : `Video ${M.fmtDurata(vi[0].dur)}`)].filter(Boolean); };
+  return [f.length && (f.length > 1 ? `${f.length} foto` : "Foto"), sf.length && (sf.length > 1 ? `${sf.length} × 360°` : "360°"), a.length && (a.length > 1 ? `${a.length} audio` : `Audio ${M.fmtDurata(a[0].dur)}`), mo.length && (mo.length > 1 ? `${mo.length} × 3D` : "3D"), vi.length && (vi.length > 1 ? `${vi.length} video` : `Video ${M.fmtDurata(vi[0].dur)}`)].filter(Boolean); };
 /* colore = zona di riferimento (tappa del Piano); grigio se fuori zona o senza posizione */
 const GRIGIO = ["#6B675F", "#E6E1D5"], ZCOL = { delhi: PAL[6], jaisalmer: PAL[0], jodhpur: PAL[1], jaipur: PAL[2], varanasi: PAL[3] };
 const colZona = pos => { const z = pos && pos.lat != null ? M.zonaDi(pos) : null; return (z && ZCOL[z]) || GRIGIO; };
+/* v179: il commento si legge gia' nell'elenco, fino a 140 caratteri; il resto si apre toccando il ricordo */
+const MAX_ESTRATTO = 140;
+const estratto = t => { const a = Array.from(String(t || "").trim().replace(/\n\s*\n+/g, "\n")); return a.length > MAX_ESTRATTO ? a.slice(0, MAX_ESTRATTO).join("").trimEnd() + "…" : a.join(""); };
 function riga(r) {
   const col = colZona(r.pos);
   const sub = `${esc(M.fmtOra(r.when, r.tzMin))} · ${esc(nome(r.createdBy))} · ${luogoSpan(r.pos)}`;
@@ -42,7 +45,8 @@ function riga(r) {
     : v1 && v1.prev ? `<span class="mini"><img data-foto="${esc(v1.prev.id)}" data-mini alt=""><span class="ic-ov">${ic("video", "g")}</span></span>`      // il video, senza foto, mostra il suo fotogramma nello stesso spazio
     : `<span class="ic">${ic(a1 && !r.text && !r.title ? "messaggio" : "libro")}</span>`;
   const el = r.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminato</span>` : "";
-  return `<div class="riga${r.deleted ? " elim" : ""}" style="${stileCol(col)}" role="button" tabindex="0" data-id="${esc(r.id)}">${lead}<div class="m"><b>${esc(M.anteprimaRicordo(r))}</b><span class="sec">${sub}</span></div><div class="dx">${chipsDi(r).map(c => `<span class="chip">${esc(c)}</span>`).join("")}${el}</div>${ic("avanti", "chev")}</div>`;
+  const txt = estratto(r.text);
+  return `<div class="riga${r.deleted ? " elim" : ""}${txt ? " con-t" : ""}" style="${stileCol(col)}" role="button" tabindex="0" data-id="${esc(r.id)}">${lead}<div class="m">${r.title || !txt ? `<b>${esc(M.anteprimaRicordo(r))}</b>` : ""}<span class="sec">${sub}</span></div><div class="dx">${chipsDi(r).map(c => `<span class="chip">${esc(c)}</span>`).join("")}${el}</div>${ic("avanti", "chev")}${txt ? `<p class="estr">${esc(txt)}</p>` : ""}</div>`;
 }
 /* ================= MAPPA: vista doppia, pin sulla mappa del Piano e lista sotto ================= */
 /* La mappa e' il disegno schematico del Piano (funziona offline). Ogni ricordo con posizione e' un pin del colore del suo giorno;
