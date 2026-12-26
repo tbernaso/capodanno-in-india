@@ -729,7 +729,7 @@ function paginaMedia(padre, k) {
       ${BLOCCHI[k]()}</div></section></div>
   <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="al-conferma" disabled>Aggiungi al ricordo</button></div>`;
   apri(html, el => {
-    el._sub = true; el._k = k; el._vec = null; el._foto = null; el._mod = null; el._mpend = false; el._vid = null; el._vpend = false; el._vctl = { fermo: false }; el._vq = "leggera"; el._a = { stato: "vuoto" }; el._rec = null;
+    el._sub = true; el._k = k; el._vec = null; el._foto = null; el._mod = null; el._mpend = false; el._vid = null; el._vpend = false; el._vctl = { fermo: false }; el._vq = "normale"; el._a = { stato: "vuoto" }; el._rec = null;
     const mo = new MutationObserver(() => { if (!el.isConnected) { pulisci(el); mo.disconnect(); } }); mo.observe(document.body, { childList: true });
     el.addEventListener("click", e => {          // chiudere con un media gia' preparato: si chiede conferma
       if (!e.target.closest("[data-az=indietro]")) return;
@@ -799,7 +799,7 @@ function paginaFotoVideo(padre, files) {
         const { f, i } = video[n], quale = video.length > 1 ? `il video ${n + 1} di ${video.length}` : "il video";
         try {
           dico(`Leggo ${quale}…`);
-          const info = await VID.leggiInfo(f), amm = VID.qualitaAmmesse(info.dur), q = amm.includes("leggera") ? "leggera" : amm[0] || VID.ORDINE[0], pi = VID.piano(info, q);
+          const info = await VID.leggiInfo(f), amm = VID.qualitaAmmesse(info.dur), q = VID.stimaBytes(info.dur, VID.QUALITA.normale) <= VID.MAX_BYTES * 0.8 ? "normale" : "leggera", pi = VID.piano(info, q);
           if (pi.azione === "rifiuta") { salta(f, pi.motivo); continue; }
           let o;
           if (pi.azione === "originale") o = await VID.daOriginale(f, info);
