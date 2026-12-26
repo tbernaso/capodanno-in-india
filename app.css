@@ -2354,3 +2354,67 @@ p,li,.nota{text-wrap:pretty}
 #v-diario .riga.cit .cit-p{display:flex;gap:8px;margin-top:10px}
 .cit-t{font-style:italic}
 .corpo-d>.aut{margin:8px var(--m) 0;font-weight:700}
+
+/* v184 · Diario: mappa vera con pin raggruppati, galleria e salvataggio delle foto */
+.md{position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:#E8E1D0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.md.zoom{touch-action:none;cursor:grab}
+.md-tl,.md-pins{position:absolute;inset:0}
+.md-pins{z-index:2;pointer-events:none}
+.md-pins>*{pointer-events:auto}
+.md-t{position:absolute;left:0;top:0;max-width:none;pointer-events:none;-webkit-user-drag:none}
+.md .pin{translate:none;animation:none}
+.md .pin.sel{scale:1.45}
+.md-gr{position:absolute;z-index:3;width:36px;height:36px;margin:-18px 0 0 -18px;padding:0;border:3px solid #fff;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;font:700 14px/1 Arial,Helvetica,sans-serif;box-shadow:0 1px 6px rgba(0,0,0,.45);cursor:pointer}
+.md-gr.sel{box-shadow:0 0 0 3px var(--saffron),0 2px 6px rgba(0,0,0,.5)}
+.md-attr{position:absolute;z-index:4;left:6px;bottom:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,.85);font:11px Arial,Helvetica,sans-serif;color:#333;text-decoration:none}
+.md-zc{position:absolute;z-index:5;right:8px;bottom:8px;display:flex;flex-direction:row-reverse;gap:8px}
+.md-zc button{width:var(--h-tap,44px);height:var(--h-tap,44px);padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.28)}
+.md-zc button:disabled{opacity:.35}.md-zc .i{width:22px;height:22px}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.gal::-webkit-scrollbar,.gg::-webkit-scrollbar{display:none}
+.gal>.foto-d{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
+.gal>.foto-d img{aspect-ratio:4/3;object-fit:cover;width:100%}
+.gal-n{float:right;font-weight:400;color:var(--sec)}
+.gg{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.gg>.foto-grande{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
+.gg>.foto-grande img{max-height:calc(100vh - 220px)}
+.gg>.foto-grande{align-content:center;min-height:calc(100vh - 190px)}
+.pg-foto .barra-btn{background:var(--ink)}
+.pg-foto .barra-btn .btn{background:var(--paper);color:var(--ink)}
+/* v184 · vista di prova «Feed» del Diario */
+.dvista{display:flex;margin:12px var(--m) 4px;border:2px solid var(--ink);border-radius:999px;padding:3px}
+.dvista button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:var(--t-sec);font-weight:700;min-height:var(--h-tap);border-radius:999px}
+.dvista button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.dvista small{font-size:var(--t-note);font-weight:400}
+.fd{padding-bottom:40px}
+.fd-p{border-top:2px solid var(--ink);padding:12px 0 6px;margin-bottom:14px}
+.fd-p.elim{opacity:.5}
+.fd-h{display:flex;gap:12px;align-items:center;padding:0 var(--m) 10px}
+.fd-h>span:last-child{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.fd-h .sec{font-size:var(--t-note)}
+.fd-av{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--cc,var(--ink));color:#fff;font-weight:700}
+.fd-md{position:relative;width:100%;background:var(--fill);overflow:hidden}
+.fd-car{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.fd-car::-webkit-scrollbar{display:none}
+.fd-s{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;background:var(--fill)}
+.fd-s img,.fd-s video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fd-s video{object-fit:contain;background:#000}
+.fd-s img:not([src]){visibility:hidden}
+.fd-s.manca::after{content:"Non ancora su questo telefono";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sec);font-size:var(--t-sec)}
+.fd-play{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;border:0;background:var(--paper);color:var(--ink);font-size:24px}
+.fd-bdg,.fd-n{position:absolute;top:10px;right:10px;background:var(--paper);color:var(--ink);border-radius:999px;padding:2px 10px;font-size:var(--t-note);font-weight:700;pointer-events:none}
+.fd-bdg{right:auto;left:10px}
+.fd-pt{display:flex;justify-content:center;gap:6px;padding-top:8px}
+.fd-pt i{width:6px;height:6px;border-radius:50%;background:var(--mute)}
+.fd-pt i.on{background:var(--ink)}
+.fd-tit{margin:10px var(--m) 0;font-size:var(--t-body)}
+.fd-t{margin:8px var(--m) 0;white-space:pre-line;line-height:1.45}
+.fd-altro{border:0;background:none;padding:0;font:inherit;color:var(--sec);text-decoration:underline}
+.fd-cit{margin:4px var(--m) 0;font-style:italic;font-size:22px;line-height:1.4;white-space:pre-line;border-left:4px solid var(--cc,var(--ink));padding-left:14px}
+.fd-aut{margin:8px var(--m) 0;text-align:right}
+.fd-au{margin:10px var(--m) 0}.fd-au audio{width:100%}
+.fd-az{display:flex;gap:18px;align-items:center;margin:4px var(--m) 0}
+.fd-az button{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;min-height:var(--h-tap);color:var(--ink);font:inherit;font-size:var(--t-sec);font-weight:700}
+.fd-az .fd-dx{margin-left:auto}
+.fd-az .i{width:20px;height:20px;flex:none}
+.fd,.fd-p{min-width:0;max-width:100vw}

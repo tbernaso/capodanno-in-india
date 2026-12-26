@@ -14,7 +14,8 @@ const cfg = { maxReg: 600, bitrate: 64000, maxBytes: 12 * 1024 * 1024 };   // 10
 const MIMES = ["audio/mp4", "audio/aac", "audio/webm;codecs=opus", "audio/webm"];
 function mimeScelto() { try { return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "") : ""; } catch { return ""; } }
 const kb = n => Math.max(1, Math.round(n / 1024));
-const S = { eliminati: false, sel: null }, ULT = {};
+const S = { eliminati: false, sel: null, feed: false }, ULT = {};
+try { S.feed = localStorage.getItem("diario-vista") === "feed"; } catch {}   // la vista di prova si ricorda solo su questo telefono
 document.addEventListener("sezione", e => { if (e.detail === "diario") misuraTop(); if (e.detail === "diario" && ULT.n !== undefined) conta($(".dmap-num b", root), 0, ULT.n, String, 900, "diario-ent"); });
 const titoloRicordo = r => r.title || `${M.fmtGiorno(M.giornoChiave(r.when, r.tzMin))}, ${M.fmtOra(r.when, r.tzMin)}`;
 
@@ -54,47 +55,25 @@ function riga(r) {
   return `<div class="riga${r.deleted ? " elim" : ""}${txt ? " con-t" : ""}" style="${stileCol(col)}" role="button" tabindex="0" data-id="${esc(r.id)}">${lead}<div class="m">${r.title || !txt ? `<b>${esc(M.anteprimaRicordo(r))}</b>` : ""}<span class="sec">${sub}</span></div><div class="dx">${chipsDi(r).map(c => `<span class="chip">${esc(c)}</span>`).join("")}${el}</div>${ic("avanti", "chev")}${txt ? `<p class="estr">${esc(txt)}</p>` : ""}</div>`;
 }
 /* ================= MAPPA: vista doppia, pin sulla mappa del Piano e lista sotto ================= */
-/* La mappa e' il disegno schematico del Piano (funziona offline). Ogni ricordo con posizione e' un pin del colore del suo giorno;
-   ricordi vicini si dispongono a cerchio con il numero al centro. Toccare un pin evidenzia la scheda e la porta in vista; toccarlo ancora apre il ricordo. */
-const VB = { x: 10, y: 0, w: 590, h: 590 };   // quadrato
-let proiez, INFO = { senza: 0, fuori: 0, nPin: 0, per: new Map() };
-function proietta() {
-  if (proiez !== undefined) return proiez;
-  proiez = null; const pm = window.PIANO && window.PIANO.mappa; if (!pm) return null;
-  const pts = []; for (const c of pm.citta) { const g = M.CITTA.find(x => x[0] === c[0]); if (g) pts.push({ lat: g[1], lon: g[2], x: c[1], y: c[2] }); }
-  proiez = M.adattaMappa(pts); return proiez;
-}
+/* La mappa e' in mappa-diario.js (mappa vera). Ogni ricordo con posizione e' un pin del colore della sua zona. Toccare un pin evidenzia la scheda e la porta in vista; toccarlo ancora apre il ricordo. */
+let INFO = { senza: 0, nPin: 0, per: new Map(), punti: [] };
 const rigaNumero = n => `<div class="dmap-r${n ? "" : " vuota"}"><div class="dmap-num"><b>${n}</b><small>${n === 1 ? "ricordo" : "ricordi"}</small></div><p class="dmap-info" data-dinfo role="status"></p></div>`;
 function mappaHtml(attivi, n) {
-  INFO = { senza: 0, fuori: 0, nPin: 0, per: new Map() };
-  const pm = window.PIANO && window.PIANO.mappa, pr = proietta();
-  if (!pm || !pr || !attivi.length) return `<section class="dmap-w">${rigaNumero(n)}</section>`;
-  const punti = [];
+  INFO = { senza: 0, nPin: 0, per: new Map(), punti: [] };
+  if (!attivi.length) return `<section class="dmap-w">${rigaNumero(n)}</section>`;
   for (const r of attivi) {
     if (r.citazione) continue;                                    // una citazione non ha un posto: non conta tra i «senza posizione»
     if (!r.pos || r.pos.lat == null || r.pos.lon == null) { INFO.senza++; continue; }
-    const q = pr(r.pos.lat, r.pos.lon);
-    if (!(q.x >= VB.x && q.x <= VB.x + VB.w && q.y >= VB.y && q.y <= VB.y + VB.h)) { INFO.fuori++; continue; }
-    punti.push({ r, x: q.x, y: q.y }); INFO.per.set(r.id, { titolo: M.anteprimaRicordo(r), pos: r.pos });
+    const titolo = M.anteprimaRicordo(r);
+    INFO.per.set(r.id, { titolo, pos: r.pos });
+    INFO.punti.push({ id: r.id, lat: r.pos.lat, lon: r.pos.lon, when: r.when, nome: titolo + ", " + luogoTxt(r.pos), stile: stileCol(colZona(r.pos)) });
   }
-  INFO.nPin = punti.length; punti.sort((a, b) => a.r.when - b.r.when);
-  let pins = "", k = 0;
-  for (const g of M.raggruppaPunti(punti, 42)) {
-    const off = M.ventaglio(g.items.length), px = ((g.x - VB.x) / VB.w * 100).toFixed(2), py = ((g.y - VB.y) / VB.h * 100).toFixed(2);
-    g.items.forEach((p, i) => {
-      const inf = INFO.per.get(p.r.id);
-      pins += `<button type="button" class="pin" data-pin="${esc(p.r.id)}" style="--px:${px}%;--py:${py}%;--dx:${off[i].dx}px;--dy:${off[i].dy}px;--i:${k++};${stileCol(colZona(p.r.pos))}" aria-label="${esc(inf.titolo + ", " + luogoTxt(inf.pos))}"></button>`;
-    });
-    if (g.items.length > 1) pins += `<span class="pin-n" style="--px:${px}%;--py:${py}%" aria-hidden="true">${g.items.length}</span>`;
-  }
-  const land = pm.regioni.map(([c, dd]) => `<path class="rg-${c}" d="${dd}"/>`).join(""), tr = pm.tratte.map(([dd, c]) => `<path class="${c === "road" ? "road" : c}" d="${dd}"/>`).join("");
-  const citta = pm.citta.map(c => `<circle class="dcd" cx="${c[1]}" cy="${c[2]}" r="5"/><text class="dcn" x="${c[3]}" y="${c[4]}" text-anchor="${c[5]}">${esc(c[0])}</text>`).join("");
-  const etic = (pm.etichette || []).map(([t, x, y]) => `<text class="reg-t" x="${x}" y="${y}">${esc(t.toUpperCase())}</text>`).join("");
+  INFO.nPin = INFO.punti.length; INFO.punti.sort((a, b) => a.when - b.when);
   const leg = M.ZONE.map(([k, nm]) => `<span style="${stileCol(ZCOL[k])}"><i></i>${esc(nm)}</span>`).join("") + `<span style="${stileCol(GRIGIO)}"><i></i>Fuori zona</span>`;
-  return `<section class="dmap-w"><div class="mappa dmap"><div class="dmap-in"><div class="dmap-z"><svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa orientativa con i ricordi"><g class="land">${land}</g>${etic}${tr}${citta}</svg>${pins}</div><div class="dmap-zc" role="group" aria-label="Zoom della mappa"><button type="button" data-zm="piu" aria-label="Ingrandisci">${ic("piu")}</button><button type="button" data-zm="meno" aria-label="Riduci" disabled>${ic("meno")}</button><button type="button" data-zm="reset" aria-label="Mappa intera">${ic("inquadra")}</button></div></div></div><div class="dmap-leg" aria-label="Colori delle zone">${leg}</div>${rigaNumero(n)}</section>`;
+  return `<section class="dmap-w"><div class="mappa dmap"><div class="md" data-mappa aria-label="Mappa dei ricordi"><div class="md-tl"></div><div class="md-pins"></div><a class="md-attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><div class="md-zc" role="group" aria-label="Zoom della mappa"><button type="button" data-md="piu" aria-label="Ingrandisci">${ic("piu")}</button><button type="button" data-md="meno" aria-label="Riduci">${ic("meno")}</button><button type="button" data-md="tutto" aria-label="Tutti i ricordi">${ic("inquadra")}</button></div></div></div><div class="dmap-leg" aria-label="Colori delle zone">${leg}</div>${rigaNumero(n)}</section>`;
 }
 function testoInfo() {
-  const extra = [INFO.senza && `${INFO.senza} senza posizione`, INFO.fuori && `${INFO.fuori} fuori mappa`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
+  const extra = [INFO.senza && `${INFO.senza} senza posizione`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
   if (p) return `«${p.titolo}» · ${luogoTxt(p.pos)} · tocca di nuovo per aprirlo`;
   if (!INFO.nPin) return extra ? "Non ancora sulla mappa: " + extra : "Nessun ricordo sulla mappa";
   return "Tocca un pin per trovare il ricordo" + (extra ? " · " + extra : "");
@@ -103,7 +82,7 @@ function misuraTop() { if (!root) return; const t = $(".top", root); if (t && t.
 function applicaSel(scorri) {
   if (!root) return;
   if (S.sel && !INFO.per.has(S.sel)) S.sel = null;
-  $$("[data-pin]", root).forEach(b => b.classList.toggle("sel", b.dataset.pin === S.sel));
+  if (window.MappaDiario) MappaDiario.seleziona(S.sel);
   const cards = $$(".riga[data-id]", root); cards.forEach(r => r.classList.toggle("sel", r.dataset.id === S.sel));
   const inf = $("[data-dinfo]", root); if (inf) inf.textContent = testoInfo();
   if (scorri && S.sel) {
@@ -126,26 +105,33 @@ function render() {
     let corpo = "";
     if (!rs.length) corpo = `<div class="vuoto"><p>Nessun ricordo ancora. Scrivi, registra o scatta il primo.</p></div>`;
     else for (const g of gruppi) corpo += `<h2 class="gh"><span>${esc(M.fmtGiorno(g.key))}</span><span class="sec">${g.items.length} ${g.items.length === 1 ? "ricordo" : "ricordi"}</span></h2><div class="lista">${g.items.map(r => riga(r)).join("")}</div>`;
-    const mappa = mappaHtml(attivi, n);
+    const feed = S.feed && !!window.DiarioFeed, scelta = window.DiarioFeed ? `<div class="dvista" role="group" aria-label="Vista del diario"><button type="button" data-az="vista" data-v="" aria-pressed="${!feed}">Elenco e mappa</button><button type="button" data-az="vista" data-v="feed" aria-pressed="${feed}">Feed <small>prova</small></button></div>` : "";
+    const firma = feed ? JSON.stringify([S.eliminati, rs.map(r => [r.id, r.version, r.updatedAt, M.commentiDi(r).length])]) : "";
+    if (feed && firma === ULT.firma && $(".fd", root) && !$(".fd .manca", root)) return;   // niente di nuovo: non si ridisegna, cosi' il video che stai guardando va avanti
+    ULT.firma = firma;
+    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona) : corpo;
+    const mappa = feed ? "" : mappaHtml(attivi, n);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span><span class="vc"></span></div>
-      ${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
+      ${scelta}${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
       <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo">${ic("piu")}Nuovo ricordo</button></div>`;
     caricaMiniature(root); misuraTop(); applicaSel(false);
-    if (window.MappaZoom) { const bz = $(".dmap-in", root); if (bz) MappaZoom.applica(bz); }   // la vista (zoom e posizione) resta anche se la lista si ridisegna
+    const fd = $(".fd", root); if (fd) DiarioFeed.monta(fd, apriDettaglio, salvaDaFeed);
+    const md = $("[data-mappa]", root); if (md && window.MappaDiario) MappaDiario.monta(md, INFO.punti);
+    if (feed) return;
     const nEl = $(".dmap-num b", root), prec = ULT.n; ULT.n = n;
     if (!root.hidden) conta(nEl, prec === undefined ? n : prec, n, String, 900, "diario");
   } catch (e) { console.log("errore diario", e); }
 }
 function mount(el) {
   root = el; root.classList.add("sp");
-  if (window.MappaZoom) MappaZoom.collega(root);   // v93: zoom con due dita, doppio tocco e tasti + / -
   root.addEventListener("click", e => {
     const pin = e.target.closest("[data-pin]");
     if (pin && root.contains(pin)) { const id = pin.dataset.pin; if (S.sel === id) { apriDettaglio(id); return; } S.sel = id; applicaSel(true); return; }
-    if (e.target.closest(".dmap-in") && S.sel) { S.sel = null; applicaSel(false); return; }
+    if (e.target.closest("[data-mappa]") && S.sel) { S.sel = null; applicaSel(false); return; }
     const row = e.target.closest("[data-id]"); if (row && root.contains(row)) { apriDettaglio(row.dataset.id); return; }
     const b = e.target.closest("[data-az]"); if (!b || !root.contains(b)) return;
     if (b.dataset.az === "nuovo-ricordo") { if (window.Sync && Sync.ospite && Sync.ospite()) return; paginaRicordo(null); }
+    else if (b.dataset.az === "vista") { S.feed = b.dataset.v === "feed"; S.sel = null; try { localStorage.setItem("diario-vista", b.dataset.v); } catch {} render(); window.scrollTo(0, 0); }
     else if (b.dataset.az === "eliminati") { S.eliminati = !S.eliminati; render(); }
   });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });
@@ -214,6 +200,44 @@ async function cambiaCommenti(el, id, cambio, detto) {
   const box = $("[data-comm]", el); if (box) box.innerHTML = commentiHtml(D.ricordi().find(x => x.id === id));
   toast(detto + ".");
 }
+/* v184 · salvare foto e video sul telefono: si apre il foglio di condivisione («Salva immagine»). I file si preparano prima, cosi' il tocco li manda subito (Safari lo pretende). */
+async function preparaFoto(el, ids, v) {
+  const giorno = M.msToWall(v.when, v.tzMin).slice(0, 10), out = [];
+  for (let i = 0; i < ids.length; i++) {
+    let r = null; try { r = await D.foto(ids[i]); } catch {}
+    if (!r || !r.data) continue;
+    const bin = atob(r.data.slice(r.data.indexOf(",") + 1)), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    out.push({ id: ids[i], file: new File([u], `india-${giorno}-${i + 1}.jpg`, { type: "image/jpeg" }) });
+  }
+  el._file = out.map(x => x.file); el._perId = new Map(out.map(x => [x.id, x.file]));
+}
+async function salvaFoto(files) {
+  if (!files || !files.length) { toast("La foto non è ancora su questo telefono: riprova tra un momento.", true); return; }
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; if (e && e.name === "NotAllowedError") { toast("Tocca di nuovo «Salva».", true); return; } }
+  }
+  for (const f of files) { const a = document.createElement("a"), url = URL.createObjectURL(f); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+}
+/* dal feed: il primo tocco prepara le foto, Safari vuole poi un tocco per condividerle */
+let PRONTE = null;
+async function salvaDaFeed(id) {
+  if (PRONTE && PRONTE.id === id) return salvaFoto(PRONTE.el._file);
+  const v = D.ricordi().find(x => x.id === id); if (!v) return;
+  const el = {}; await preparaFoto(el, M.allegatiDi(v).filter(x => x.k === "foto").map(x => x.id), v); PRONTE = { id, el };
+  await salvaFoto(el._file);
+}
+/* galleria a tutto schermo: si sfoglia col dito */
+function apriGalleria(v, ids, primo) {
+  const n = ids.length, html = `<div class="top"><button type="button" class="cerchio" data-az="indietro" aria-label="Chiudi la foto">${ic("chiudi")}</button><span class="marchio"><span data-gg-n></span></span><span class="vc"></span></div>
+    <div class="gg" data-gg>${ids.map(id => `<div class="foto-grande"><img data-foto="${esc(id)}" alt="Foto «${esc(titoloRicordo(v))}»"></div>`).join("")}</div><div class="barra-btn"><button type="button" class="btn" data-az="gg-salva">${ic("scarica")}Salva questa foto</button></div>`;
+  apri(html, el => {
+    el.classList.add("pg-foto"); caricaMiniature(el); preparaFoto(el, ids, v);
+    const gg = $("[data-gg]", el), qui = () => Math.max(0, Math.min(n - 1, Math.round(gg.scrollLeft / (gg.clientWidth || 1)))), conta_ = () => { $("[data-gg-n]", el).textContent = n > 1 ? `${qui() + 1} di ${n}` : "Foto"; };
+    gg.scrollLeft = Math.max(0, ids.indexOf(primo)) * gg.clientWidth; conta_(); gg.addEventListener("scroll", conta_, { passive: true });
+    el.addEventListener("click", e => { if (e.target.closest("[data-az=gg-salva]")) { const f = el._perId && el._perId.get(ids[qui()]); salvaFoto(f ? [f] : []); } });
+  });
+}
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
   chiudiTutte(true);
@@ -223,7 +247,9 @@ function apriDettaglio(id) {
   const al = M.allegatiDi(v), per = k => al.filter(x => x.k === k), tit = (k, n, i) => `<h2>${k}${n > 1 ? ` ${i + 1} di ${n}` : ""}</h2>`;
   const fl = per("foto").filter(x => !x.sfera), sl = per("foto").filter(x => x.sfera);
   sl.forEach((x, i) => { corpo += tit("Foto a 360°", sl.length, i) + `<button type="button" class="sf-prev" data-az="sfera-apri" data-id="${esc(x.id)}" aria-label="Apri la foto a 360°"><img data-foto="${esc(x.id)}" alt="Foto a 360° «${esc(titoloRicordo(v))}»"><span class="sf-badge">360°</span><span class="sf-ent">${ic("giro")}Entra</span></button>`; });
-  fl.forEach((x, i) => { corpo += tit("Foto", fl.length, i) + `<button type="button" class="foto-d" data-az="foto-grande" data-id="${esc(x.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(x.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`; });
+  const tutte = [...sl, ...fl];
+  if (fl.length) corpo += `<h2>Foto${fl.length > 1 ? ` <span class="gal-n" data-gal-n>1 di ${fl.length}</span>` : ""}</h2><div class="${fl.length > 1 ? "gal" : "gal-1"}"${fl.length > 1 ? " data-gal" : ""}>${fl.map(x => `<button type="button" class="foto-d" data-az="foto-grande" data-id="${esc(x.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(x.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`).join("")}</div>`;
+  if (tutte.length) corpo += `<button type="button" class="btn s piu-b" data-az="foto-salva">${ic("scarica")}${tutte.length > 1 ? `Salva le ${tutte.length} foto` : "Salva la foto"}</button>`;
   if (!fl.length && !sl.length && !v.deleted && !v.citazione) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
   const au = per("audio"); au.forEach((x, i) => { corpo += tit("Audio", au.length, i) + `<div class="aud" data-aud="${esc(x.id)}"><span class="sec">Carico l’audio…</span></div>`; });
   const mo = per("modello"); mo.forEach((x, i) => { corpo += tit("Modello 3D", mo.length, i) + (i === 0 ? `<div class="mod-live" data-live><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>`
@@ -237,7 +263,8 @@ function apriDettaglio(id) {
     ${v.deleted ? `<button type="button" class="btn t piu-b" data-az="ripristina">Ripristina questo ricordo</button>${chi() === "tommaso" ? `<button type="button" class="btn t piu-b pericolo" data-az="elimina-sempre">Elimina per sempre</button>` : ""}` : `<button type="button" class="btn t piu-b" data-az="elimina">Elimina questo ricordo</button>`}</div>
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => {
-    caricaMiniature(el); au.forEach(x => caricaAudio(el, x)); vi.forEach(x => caricaVideo(el, x));
+    caricaMiniature(el); au.forEach(x => caricaAudio(el, x)); preparaFoto(el, tutte.map(x => x.id), v);
+    const gal = $("[data-gal]", el); if (gal) gal.addEventListener("scroll", () => { $("[data-gal-n]", el).textContent = `${Math.round(gal.scrollLeft / gal.clientWidth) + 1} di ${fl.length}`; }, { passive: true }); vi.forEach(x => caricaVideo(el, x));
     if (mo.length) {
       el._modPrimo = mo[0].id; Promise.all(mo.map(x => caricaModello(el, x))).then(() => { if (el._modRecs && el._modRecs[mo[0].id]) avviaLive(el, v, el._modRecs[mo[0].id]); });
       const obs = new MutationObserver(() => { if (!el.isConnected) { el._liveStop = true; sospendiLive(el); obs.disconnect(); } }); obs.observe(document.body, { childList: true });
@@ -265,7 +292,8 @@ function apriDettaglio(id) {
       }
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
       try {
-        if (az === "foto-grande") apriFotoGrande(b.dataset.id, titoloRicordo(v));
+        if (az === "foto-grande") apriGalleria(v, fl.map(x => x.id), b.dataset.id);
+        else if (az === "foto-salva") salvaFoto(el._file);
         else if (az === "sfera-apri") apriSfera(b.dataset.id, titoloRicordo(v));
         else if (az === "mod-apri") { const rec = el._modRecs && el._modRecs[b.dataset.id]; if (!rec) { toast("Il modello non è ancora su questo telefono.", true); return; } if (window.Visore3DUI) { sospendiLive(el); Visore3DUI.apriModello(rec, { suChiusura: () => { if (el.isConnected && el._modRec) avviaLive(el, v, el._modRec); } }); } }
         else if (az === "mod-scarica") { const rec = el._modRecs && el._modRecs[b.dataset.id]; if (!rec) return; const r = await scaricaModello(rec); if (r === "scaricato") toast("Modello scaricato."); }
@@ -378,7 +406,7 @@ async function caricaVideo(el, x) {
   if (!rec) { az.innerHTML = `<p class="nota">Il video non è ancora arrivato su questo telefono (${pesoMB(x.bytes)}). Servono la rete e la sincronizzazione.</p>`; return; }
   el._vidRecs = el._vidRecs || {}; el._vidRecs[x.id] = rec; const src = indirizzoVideo(el, rec);
   box.classList.add("on"); box.innerHTML = `<video class="vid-p" controls playsinline preload="metadata"${pf ? ` poster="${esc(pf.data)}"` : ""} src="${esc(src)}"></video>`;
-  az.innerHTML = `<p class="nota nota-m">${esc(M.fmtDurata(x.dur))} · ${esc(x.w)} × ${esc(x.h)} px · ${pesoMB(x.bytes)}</p><div class="foto-az"><button type="button" class="btn s" data-az="vid-scarica" data-id="${esc(x.id)}">${ic("scarica")}Salva o condividi</button></div>`;
+  az.innerHTML = `<p class="nota nota-m">${esc(M.fmtDurata(x.dur))} · ${esc(x.w)} × ${esc(x.h)} px · ${pesoMB(x.bytes)}</p><div class="foto-az"><button type="button" class="btn s" data-az="vid-scarica" data-id="${esc(x.id)}">${ic("scarica")}Salva il video</button></div>`;
 }
 async function scaricaVideo(rec) {
   const est = VID ? VID.estensione(rec.mime) : "mp4", file = new File([rec.buf], "Video ricordo." + est, { type: rec.mime || "video/mp4" });
