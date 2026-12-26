@@ -17,6 +17,7 @@ const vivo = x => x.k === "modello" || (x.k === "foto" && x.sfera);
 function media(r, didascalia) {
   const el = M.allegatiDi(r).filter(x => x.k === "foto" || x.k === "video" || x.k === "modello");
   if (!el.length) return "";
+  const p0 = el[0], rap = vivo(p0) || !(p0.w > 0 && p0.h > 0) ? .8 : Math.max(9 / 16, Math.min(2, p0.w / p0.h));   // il riquadro segue il primo: gli altri ci stanno dentro interi, con i margini
   const slide = el.map(x => {
     if (x.k === "video") return `<div class="fd-s" data-video="${esc(x.id)}" data-fd="suono"><img data-fsrc="${esc(x.prev.id)}" alt="Video"><span class="fd-bdg">Tocca per l’audio</span></div>`;
     if (!vivo(x)) return `<div class="fd-s" data-fd="apri"><img data-fsrc="${esc(x.id)}" alt="Foto"></div>`;
@@ -24,7 +25,7 @@ function media(r, didascalia) {
     return `<div class="fd-s vivo" data-vivo="${sf ? "sfera" : "modello"}" data-x="${esc(x.id)}">${img ? `<img data-fsrc="${esc(img)}" alt="${sf ? "Foto a 360°" : "Modello 3D"}">` : ""}<span class="fd-bdg">${sf ? "360°" : "3D"} · muovi col dito</span><button type="button" class="fd-apri" data-fd="apri" aria-label="Apri il ricordo">${ic("avanti")}</button></div>`;
   }).join("");
   const n = el.length;
-  return `<div class="fd-md"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${didascalia}</div>${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}`;
+  return `<div class="fd-md${n > 1 ? " piu" : ""}" style="aspect-ratio:${rap.toFixed(4)}"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${didascalia}${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}</div>`;
 }
 function post(r) {
   const au = M.allegatiDi(r).filter(x => x.k === "audio");
@@ -67,10 +68,18 @@ async function suona(s) {
     v = document.createElement("video"); v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
     v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.preload = "auto"; v.src = indirizzo(rec, "video/mp4"); s.append(v);
   }
-  if (s.dataset.vis !== "1") return;
-  try { await v.play(); s.classList.remove("fermo"); } catch { s.classList.add("fermo"); }   // risparmio energetico: parte al tocco
+  const parti = async () => {
+    if (s.dataset.vis !== "1" || !v.paused) return;
+    try { await v.play(); s.classList.remove("fermo"); }
+    catch { muto(s, v); try { await v.play(); s.classList.remove("fermo"); } catch { s.classList.add("fermo"); } }   // risparmio energetico: parte al tocco
+  };
+  v.oncanplay = parti; v.onplaying = () => s.classList.remove("fermo");   // se al primo colpo non era pronto, riparte appena lo e'
+  await parti();
 }
-function ferma(s) { s.dataset.vis = ""; const v = s.querySelector("video"); if (v) v.pause(); }
+/* il telefono lascia partire da soli solo i video muti */
+function muto(s, v) { v.muted = true; const et = s.querySelector(".fd-bdg"); if (et) et.textContent = "Tocca per l’audio"; }
+function ferma(s) { s.dataset.vis = ""; const v = s.querySelector("video"); if (v) { v.pause(); muto(s, v); } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.querySelectorAll('.fd [data-video][data-vis="1"]').forEach(suona); });
 function smonta() {
   if (oss) oss.disconnect(); if (ossVivi) ossVivi.disconnect();
   [...vivi.keys()].forEach(spegni);
@@ -81,7 +90,7 @@ function monta(box, apri) {
   const carica = async img => { try { const f = await D.foto(img.dataset.fsrc); if (f && f.data) img.src = f.data; else img.parentNode.classList.add("manca"); } catch {} };
   oss = new IntersectionObserver(voci => voci.forEach(v => { if (!v.isIntersecting) return; oss.unobserve(v.target); v.target.querySelectorAll("img[data-fsrc]").forEach(carica); }), { rootMargin: "600px 0px" });
   box.querySelectorAll(".fd-md").forEach(m => oss.observe(m));
-  ossVivi = new IntersectionObserver(voci => voci.forEach(v => { const s = v.target, si = v.intersectionRatio >= .5; if (s.dataset.video) (si ? suona : ferma)(s); else (si ? accendi : spegni)(s); }), { threshold: [0, .5] });
+  ossVivi = new IntersectionObserver(voci => voci.forEach(v => { const s = v.target, si = v.intersectionRatio >= .5; if (s.dataset.video) (si ? suona : ferma)(s); else (si ? accendi : spegni)(s); }), { threshold: [0, .25, .5, .75, 1] });
   box.querySelectorAll("[data-vivo], [data-video]").forEach(s => ossVivi.observe(s));
   box.querySelectorAll("[data-post]").forEach(p => {
     const car = p.querySelector("[data-fd-car]"); if (!car) return;

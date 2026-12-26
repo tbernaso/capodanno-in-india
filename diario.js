@@ -73,7 +73,7 @@ function mappaHtml(attivi, n) {
   return `<section class="dmap-w"><div class="mappa dmap"><div class="md" data-mappa aria-label="Mappa dei ricordi"><div class="md-tl"></div><div class="md-pins"></div><a class="md-attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><div class="md-zc" role="group" aria-label="Zoom della mappa"><button type="button" data-md="piu" aria-label="Ingrandisci">${ic("piu")}</button><button type="button" data-md="meno" aria-label="Riduci">${ic("meno")}</button><button type="button" data-md="tutto" aria-label="Tutti i ricordi">${ic("inquadra")}</button></div></div></div><div class="dmap-leg" aria-label="Colori delle zone">${leg}</div>${rigaNumero(n)}</section>`;
 }
 function testoInfo() {
-  const extra = [INFO.senza && `${INFO.senza} senza posizione`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
+  const extra = [INFO.senza && `${INFO.senza} senza posizione`, window.MappaDiario && MappaDiario.fuori(INFO.punti) && `${MappaDiario.fuori(INFO.punti)} fuori mappa`].filter(Boolean).join(" · "), p = S.sel && INFO.per.get(S.sel);
   if (p) return `«${p.titolo}» · ${luogoTxt(p.pos)} · tocca di nuovo per aprirlo`;
   if (!INFO.nPin) return extra ? "Non ancora sulla mappa: " + extra : "Nessun ricordo sulla mappa";
   return "Tocca un pin per trovare il ricordo" + (extra ? " · " + extra : "");

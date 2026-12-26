@@ -2356,7 +2356,7 @@ p,li,.nota{text-wrap:pretty}
 .corpo-d>.aut{margin:8px var(--m) 0;font-weight:700}
 
 /* v184 · Diario: mappa vera con pin raggruppati, galleria e salvataggio delle foto */
-.md{position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:#E8E1D0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.md{position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:#FBF9F3;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .md.zoom{touch-action:none;cursor:grab}
 .md-tl,.md-pins{position:absolute;inset:0}
 .md-pins{z-index:2;pointer-events:none}
@@ -2389,11 +2389,11 @@ p,li,.nota{text-wrap:pretty}
 .fd{padding-bottom:110px;min-width:0;max-width:100vw}
 .fd-p{margin:0 0 28px;min-width:0}
 .fd-p.elim{opacity:.5}
-.fd-md{position:relative;width:100%;aspect-ratio:4/5;background:var(--fill);overflow:hidden}
+.fd-md{position:relative;width:100%;background:var(--fill);overflow:hidden}
 .fd-car{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .fd-car::-webkit-scrollbar{display:none}
 .fd-s{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;background:var(--fill);overflow:hidden}
-.fd-s>img,.fd-s>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fd-s>img,.fd-s>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .fd-s>img:not([src]){visibility:hidden}
 .fd-s.manca::after{content:"Non ancora su questo telefono";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sec);font-size:var(--t-sec)}
 .fd-s.vivo{touch-action:pan-y}
@@ -2425,3 +2425,12 @@ p,li,.nota{text-wrap:pretty}
 .fd-did h3{font-size:var(--t-body);color:#fff}
 .fd-did p{font-size:var(--t-sec)}
 .fd-apri{bottom:auto;top:48px}
+.fd-s.vivo>img{object-fit:cover}
+.fd-pt{position:absolute;left:0;right:0;bottom:0;pointer-events:none;z-index:2}
+.fd-pt button{pointer-events:auto}
+.fd-pt button::before{background:rgba(255,255,255,.55);box-shadow:0 0 4px rgba(0,0,0,.6)}
+.fd-pt button.on::before{background:#fff}
+.fd-md.piu .fd-did{padding-bottom:30px}
+/* v187 · la mappa del Diario: il disegno del Piano da lontano, le strade vere da vicino */
+.md-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.md-tl img{filter:grayscale(1) sepia(.22) contrast(.92) brightness(1.02)}
