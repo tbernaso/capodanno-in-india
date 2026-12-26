@@ -5,7 +5,51 @@ const M = window.Motore, D = window.Dati, K = window.UIKit;
 if (!K) return;
 const { esc, ic, stileCol } = K;
 const MAX = 140, stato = new Map(), aperti = new Set();   // foto sfogliata e testi aperti: restano quando la pagina si ridisegna
-let oss = null, ossVivi = null, indirizzi = [], vivi = new Map();
+let oss = null, ossVivi = null, ossAudio = null, indirizzi = [], vivi = new Map();
+
+/* v191 · audio: la forma d'onda vera a sinistra e un triangolo per ascoltare. Il suono si prepara quando il post si avvicina, cosi' al tocco parte subito (l'iPhone lo pretende). */
+const NB = 36, suoni = new Map();   // id -> { url, onda, dur }
+let lettore = null, inAscolto = null;
+const barre = h => Array.from({ length: NB }, (_, i) => `<i style="height:${h ? h[i] : 12}%"></i>`).join("");
+const playerHtml = x => `<div class="fd-au" data-a="${esc(x.id)}" data-dur="${+x.dur || 0}"><span class="fd-onda" data-fd="audio" aria-hidden="true">${barre(suoni.get(x.id) && suoni.get(x.id).onda)}</span><button type="button" class="fd-play" data-fd="audio" aria-label="Ascolta l’audio"></button><small>${esc(M.fmtDurata(x.dur))}</small></div>`;
+async function picchi(buf) {
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new OC(1, 1, 44100);
+  const a = await new Promise((ok, ko) => { const p = c.decodeAudioData(buf, ok, ko); if (p && p.then) p.then(ok, ko); });
+  const d = a.getChannelData(0), passo = Math.max(1, Math.floor(d.length / NB));
+  const v = Array.from({ length: NB }, (_, i) => { let s = 0, n = 0; for (let k = i * passo; k < (i + 1) * passo && k < d.length; k += 8) { s += d[k] * d[k]; n++; } return n ? Math.sqrt(s / n) : 0; });
+  const max = Math.max(...v) || 1;
+  return v.map(x => Math.round(12 + 88 * x / max));
+}
+async function prepara(el) {
+  const id = el.dataset.a; let s = suoni.get(id);
+  if (!s) {
+    let rec = null; try { rec = await D.audio(id); } catch {}
+    if (!rec || !rec.buf) return null;
+    s = suoni.get(id) || { url: URL.createObjectURL(new Blob([rec.buf], { type: rec.mime || "audio/mp4" })), onda: null };
+    suoni.set(id, s);
+    try { s.onda = await picchi(rec.buf.slice(0)); } catch (e) { console.log("onda", e); }   // se non si legge, restano le barrette piatte
+  }
+  if (s.onda && el.isConnected) el.querySelectorAll(".fd-onda i").forEach((b, i) => b.style.height = s.onda[i] + "%");
+  return s;
+}
+function segnaAudio() {
+  const el = inAscolto; if (!el || !lettore) return;
+  const d = +el.dataset.dur || lettore.duration || 1, t = lettore.currentTime || 0, va = !lettore.paused && !lettore.ended, fin = lettore.ended;
+  el.classList.toggle("va", va);
+  el.querySelector(".fd-play").setAttribute("aria-label", va ? "Metti in pausa" : "Ascolta l’audio");
+  el.querySelectorAll(".fd-onda i").forEach((b, i) => b.classList.toggle("su", !fin && i < Math.round(t / d * NB)));
+  el.querySelector("small").textContent = M.fmtDurata(va || (t && !fin) ? t : d);
+}
+function zittisci() { if (lettore) { lettore.pause(); segnaAudio(); } }
+async function ascolta(el) {
+  if (inAscolto === el && lettore && !lettore.paused) { zittisci(); return; }
+  const s = suoni.get(el.dataset.a) || await prepara(el);
+  if (!s) { K.toast("L’audio non è ancora su questo telefono.", true); return; }
+  if (!lettore) { lettore = new Audio(); ["timeupdate", "play", "pause", "ended"].forEach(n => lettore.addEventListener(n, segnaAudio)); }
+  if (inAscolto !== el) { if (inAscolto) { inAscolto.classList.remove("va"); inAscolto.querySelectorAll(".fd-onda i.su").forEach(b => b.classList.remove("su")); } inAscolto = el; lettore.src = s.url; }
+  document.querySelectorAll(".fd-s video").forEach(v => v.muted = true);
+  try { await lettore.play(); } catch (e) { console.log(e); K.toast("Non riesco a riprodurre l’audio: tocca di nuovo.", true); }
+}
 
 /* solo le foto (o il video, la sfera, il modello) e il testo scritto; tutto il resto sta nel dettaglio, che si apre toccando */
 function testo(r) {
@@ -33,9 +77,9 @@ function post(r, col, posto) {
   const au = M.allegatiDi(r).filter(x => x.k === "audio");
   /* con foto o video il testo sta sopra, in basso, su una riga: il flusso non si interrompe. Il tocco apre il ricordo. Senza immagini resta testo normale. */
   const conMedia = M.allegatiDi(r).some(x => x.k === "foto" || x.k === "video" || x.k === "modello"), a = String(r.text || "").trim();
-  const tg = targa(r, posto), did = conMedia && (tg || r.title || a) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}</div>` : "";
+  const tg = targa(r, posto), suono = au.map(playerHtml).join(""), did = conMedia && (tg || r.title || a || suono) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}${suono}</div>` : "";
   const corpo = r.citazione ? `<div data-fd="apri"><p class="fd-cit">${esc(r.text)}</p>${r.autore ? `<p class="fd-aut">— ${esc(r.autore)}</p>` : ""}</div>`
-    : `${media(r, did)}${conMedia ? "" : `<div class="fd-solo" data-fd="apri">${tg}${testo(r)}</div>`}${au.map(x => `<div class="fd-au"><button type="button" class="btn s" data-fd="audio" data-a="${esc(x.id)}">▶ Ascolta l’audio · ${esc(M.fmtDurata(x.dur))}</button></div>`).join("")}`;
+    : `${media(r, did)}${conMedia ? "" : `<div class="fd-solo" data-fd="apri">${tg}${testo(r)}${suono}</div>`}`;
   return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}" style="${stileCol(col)}" data-post="${esc(r.id)}">${corpo}</article>`;
 }
 function html(gruppi, colore, luogo) { return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos), luogo && luogo(r))).join("")).join("")}</div>`; }
@@ -83,7 +127,8 @@ function muto(s, v) { v.muted = true; const et = s.querySelector(".fd-bdg"); if 
 function ferma(s) { s.dataset.vis = ""; const v = s.querySelector("video"); if (v) { v.pause(); muto(s, v); } }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.querySelectorAll('.fd [data-video][data-vis="1"]').forEach(suona); });
 function smonta() {
-  if (oss) oss.disconnect(); if (ossVivi) ossVivi.disconnect();
+  if (oss) oss.disconnect(); if (ossVivi) ossVivi.disconnect(); if (ossAudio) ossAudio.disconnect();
+  zittisci(); inAscolto = null; if (lettore) lettore.removeAttribute("src"); suoni.forEach(s => URL.revokeObjectURL(s.url)); suoni.clear();
   [...vivi.keys()].forEach(spegni);
   indirizzi.forEach(u => URL.revokeObjectURL(u)); indirizzi = [];
 }
@@ -94,6 +139,8 @@ function monta(box, apri) {
   box.querySelectorAll(".fd-md").forEach(m => oss.observe(m));
   ossVivi = new IntersectionObserver(voci => voci.forEach(v => { const s = v.target, si = v.intersectionRatio >= .5; if (s.dataset.video) (si ? suona : ferma)(s); else (si ? accendi : spegni)(s); }), { threshold: [0, .25, .5, .75, 1] });
   box.querySelectorAll("[data-vivo], [data-video]").forEach(s => ossVivi.observe(s));
+  ossAudio = new IntersectionObserver(voci => voci.forEach(v => { if (v.isIntersecting) prepara(v.target); else if (v.target === inAscolto) zittisci(); }), { rootMargin: "100px 0px" });
+  box.querySelectorAll(".fd-au").forEach(a => ossAudio.observe(a));
   box.querySelectorAll("[data-post]").forEach(p => {
     const car = p.querySelector("[data-fd-car]"); if (!car) return;
     const id = p.dataset.post, segna = i => { const n = p.querySelector("[data-fd-n]"); if (n) n.textContent = `${i + 1}/${car.children.length}`; p.querySelectorAll(".fd-pt button").forEach((d, k) => d.classList.toggle("on", k === i)); };
@@ -104,7 +151,7 @@ function monta(box, apri) {
   let pr = null, mangia = 0;
   const molla = () => { if (pr) { clearTimeout(pr.t); pr.el.classList.remove("premuto"); pr = null; } };
   box.addEventListener("pointerdown", e => {
-    molla(); const p = e.target.closest("[data-post]"); if (!p || e.target.closest("button, audio") || !e.isPrimary) return;
+    molla(); const p = e.target.closest("[data-post]"); if (!p || e.target.closest("button, .fd-au") || !e.isPrimary) return;
     const q = { id: p.dataset.post, el: p, x: e.clientX, y: e.clientY, lungo: false }; q.t = setTimeout(() => { q.lungo = true; p.classList.add("premuto"); }, 450); pr = q;
   }, true);
   box.addEventListener("pointermove", e => { if (pr && e.isPrimary && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 10) molla(); }, true);
@@ -116,18 +163,14 @@ function monta(box, apri) {
     const b = e.target.closest("[data-fd]"), p = e.target.closest("[data-post]"); if (!p) return;
     e.stopPropagation(); if (!b) return;
     const id = p.dataset.post, az = b.dataset.fd;
-    if (az === "apri") apri(id);
+    if (az === "apri") { zittisci(); apri(id); }
     else if (az === "vai") { const c = p.querySelector("[data-fd-car]"); c.scrollTo({ left: +b.dataset.i * c.clientWidth, behavior: "smooth" }); }
     else if (az === "altro") { aperti.add(id); const r = D.ricordi().find(x => x.id === id); if (r) b.parentNode.textContent = String(r.text).trim(); }
     else if (az === "suono") {
       const v = b.querySelector("video"); if (!v) { suona(b); return; }
       if (v.paused) { v.muted = false; v.play().then(() => b.classList.remove("fermo")).catch(() => {}); } else v.muted = !v.muted;
       const et = b.querySelector(".fd-bdg"); if (et) et.textContent = v.muted ? "Tocca per l’audio" : "Audio acceso";
-    } else if (az === "audio") {
-      let rec = null; try { rec = await D.audio(b.dataset.a); } catch {}
-      if (!rec) { K.toast("L’audio non è ancora su questo telefono.", true); return; }
-      b.parentNode.innerHTML = `<audio controls autoplay src="${esc(indirizzo(rec, "audio/mp4"))}"></audio>`;
-    }
+    } else if (az === "audio") await ascolta(b.closest(".fd-au"));
   });
 }
 window.DiarioFeed = { html, monta, smonta };

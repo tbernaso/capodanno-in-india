@@ -2414,7 +2414,16 @@ p,li,.nota{text-wrap:pretty}
 .fd-altro{border:0;background:none;padding:0;font:inherit;color:var(--sec);text-decoration:underline}
 .fd-cit{margin:8px var(--m) 0;font-style:italic;font-size:24px;line-height:1.4;white-space:pre-line}
 .fd-aut{margin:8px var(--m) 0;text-align:right}
-.fd-au{margin:10px var(--m) 0}.fd-au audio{width:100%}
+.fd-au{display:flex;align-items:center;gap:4px;margin:12px 0 0;pointer-events:auto;--onda:var(--ink)}
+.fd-onda{display:flex;align-items:center;gap:2px;width:180px;max-width:52vw;height:32px;cursor:pointer}
+.fd-onda i{flex:1;min-height:3px;border-radius:2px;background:var(--onda);opacity:.28}
+.fd-onda i.su{opacity:1}
+.fd-solo .fd-onda i.su{background:var(--cc)}
+.fd-au .fd-play{flex:none;width:44px;height:44px;min-height:0;border:0;border-radius:50%;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;display:grid;place-items:center;color:inherit}
+.fd-play::before{content:"";width:14px;height:16px;margin-left:2px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.fd-au.va .fd-play::before{margin-left:0;width:12px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%,65% 0)}
+.fd-au small{font-size:var(--t-note);font-variant-numeric:tabular-nums;opacity:.75}
+.fd-did .fd-au{--onda:#fff;margin-top:4px}
 .sp .barra-btn .btn span{pointer-events:none}
 .sp.nel-feed .barra-btn{left:auto;width:auto}
 .sp.nel-feed .barra-btn .btn{width:60px;height:60px;border-radius:50%;padding:0;justify-content:center}

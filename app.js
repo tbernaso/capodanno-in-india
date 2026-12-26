@@ -586,3 +586,14 @@ if ("serviceWorker" in navigator) {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (aggiornaOra) location.reload(); });
 }
+
+/* v191 · iPhone: a volte la barra in basso resta sollevata (dopo la tastiera o scorrendo). Si rimette al suo posto. */
+(function () {
+  const vv = window.visualViewport, nav = document.querySelector(".nav"); if (!vv || !nav) return;
+  const scrive = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  let q = 0;
+  const posa = () => { q = 0; const sotto = scrive() || vv.scale > 1.01 ? 0 : Math.round(vv.offsetTop + vv.height - window.innerHeight); nav.style.translate = sotto > 1 && sotto < 120 ? `0 ${sotto}px` : ""; };
+  const chiedi = () => { if (!q) q = requestAnimationFrame(posa); };
+  vv.addEventListener("resize", chiedi); vv.addEventListener("scroll", chiedi); window.addEventListener("scroll", chiedi, { passive: true });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!scrive()) { window.scrollBy(0, 1); window.scrollBy(0, -1); chiedi(); } }, 300));
+})();
