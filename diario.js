@@ -114,7 +114,7 @@ function render() {
     ULT.firma = firma;
     if (window.DiarioFeed) DiarioFeed.smonta();
     root.classList.toggle("nel-feed", feed);
-    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona) : corpo;
+    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona, nomeLuogo) : corpo;
     const mappa = feed ? "" : mappaHtml(attivi, n);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span>${scelta}</div>
       ${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
@@ -184,6 +184,7 @@ async function scaricaModello(rec) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return "ok"; } catch (e) { if (e && e.name === "AbortError") return "annullato"; } }
   const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return "scaricato";
 }
+const nomeLuogo = r => { const L = LUOGHI(), id = r.luogo !== "none" && M.luogoDiRicordo(r, L), l = id && L.find(x => x.id === id); return l ? l.nome : null; };
 const luogoGuidaRiga = v => {
   const L = LUOGHI(), id = M.luogoDiRicordo(v, L), l = id && L.find(x => x.id === id);
   if (v.luogo === "none") return datoRiga("Luogo", "nessuno (scelto da te)");
@@ -768,6 +769,58 @@ function pulisci(el) {
   if (R && !R.done) { R.done = true; clearInterval(R.timer); clearTimeout(R.tmo); document.removeEventListener("visibilitychange", R.vis); R.mr.onstop = null; try { R.mr.stop(); } catch {} try { R.stream.getTracks().forEach(t => t.stop()); } catch {} try { if (R.wl) R.wl.release(); } catch {} el._rec = null; }
   if (el._a && el._a.url) { try { URL.revokeObjectURL(el._a.url); } catch {} }
 }
+/* v189 · un tasto solo per foto e video, uno o tanti insieme. Le foto entrano da sole; per ridurre un video il telefono pretende un tocco (uno per video). */
+const eVideo = f => /^video\//.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name || "");
+function paginaFotoVideo(padre, files) {
+  const html = `<div class="pg-head">${topBar("Aggiungi foto e video")}</div>
+  <div class="forma tabf"><section class="blocco"><div class="campi"><div data-fvmsg role="status"></div><div data-fvno></div></div></section></div>
+  <div class="barra-btn"><button type="button" class="btn" data-az="fv-vai" hidden></button></div>`;
+  apri(html, el => {
+    const m = $("[data-fvmsg]", el), no = [], fatte = new Array(files.length), ctl = { fermo: false }, vai = $("[data-az=fv-vai]", el);
+    let finito = false, attesa = null;
+    const vivo = () => el.isConnected && padre.isConnected && !ctl.fermo;
+    const dico = t => { m.innerHTML = `<p class="esito nt"><span>${t}</span></p>`; };
+    const salta = (f, perche) => { no.push(perche); $("[data-fvno]", el).insertAdjacentHTML("beforeend", `<p class="esito ko">${ic("avviso", "g")}<span>${esc(f.name || "File")}: ${esc(perche)}</span></p>`); };
+    const mo = new MutationObserver(() => { if (!el.isConnected) { ctl.fermo = true; mo.disconnect(); } }); mo.observe(document.body, { childList: true });
+    el.addEventListener("click", e => {
+      if (e.target.closest("[data-az=indietro]") && !finito) { if (!window.confirm("Chiudere senza aggiungere?")) { e.stopImmediatePropagation(); e.preventDefault(); return; } ctl.fermo = true; }
+    }, true);
+    vai.addEventListener("click", () => { const f = attesa; attesa = null; vai.hidden = true; if (f) f(); });
+    const tocco = testo => new Promise(ok => { vai.textContent = testo; vai.hidden = false; attesa = ok; });
+    (async () => {
+      for (let i = 0; i < files.length && vivo(); i++) {
+        const f = files[i]; if (eVideo(f)) continue;
+        dico(`Riduco le foto… ${i + 1} di ${files.length}`);
+        try { const o = await Foto.comprimi(f); fatte[i] = voceDaSub({ _k: "f", _foto: { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes, meta: o.meta } }); }
+        catch (e) { salta(f, e.message || "non riesco ad aprire questa foto."); }
+      }
+      const video = files.map((f, i) => ({ f, i })).filter(x => eVideo(x.f));
+      for (let n = 0; n < video.length && vivo(); n++) {
+        const { f, i } = video[n], quale = video.length > 1 ? `il video ${n + 1} di ${video.length}` : "il video";
+        try {
+          dico(`Leggo ${quale}…`);
+          const info = await VID.leggiInfo(f), amm = VID.qualitaAmmesse(info.dur), q = amm.includes("leggera") ? "leggera" : amm[0] || VID.ORDINE[0], pi = VID.piano(info, q);
+          if (pi.azione === "rifiuta") { salta(f, pi.motivo); continue; }
+          let o;
+          if (pi.azione === "originale") o = await VID.daOriginale(f, info);
+          else {
+            dico(`Da ridurre: ${esc(info.nome)} (${esc(VID.testoInfo(info))}). Dura circa quanto il video: tieni lo schermo acceso.`);
+            await tocco(`Riduci ${quale}`); if (!vivo()) return;
+            m.innerHTML = `<progress data-vpr value="0" max="1"></progress><p class="nota nota-m">Riduco ${quale}… tieni lo schermo acceso.</p>`;
+            o = await VID.comprimi(f, q, p => { const pr = $("[data-vpr]", el); if (pr) pr.value = p.t / p.durata; }, ctl);
+          }
+          fatte[i] = voceDaSub({ _k: "v", _vid: { id: D.uuid(), prevId: D.uuid(), buf: o.buf, mime: o.mime, dur: o.dur, w: o.w, h: o.h, bytes: o.bytes, prev: o.prev } });
+        } catch (e) { if (!vivo()) return; salta(f, (e && e.message) || "non riesco a usare questo video."); }
+      }
+      if (!vivo()) return;
+      const pronte = fatte.filter(Boolean);
+      if (!pronte.length) { finito = true; m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>Non ho aggiunto niente.</span></p>`; return; }
+      padre._al.push(...pronte.map(x => Object.assign({ existing: false, legacy: false }, x))); finito = true; daFoto(padre); disegnaLista(padre); aggiorna(padre);
+      if (no.length) { dico(`Aggiunti ${pronte.length} su ${files.length}.`); await tocco("Torna al ricordo"); if (el.isConnected) chiudi(el); }
+      else { chiudi(el); toast(pronte.length === 1 ? "Aggiunto al ricordo." : `${pronte.length} elementi aggiunti al ricordo.`); }
+    })();
+  });
+}
 function paginaRicordo(vec) {
   const id = vec ? vec.id : D.uuid(), tzMin = vec ? vec.tzMin : tz(), ms = vec ? vec.when : Date.now();
   const html = `<div class="pg-head">${topBar(vec ? (vec.citazione ? "Modifica citazione" : "Modifica ricordo") : "Nuovo ricordo")}</div>
@@ -785,7 +838,7 @@ function paginaRicordo(vec) {
       <p class="nota nota-m" data-al-n></p>
       <div class="al-lista" data-al-lista></div>
       
-      <div class="al-ch" role="group" aria-label="Aggiungi un media">${TIPI.map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="nuovo-media" data-k="${k}">${ic(i)}${l}</button>`).join("")}</div>${APP_CTA()}</div></section>
+      <div class="al-ch" role="group" aria-label="Aggiungi un media"><label class="btn s al-c al-fv" for="fv-file">${ic("immagine")}Foto e video</label><input class="sr" type="file" id="fv-file" accept="image/*,video/*" multiple data-fv>${TIPI.filter(t => t[0] !== "f" && t[0] !== "v").map(([k, l, i]) => `<button type="button" class="btn s al-c" data-az="nuovo-media" data-k="${k}">${ic(i)}${l}</button>`).join("")}</div>${APP_CTA()}</div></section>
   </div>
   <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="salva">Salva ricordo</button></div>`;
   const st = { pos: vec ? vec.pos : null, p: Promise.resolve(null) };
@@ -799,7 +852,7 @@ function paginaRicordo(vec) {
     gestisciPos(el, !vec, st); disegnaLista(el); aggiornaLuogo(el); aggiorna(el);
     if (!vec) st.p.then(() => { posTesto(el); aggiornaLuogo(el); aggiorna(el); });
     el.addEventListener("input", e => { if (e.target.matches("[data-f=quando]")) { el._quandoTocco = true; aggiornaLuogo(el); } aggiorna(el); });
-    el.addEventListener("change", e => { if (e.target.matches("[data-f=citazione]")) { const si = e.target.checked; $(".forma", el).classList.toggle("citazione", si); $("[data-testo-et]", el).textContent = si ? "Citazione" : "Commento"; $(".pg-head .marchio span", el) && ($(".pg-head .marchio span", el).textContent = vec ? (si ? "Modifica citazione" : "Modifica ricordo") : (si ? "Nuova citazione" : "Nuovo ricordo")); aggiorna(el); } else if (e.target.matches("[data-f=luogo]")) { el._luogoTocco = true; aggiornaLuogo(el); aggiorna(el); } else if (e.target.matches("[data-f=quando]")) { aggiornaLuogo(el); aggiorna(el); } });
+    el.addEventListener("change", e => { if (e.target.matches("[data-fv]")) { const l = Array.from(e.target.files || []); e.target.value = ""; if (l.length) paginaFotoVideo(el, l); } else if (e.target.matches("[data-f=citazione]")) { const si = e.target.checked; $(".forma", el).classList.toggle("citazione", si); $("[data-testo-et]", el).textContent = si ? "Citazione" : "Commento"; $(".pg-head .marchio span", el) && ($(".pg-head .marchio span", el).textContent = vec ? (si ? "Modifica citazione" : "Modifica ricordo") : (si ? "Nuova citazione" : "Nuovo ricordo")); aggiorna(el); } else if (e.target.matches("[data-f=luogo]")) { el._luogoTocco = true; aggiornaLuogo(el); aggiorna(el); } else if (e.target.matches("[data-f=quando]")) { aggiornaLuogo(el); aggiorna(el); } });
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-az]"); if (!b) return;
       if (clickComune(el, b)) { if (b.dataset.az === "pos-riprova") st.p.then(() => { aggiornaLuogo(el); aggiorna(el); }); return; }

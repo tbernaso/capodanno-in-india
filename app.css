@@ -2463,3 +2463,9 @@ p,li,.nota{text-wrap:pretty}
 .sp.nel-feed .dv{border:1px solid var(--line);font-weight:400}
 .sp.nel-feed .barra-btn{transition:translate .25s var(--ease),opacity .2s}
 .sp.nel-feed.giu .barra-btn{translate:0 24px;opacity:0;visibility:hidden}
+.al-ch .al-fv,.al-ch .al-c:last-child{grid-column:1/-1}
+.al-ch label.btn{cursor:pointer}
+.fd-citta{max-width:100%;white-space:nowrap}
+.fd-citta::before{flex:none}
+.fd-citta b{flex:none}
+.fd-citta span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500;margin-left:-3px}

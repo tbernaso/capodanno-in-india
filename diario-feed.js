@@ -28,17 +28,17 @@ function media(r, didascalia) {
   return `<div class="fd-md${n > 1 ? " piu" : ""}" style="aspect-ratio:${rap.toFixed(4)}"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${didascalia}${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}</div>`;
 }
 /* il colore e il nome della citta', gli stessi della mappa e dell'elenco */
-const targa = r => { const c = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null; return c ? `<span class="fd-citta">${esc(c)}</span>` : ""; };
-function post(r, col) {
+const targa = (r, posto) => { const c = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null, p = posto && posto !== c ? posto : null; return c || p ? `<span class="fd-citta">${c ? `<b>${esc(c)}</b>` : ""}${p ? `<span>${c ? "· " : ""}${esc(p)}</span>` : ""}</span>` : ""; };
+function post(r, col, posto) {
   const au = M.allegatiDi(r).filter(x => x.k === "audio");
   /* con foto o video il testo sta sopra, in basso, su una riga: il flusso non si interrompe. Il tocco apre il ricordo. Senza immagini resta testo normale. */
   const conMedia = M.allegatiDi(r).some(x => x.k === "foto" || x.k === "video" || x.k === "modello"), a = String(r.text || "").trim();
-  const tg = targa(r), did = conMedia && (tg || r.title || a) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}</div>` : "";
+  const tg = targa(r, posto), did = conMedia && (tg || r.title || a) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}</div>` : "";
   const corpo = r.citazione ? `<div data-fd="apri"><p class="fd-cit">${esc(r.text)}</p>${r.autore ? `<p class="fd-aut">— ${esc(r.autore)}</p>` : ""}</div>`
     : `${media(r, did)}${conMedia ? "" : `<div class="fd-solo" data-fd="apri">${tg}${testo(r)}</div>`}${au.map(x => `<div class="fd-au"><button type="button" class="btn s" data-fd="audio" data-a="${esc(x.id)}">▶ Ascolta l’audio · ${esc(M.fmtDurata(x.dur))}</button></div>`).join("")}`;
   return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}" style="${stileCol(col)}" data-post="${esc(r.id)}">${corpo}</article>`;
 }
-function html(gruppi, colore) { return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos))).join("")).join("")}</div>`; }
+function html(gruppi, colore, luogo) { return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos), luogo && luogo(r))).join("")).join("")}</div>`; }
 /* sfere e modelli 3D sono pesanti: si accendono solo quando sono a schermo e si spengono appena escono */
 function spegni(s) {
   const v = vivi.get(s); if (!v) return; vivi.delete(s); s.classList.remove("on");
