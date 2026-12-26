@@ -690,7 +690,7 @@ function paginaSpesa(vecchio, pre) {
   const nuovo = !vecchio, me = chi() || M.IDS[0];
   const id = vecchio ? vecchio.id : D.uuid(), tzMin = vecchio ? vecchio.tzMin : tz(), ms = vecchio ? vecchio.when : Date.now();
   const inp = vecchio ? vecchio.input : null, cur = vecchio ? vecchio.currency : "INR";
-  const payers = inp ? inp.payers : [{ person: me }];
+  const payers = inp ? inp.payers : [];   // chi paga si sceglie sempre: nessuno preselezionato
   const split = inp ? inp.split : { mode: "equal", entries: M.IDS.map(p => ({ person: p })) };
   const valFmt = (mode, v) => v == null ? "" : mode === "shares" ? String(v) : mode === "percent" ? M.percInput(v) : inpVal(v);
   const man = nuovo ? "" : ' data-man="1"';
@@ -736,7 +736,7 @@ function paginaSpesa(vecchio, pre) {
     <div class="barra-btn due"><button type="button" class="btn t" data-az="indietro-p" hidden>Indietro</button><button type="button" class="btn" data-az="avanti" disabled>Avanti</button></div>`;
   const st = { pos: vecchio ? vecchio.pos : null, p: Promise.resolve(vecchio ? vecchio.pos : null) };
   apri(html, el => {
-    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo || (!!pre && !pre.daInizio); el._p = nuovo && (!pre || pre.daInizio) ? 1 : 4;   // precompilata: si parte dal riepilogo, con «Importo, descrizione, categoria» per cambiare
+    el._cb = cambioDi(vecchio); el._nuovo = nuovo; el._ret = !nuovo || (!!pre && !pre.daInizio); el._p = !nuovo ? 4 : !pre || pre.daInizio ? 1 : 2;   // precompilata: resta solo da dire chi ha pagato, poi il riepilogo
     el._foto = undefined; el._fotoVecchia = vecchio && vecchio.photo ? vecchio.photo : null; disegnaFoto(el);
     sincronizza(el); gestisciPos(el, nuovo, st); aggiorna(el, id);
     const g = $("[data-f=descr]", el); g.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); g.blur(); } });
