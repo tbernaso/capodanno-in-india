@@ -267,8 +267,8 @@ async function segnaVista(id) {
 }
 async function viste(id) {
   const r = await conToken("/rest/v1/accessi?select=nome,at&order=at.desc&limit=1000&ricordo=eq." + encodeURIComponent(id), { headers: { Accept: "application/json" } });
-  if (!r.ok) throw new Error("viste " + r.status);
-  return r.json();
+  if (!r.ok) throw errServer(r);
+  return Array.isArray(r.dati) ? r.dati : [];
 }
 async function accessi() {
   const r = await conToken("/rest/v1/accessi?select=nome,at&order=at.desc&limit=1000&ricordo=is.null", { headers: { Accept: "application/json" } });
