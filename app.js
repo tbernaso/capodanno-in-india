@@ -82,6 +82,7 @@ function aggiornaFoto() { const b = document.querySelector(".nav button[data-sez
 const ospiteOra = () => !!(window.Sync && Sync.ospite && Sync.ospite());   // account in sola lettura: vede solo Piano e Diario
 function vai(sez) {
   if (sez === "foto" && !fotoVisibile()) sez = "piano";
+  if (ospiteOra()) sez = "diario";   // v193: lo spettatore vede solo il diario
   state.sez = sez;
   document.querySelectorAll(".vista").forEach(v => v.hidden = v.id !== "v-" + sez);
   document.querySelectorAll(".nav button").forEach(b => {
@@ -555,7 +556,7 @@ let _osp = null;
 function applicaRuolo() {
   const o = ospiteOra(); if (o === _osp) return; _osp = o;
   document.body.classList.toggle("ospite", o);
-  if (o) { if (state.tab === "kit" || state.tab === "utile" || state.tab === "oggi") { state.tab = "rotta"; store.set("piano.tab", "rotta"); } if (state.sez === "spese" || state.sez === "vocabolario") vai("piano"); }
+  if (o) { if (state.tab === "kit" || state.tab === "utile" || state.tab === "oggi") { state.tab = "rotta"; store.set("piano.tab", "rotta"); } vai("diario"); }
   renderPiano();
 }
 if (window.Sync) { Sync.onStato(applicaRuolo); applicaRuolo(); }
@@ -587,13 +588,27 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (aggiornaOra) location.reload(); });
 }
 
-/* v191 · iPhone: a volte la barra in basso resta sollevata (dopo la tastiera o scorrendo). Si rimette al suo posto. */
+/* v193 · iPhone, app sulla Home (difetto di iOS 26): dopo la tastiera o al rientro nell'app lo schermo resta «corto» e tutto cio' che sta in basso finisce a meta'.
+   Si confronta con l'altezza piena vista prima alla stessa larghezza: prima si spinge la pagina di 1 px (iOS rimisura), se non basta si abbassa a mano. */
 (function () {
-  const vv = window.visualViewport, nav = document.querySelector(".nav"); if (!vv || !nav) return;
-  const scrive = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
-  let q = 0;
-  const posa = () => { q = 0; const sotto = scrive() || vv.scale > 1.01 ? 0 : Math.round(vv.offsetTop + vv.height - window.innerHeight); nav.style.translate = sotto > 1 && sotto < 120 ? `0 ${sotto}px` : ""; };
-  const chiedi = () => { if (!q) q = requestAnimationFrame(posa); };
-  vv.addEventListener("resize", chiedi); vv.addEventListener("scroll", chiedi); window.addEventListener("scroll", chiedi, { passive: true });
-  document.addEventListener("focusout", () => setTimeout(() => { if (!scrive()) { window.scrollBy(0, 1); window.scrollBy(0, -1); chiedi(); } }, 300));
+  if (window.navigator.standalone !== true) return;
+  const vv = window.visualViewport, radice = document.documentElement;
+  const chiave = () => "altezza-piena:" + window.innerWidth;
+  const piena = () => +localStorage.getItem(chiave()) || 0;
+  const scrive = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|file|button|range)$/.test(a.type)); };
+  let t = 0;
+  const posto = giu => { radice.classList.toggle("vp-corto", giu > 0); radice.style.setProperty("--giu", giu + "px"); };
+  const manca = () => piena() - window.innerHeight;
+  function guarda() {
+    if (scrive() || (vv && vv.scale > 1.01)) return posto(0);
+    if (window.innerHeight > piena()) localStorage.setItem(chiave(), window.innerHeight);
+    if (manca() <= 40 && !(vv && vv.offsetTop > 1)) return posto(0);
+    window.scrollBy(0, 1); window.scrollBy(0, -1);
+    setTimeout(() => { if (!scrive()) posto(manca() > 40 ? manca() : 0); }, 200);
+  }
+  const chiedi = () => { clearTimeout(t); t = setTimeout(guarda, 250); };
+  ["focusout", "focusin", "pageshow", "resize", "orientationchange"].forEach(n => window.addEventListener(n, chiedi));
+  window.addEventListener("scroll", chiedi, { passive: true }); document.addEventListener("visibilitychange", chiedi);
+  if (vv) vv.addEventListener("resize", chiedi);
+  guarda();
 })();

@@ -244,8 +244,39 @@ function controllaPerdita() {          // se sul telefono ci sono meno voci di q
   const nSy = Object.keys(sy.voci).length;
   if (nSy > 0 && D.voci().filter(v => !v.demo).length < nSy) { sy = vuoto(); salvaSy(); senzaFile.clear(); scartati.clear(); modelliNo.clear(); videoNo.clear(); }
 }
+/* v193 · chi guarda: ogni apertura di un account spettatore lascia una riga (al massimo una ogni mezz'ora). Serve la tabella «accessi»; se manca, non succede niente. */
+async function segnaAccesso() {
+  const chi = ls.get("spettatore-nome");
+  if (!chi || !ospite() || !sess || (root.document && root.document.visibilityState === "hidden") || Date.now() - (ls.get("accesso-ultimo") || 0) < 1800000) return;
+  try { const r = await conToken("/rest/v1/accessi", { metodo: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, corpo: JSON.stringify({ nome: chi }) }); if (r.ok) ls.set("accesso-ultimo", Date.now()); } catch (e) { console.log("accesso", e); }
+}
+const nomeSpettatore = () => ls.get("spettatore-nome") || "";
+function presentati(nome) { ls.set("spettatore-nome", String(nome).slice(0, 80)); ls.set("accesso-ultimo", 0); return segnaAccesso(); }
+/* view per ricordo: una riga la prima volta che questo telefono guarda un ricordo. Torna false se va ritentato. */
+const inCorsoViste = new Set();
+async function segnaVista(id) {
+  const chi = ls.get("spettatore-nome");
+  if (!ospite()) return true;
+  if (!chi || !sess || (root.document && root.document.visibilityState === "hidden")) return false;
+  const visti = ls.get("spettatore-visti") || [];
+  if (visti.includes(id) || inCorsoViste.has(id)) return true;
+  inCorsoViste.add(id);
+  try { const r = await conToken("/rest/v1/accessi", { metodo: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, corpo: JSON.stringify({ nome: chi, ricordo: id }) }); if (r.ok) ls.set("spettatore-visti", [...(ls.get("spettatore-visti") || []), id]); return true; }   // se il server rifiuta (tabella mancante) non si insiste
+  catch (e) { console.log("vista", e); return false; }
+  finally { inCorsoViste.delete(id); }
+}
+async function viste(id) {
+  const r = await conToken("/rest/v1/accessi?select=nome,at&order=at.desc&limit=1000&ricordo=eq." + encodeURIComponent(id), { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error("viste " + r.status);
+  return r.json();
+}
+async function accessi() {
+  const r = await conToken("/rest/v1/accessi?select=nome,at&order=at.desc&limit=1000&ricordo=is.null", { headers: { Accept: "application/json" } });
+  if (!r.ok) throw errServer(r);
+  return Array.isArray(r.dati) ? r.dati : [];
+}
 async function giro() {
-  rifiutate.clear(); controllaPerdita();
+  rifiutate.clear(); controllaPerdita(); await segnaAccesso();
   await scaricaVoci(); if (!ospite()) await scaricaLog(); await scaricaImp();
   if (!ospite()) await scaricaRiservato();
   await giroMedia();
@@ -327,6 +358,6 @@ function configura(c) {
   if (configurato()) { st.stato = "attesa"; avviaAuto(); } else st.stato = "off";
   pubblica();
 }
-root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile, modelliNo, videoNo } };
+root.Sync = { estendi: x => { estensioni.push(x); }, configura, accedi, esci, ora, stato: statoCorrente, ospite: () => ospite(), accessi, viste, segnaVista, nomeSpettatore, presentati, riservato: () => ls.get(CH_RIS) || {}, onStato: f => { osservatori.push(f); }, get configurato() { return configurato(); }, _s: { sy: () => sy, rifiutate, senzaFile, modelliNo, videoNo } };
 if (root.SYNC_CONFIG) configura(root.SYNC_CONFIG);
 })(typeof window !== "undefined" ? window : globalThis);

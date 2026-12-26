@@ -43,10 +43,29 @@ function pallini(d) {
   });
 }
 
+/* v193 · account spettatore condiviso: al primo accesso su questo telefono ci si presenta con nome e cognome */
+function chiSei(s) {
+  if (!S.presentati) return;
+  let el = document.querySelector(".sov-nome");
+  if (!(s.ospite && s.sbloccato) || S.nomeSpettatore()) { if (el) { el.remove(); document.body.classList.remove("con-foglio"); } return; }
+  if (el) return;
+  el = document.createElement("div"); el.className = "sov sov-comm sov-nome";
+  el.innerHTML = `<form class="sov-c" role="dialog" aria-modal="true" aria-label="Chi sei"><h2>Chi sei?</h2><p class="nota nota-m">I viaggiatori vedono il tuo nome, quando apri il diario e quali ricordi guardi.</p>
+    <label class="campo"><span class="req">Nome</span><input name="nome" autocomplete="given-name" maxlength="38" required placeholder=" "></label>
+    <label class="campo"><span class="req">Cognome</span><input name="cognome" autocomplete="family-name" maxlength="38" required placeholder=" "></label>
+    <button type="submit" class="btn piu-b">Entra</button></form>`;
+  el.querySelector("form").addEventListener("submit", e => {
+    e.preventDefault(); const f = e.target, n = f.elements.nome.value.trim(), c = f.elements.cognome.value.trim();
+    if (!n || !c) { toast("Scrivi nome e cognome.", true); return; }
+    S.presentati(n + " " + c); el.remove(); document.body.classList.remove("con-foglio");
+  });
+  document.body.appendChild(el); document.body.classList.add("con-foglio");
+}
+
 /* ---------- aggiorna tutto (pallini, riga nelle Impostazioni, schermata aperta) ---------- */
 function aggiorna() {
   const s = S.stato(), d = descr(s);
-  bloccoAcc(s); pallini(d);
+  bloccoAcc(s); chiSei(s); pallini(d);
   $$("[data-sx=stato-breve]").forEach(e => testo(e, d.brev));
   const sh = document.querySelector("[data-sx=sheet]"); if (!sh) return;
   const g = $("[data-sx=grande]", sh), cl = "sync-grande sd-" + d.c; if (g.className !== cl) g.className = cl;
@@ -116,6 +135,7 @@ function apriSheet() {
       <button type="button" class="btn piu-b" data-sx-az="ora">Sincronizza ora</button>
       <button type="button" class="btn t piu-b" data-sx-az="esci">Esci dall’account</button>
     </section>
+    <section data-sx="visite" hidden><h2 class="sez">Chi ha guardato</h2><div data-sx="visite-l"><p class="nota nota-m">Carico…</p></div></section>
     <p class="nota nota-m">I dati restano sempre su questo telefono: senza rete o senza accesso l’app funziona uguale. La sincronizzazione ne tiene una copia online e porta qui quelle degli altri due telefoni.</p></div>`;
   apri(html, el => {
     $("[data-sx=email]", el).value = lsGet(CH_MAIL) || S.stato().email || "";
@@ -126,8 +146,18 @@ function apriSheet() {
       else if (az === "esci") { if (!window.confirm("Uscire dall’account? L’app si richiude e serve la password per riaprirla. I dati restano su questo telefono.")) return; S.esci(); toast("Sei uscito. I dati restano su questo telefono."); }
     });
     el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-sx=email],[data-sx=pw]")) { e.preventDefault(); accedi(el); } });
-    aggiorna();
+    aggiorna(); visite(el);
   });
+}
+async function visite(el) {
+  const s = S.stato(); if (s.ospite || !s.connesso || !S.accessi) return;
+  const box = $("[data-sx=visite-l]", el); $("[data-sx=visite]", el).hidden = false;
+  try {
+    const per = new Map(), chiave = x => String(x || "").trim().toLowerCase(); (await S.accessi()).forEach(r => { const p = per.get(chiave(r.nome)) || { n: 0, ultima: Date.parse(r.at) }; p.n++; p.nome = p.nome || r.nome; per.set(chiave(r.nome), p); });
+    box.innerHTML = "";
+    if (!per.size) { box.innerHTML = `<p class="nota nota-m">Ancora nessuno spettatore.</p>`; return; }
+    per.forEach(p => { box.insertAdjacentHTML("beforeend", datoRiga("", "")); const r = box.lastElementChild; r.innerHTML = `<span></span><span></span>`; r.firstElementChild.textContent = p.nome || "—"; r.lastElementChild.textContent = `${p.n} ${p.n === 1 ? "volta" : "volte"} · ${quando(p.ultima)}`; });
+  } catch (e) { console.log("visite", e); box.innerHTML = `<p class="nota nota-m">Non disponibile: serve la rete e la tabella degli accessi su Supabase.</p>`; }
 }
 document.addEventListener("click", e => { if (e.target.closest(".sync-dot, [data-az=sync-apri]")) apriSheet(); });
 S.onStato(aggiorna);

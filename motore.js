@@ -448,6 +448,7 @@
     if (r.model && r.model.id) out.push(Object.assign({ k: "modello", legacy: true }, r.model));
     if (r.video && r.video.id) out.push(Object.assign({ k: "video", legacy: true }, r.video));
     for (const x of (Array.isArray(r.media) ? r.media : [])) if (x && typeof x.id === "string" && x.id && KMEDIA.includes(x.k)) out.push(Object.assign({}, x));
+    if (Array.isArray(r.ordine)) { const p = x => { const i = r.ordine.indexOf(x.id); return i < 0 ? r.ordine.length : i; }; out.sort((a, b) => p(a) - p(b)); }   // v193: l'ordine scelto a mano
     return out;
   }
   function elementiRicordo(r) {
@@ -480,7 +481,7 @@
     for (const x of (Array.isArray(inp.media) ? inp.media : [])) {
       must(x && KMEDIA.includes(x.k) && typeof x.id === "string" && x.id, "BAD_MEDIA", "Allegato non valido");
       const s = { k: x.k, id: String(x.id), bytes: x.bytes };
-      if (x.k === "foto") { s.w = x.w; s.h = x.h; if (x.sfera === true) s.sfera = true; }   // v75: sfera = foto a 360° (si guarda da dentro)
+      if (x.k === "foto") { s.w = x.w; s.h = x.h; if (x.sfera === true) { s.sfera = true; if (x.oriz === true) s.oriz = true; } }   // v75: sfera = foto a 360° (si guarda da dentro)
       else if (x.k === "audio") { must(Number.isFinite(x.dur) && x.dur >= 0 && typeof x.mime === "string" && x.mime.startsWith("audio/"), "BAD_MEDIA", "Audio non valido"); s.dur = x.dur; s.mime = x.mime; }
       else {
         must(x.prev && x.prev.id, "BAD_MEDIA", "Anteprima mancante"); s.prev = { id: String(x.prev.id), w: x.prev.w, h: x.prev.h, bytes: x.prev.bytes };
@@ -493,6 +494,7 @@
     if (model) r.model = model;
     if (video) r.video = video;
     if (media.length) r.media = media;
+    if (Array.isArray(inp.ordine) && inp.ordine.length > 1) r.ordine = inp.ordine.map(String);
     if (typeof inp.luogo === "string" && inp.luogo) r.luogo = inp.luogo;   // v27: ricordo creato dalla scheda di un luogo della guida
     if (inp.citazione === true) { r.citazione = true; r.autore = String(inp.autore ?? "").trim().slice(0, 80); }   // v182: citazione = dai libri: solo testo e autore
     must(elementiRicordo(r).length > 0, "EMPTY", "Scrivi un titolo o un commento, oppure una foto, un video o un audio.");
@@ -526,6 +528,9 @@
     const NP = ["Foto 360°", "aggiunta", "rimossa"], nm = x => x.k === "foto" && x.sfera ? NP : NM[x.k];
     for (const [id, x] of mb2) if (!ma2.has(id) && nm(x)) out.push(`${nm(x)[0]} ${nm(x)[1]}`);
     for (const [id, x] of ma2) if (!mb2.has(id) && nm(x)) out.push(`${nm(x)[0]} ${nm(x)[2]}`);
+    for (const [id, x] of mb2) if (ma2.has(id) && !ma2.get(id).oriz !== !x.oriz) out.push(`Foto 360° nel feed: ${x.oriz ? "orizzontale" : "verticale"}`);
+    const ia = allegatiDi(a).map(x => x.id), ib = allegatiDi(b).map(x => x.id), comA = ia.filter(i => ib.includes(i)), comB = ib.filter(i => ia.includes(i));
+    if (comA.join("|") !== comB.join("|")) out.push("Ordine degli allegati cambiato");
     if ((a.luogo || "") !== (b.luogo || "")) out.push("Luogo modificato");
     if (a.when !== b.when) out.push(`Data e ora ${q(a)} → ${q(b)}`);
     if (!a.pos && b.pos) out.push("Posizione aggiunta");

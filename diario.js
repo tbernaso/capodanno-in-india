@@ -104,23 +104,23 @@ function render() {
   if (!root || !D.pronto) return;
   try {
     const tutti = D.ricordi(), attivi = tutti.filter(x => !x.deleted), nDel = tutti.length - attivi.length, rs = S.eliminati ? tutti : attivi;
-    const gruppi = M.raggruppaPerGiorno(rs), n = attivi.length, nGiorni = M.raggruppaPerGiorno(attivi).length;
+    const osp = ospite(), gruppi = M.raggruppaPerGiorno(rs), n = attivi.length, nGiorni = M.raggruppaPerGiorno(attivi).length;
     let corpo = "";
     if (!rs.length) corpo = `<div class="vuoto"><p>Nessun ricordo ancora. Scrivi, registra o scatta il primo.</p></div>`;
     else for (const g of gruppi) corpo += `<h2 class="gh"><span>${esc(M.fmtGiorno(g.key))}</span><span class="sec">${g.items.length} ${g.items.length === 1 ? "ricordo" : "ricordi"}</span></h2><div class="lista">${g.items.map(r => riga(r)).join("")}</div>`;
-    const feed = S.feed && !!window.DiarioFeed, scelta = window.DiarioFeed ? `<button type="button" class="dv" data-az="vista" data-v="${feed ? "lista" : "feed"}" aria-label="${feed ? "Passa a elenco e mappa" : "Passa al feed"}">${ic(feed ? "posizione" : "immagine")}${feed ? "Mappa" : "Feed"}</button>` : `<span class="vc"></span>`;
-    const firma = feed ? JSON.stringify([S.eliminati, rs.map(r => [r.id, r.version, r.updatedAt, M.commentiDi(r).length])]) : "";
+    const feed = (osp || S.feed) && !!window.DiarioFeed, scelta = window.DiarioFeed && !osp ? `<button type="button" class="dv" data-az="vista" data-v="${feed ? "lista" : "feed"}" aria-label="${feed ? "Passa a elenco e mappa" : "Passa al feed"}">${ic(feed ? "posizione" : "immagine")}${feed ? "Mappa" : "Feed"}</button>` : `<span class="vc"></span>`;
+    const firma = feed ? JSON.stringify([S.eliminati, osp, rs.map(r => [r.id, r.version, r.updatedAt, M.commentiDi(r).length])]) : "";
     if (feed && firma === ULT.firma && $(".fd", root) && !$(".fd .manca", root)) return;   // niente di nuovo: non si ridisegna, cosi' il video che stai guardando va avanti
     ULT.firma = firma;
     if (window.DiarioFeed) DiarioFeed.smonta();
     root.classList.toggle("nel-feed", feed);
-    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona, nomeLuogo) : corpo;
+    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona, osp ? null : nomeLuogo, { scrive: !osp }) : corpo;
     const mappa = feed ? "" : mappaHtml(attivi, n);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span>${scelta}</div>
-      ${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
+      ${osp ? `<p class="fd-avviso">I viaggiatori vedono cosa guardi nel diario.</p>` : ""}${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
       <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo" aria-label="Nuovo ricordo">${ic("piu")}<span>Nuovo ricordo</span></button></div>`;
     caricaMiniature(root); misuraTop(); applicaSel(false);
-    const fd = $(".fd", root); if (fd) DiarioFeed.monta(fd, apriDettaglio);
+    const fd = $(".fd", root); if (fd) DiarioFeed.monta(fd, osp ? null : apriDettaglio, apriMenu);
     const md = $("[data-mappa]", root); if (md && window.MappaDiario) MappaDiario.monta(md, INFO.punti);
     if (feed) return;
     const nEl = $(".dmap-num b", root), prec = ULT.n; ULT.n = n;
@@ -136,7 +136,7 @@ function mount(el) {
     const row = e.target.closest("[data-id]"); if (row && root.contains(row)) { apriDettaglio(row.dataset.id); return; }
     const b = e.target.closest("[data-az]"); if (!b || !root.contains(b)) return;
     if (b.dataset.az === "nuovo-ricordo") { if (window.Sync && Sync.ospite && Sync.ospite()) return; paginaRicordo(null); }
-    else if (b.dataset.az === "vista") { S.feed = b.dataset.v === "feed"; S.sel = null; try { localStorage.setItem("diario-vista2", b.dataset.v); } catch {} render(); window.scrollTo(0, 0); }
+    else if (b.dataset.az === "vista") { S.feed = b.dataset.v === "feed"; S.sel = null; if (window.DiarioFeed) DiarioFeed.ricomincia(); try { localStorage.setItem("diario-vista2", b.dataset.v); } catch {} render(); window.scrollTo(0, 0); }
     else if (b.dataset.az === "eliminati") { S.eliminati = !S.eliminati; render(); }
   });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });
@@ -206,6 +206,73 @@ async function cambiaCommenti(el, id, cambio, detto) {
   const box = $("[data-comm]", el); if (box) box.innerHTML = commentiHtml(D.ricordi().find(x => x.id === id));
   toast(detto + ".");
 }
+async function azioneCommento(el, id, bc) {
+  if (bc.disabled) return; bc.disabled = true;
+  try {
+    if (bc.dataset.az === "comm-invia") {
+      const text = $("[data-comm-t]", el).value.trim(); if (!text) { toast("Scrivi prima il commento.", true); bc.disabled = false; return; }
+      await cambiaCommenti(el, id, l => l.concat([{ id: D.uuid(), by: chi() || M.IDS[0], at: Date.now(), text }]), "Commento aggiunto");
+    } else if (window.confirm("Eliminare questo commento?")) await cambiaCommenti(el, id, l => l.map(c => c.id === bc.dataset.id ? { id: c.id, by: c.by, at: c.at, text: "", del: true } : c), "Commento eliminato");
+    else bc.disabled = false;
+  } catch (err) { toast(err.message || "Non riesco a salvare il commento.", true); bc.disabled = false; }
+}
+/* v193 · finestrelle in sovraimpressione: le azioni di un ricordo (tre puntini) e i commenti, senza aprire il dettaglio */
+const ospite = () => !!(window.Sync && Sync.ospite && Sync.ospite());
+function foglio(classe, dentro) {
+  $$(".sov").forEach(x => x.remove());
+  const f = document.createElement("div"); f.className = "sov " + classe;
+  f.innerHTML = `<div class="sov-c" role="dialog" aria-modal="true">${dentro}</div>`;
+  const via = () => { f.remove(); if (!document.querySelector(".sov")) document.body.classList.remove("con-foglio"); };
+  f.addEventListener("click", e => { if (e.target === f || e.target.closest("[data-fg=chiudi]")) via(); });
+  document.body.appendChild(f); document.body.classList.add("con-foglio"); f.via = via; return f;
+}
+function apriCommenti(id) {
+  const v = D.ricordi().find(x => x.id === id); if (!v) return;
+  const f = foglio("sov-comm", `<button type="button" class="sov-x" data-fg="chiudi" aria-label="Chiudi">${ic("chiudi")}</button><div data-comm>${commentiHtml(v)}</div>`);
+  f.addEventListener("click", async e => { const bc = e.target.closest("[data-az^=comm-]"); if (bc) await azioneCommento(f, id, bc); });
+}
+const perNome = righe => { const m = new Map(); righe.forEach(r => { const k = String(r.nome).trim().toLowerCase(); if (!m.has(k)) m.set(k, r); }); return [...m.values()]; };   // una riga per persona (la piu' recente)
+async function apriViste(id) {
+  const f = foglio("sov-comm", `<button type="button" class="sov-x" data-fg="chiudi" aria-label="Chiudi">${ic("chiudi")}</button><h2>Chi l’ha visto</h2><div data-viste><p class="nota nota-m">Carico…</p></div>`);
+  const box = f.querySelector("[data-viste]");
+  try {
+    const r = perNome(await Sync.viste(id));
+    box.innerHTML = r.length ? r.map(x => `<p class="vis-r"><span>${esc(x.nome)}</span><span>${esc(M.fmtGiorno(M.msToWall(Date.parse(x.at), 330).slice(0, 10)))}</span></p>`).join("") : `<p class="nota nota-m">Ancora nessun ospite.</p>`;
+  } catch (e) { console.log("viste", e); box.innerHTML = `<p class="nota nota-m">Non disponibile: serve la rete e la tabella degli accessi su Supabase.</p>`; }
+}
+async function apriMenu(id, i) {
+  const v = D.ricordi().find(x => x.id === id); if (!v) return;
+  const med = M.allegatiDi(v).filter(x => x.k === "foto" || x.k === "video" || x.k === "modello"), x = med[i] || med[0];
+  const foto = med.filter(y => y.k === "foto" && !y.sfera).map(y => y.id), tutte = med.filter(y => y.k === "foto").map(y => y.id), az = [], fa = {};
+  const voce = (k, icona, testo, f) => { az.push(`<button type="button" class="sov-v" data-v="${k}">${ic(icona)}<span>${testo}</span></button>`); fa[k] = f; };
+  const pronti = {}, salva = !ospite();                       // lo spettatore guarda e basta: niente download
+  if (x && x.k === "foto" && !x.sfera) voce("intero", "immagine", "Guarda a schermo intero", () => apriGalleria(v, foto, x.id));
+  if (x && x.k === "foto" && x.sfera) voce("sfera", "giro", "Esplora la foto a 360°", () => apriSfera(x.id, titoloRicordo(v)));
+  if (x && x.k === "video") voce("intero", "video", "Guarda a schermo intero", () => {
+    const vid = root && root.querySelector(`[data-post="${CSS.escape(id)}"] [data-video="${CSS.escape(x.id)}"] video`);
+    const entra = vid && (vid.requestFullscreen || vid.webkitEnterFullscreen);
+    if (!entra) { toast("Il video non è ancora pronto: riprova tra un momento.", true); return; }
+    vid.muted = false; entra.call(vid); vid.play().catch(() => {});
+  });
+  if (x && x.k === "modello" && window.Visore3DUI) voce("modello", "cubo", "Esplora il modello 3D", () => { if (pronti.modello) Visore3DUI.apriModello(pronti.modello); else toast("Il modello non è ancora su questo telefono.", true); });
+  if (salva && x && x.k === "foto") voce("salva", "scarica", "Salva questa foto", () => salvaFoto(pronti.foto && pronti.foto.has(x.id) ? [pronti.foto.get(x.id)] : []));
+  if (salva && x && x.k === "foto" && tutte.length > 1) voce("tutte", "scarica", `Salva tutte le ${tutte.length} foto`, () => salvaFoto(pronti.tutte));
+  if (salva && x && x.k === "video") voce("salva", "scarica", "Salva il video", () => { if (pronti.video) scaricaVideo(pronti.video); else toast("Il video non è ancora su questo telefono.", true); });
+  const nc = M.commentiDi(v).length;
+  if (puoCommentare(v) || nc) voce("comm", "messaggio", nc ? `Commenti (${nc})` : "Commenta", () => apriCommenti(id));
+  const contaViste = !ospite() && window.Sync && Sync.viste && Sync.stato().connesso;
+  if (contaViste) voce("viste", "persona", "Chi l’ha visto", () => apriViste(id));
+  if (!az.length) return;
+  const f = foglio("sov-menu", az.join("") + `<button type="button" class="sov-v sov-no" data-fg="chiudi">Annulla</button>`);
+  f.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; f.via(); fa[b.dataset.v](); });   // senza attese: Safari vuole il tocco diretto per salvare e per lo schermo intero
+  if (contaViste) Sync.viste(id).then(r => { const e = f.querySelector('[data-v="viste"] span'); if (e) e.textContent = `Visto da ${perNome(r).length}`; }).catch(e => console.log("viste", e));
+  /* i file si preparano ora, cosi' al tocco su «Salva» sono gia' pronti */
+  try {
+    if (x && x.k === "foto" && salva) { const c = {}; await preparaFoto(c, tutte, v); pronti.foto = c._perId; pronti.tutte = c._file; }
+    if (x && x.k === "video" && salva) pronti.video = await D.video(x.id);
+    if (x && x.k === "modello") pronti.modello = await D.modello(x.id);
+  } catch (e) { console.log(e); }
+}
 /* v184 · salvare foto e video sul telefono: si apre il foglio di condivisione («Salva immagine»). I file si preparano prima, cosi' il tocco li manda subito (Safari lo pretende). */
 async function preparaFoto(el, ids, v) {
   const giorno = M.msToWall(v.when, v.tzMin).slice(0, 10), out = [];
@@ -217,8 +284,18 @@ async function preparaFoto(el, ids, v) {
   }
   el._file = out.map(x => x.file); el._perId = new Map(out.map(x => [x.id, x.file]));
 }
+/* Android: il foglio di condivisione non ha «salva in galleria», quindi si scarica il file (la galleria mostra la cartella Download) */
+const android = () => /Android/i.test(navigator.userAgent);
+async function scaricaInGalleria(files) {
+  for (let i = 0; i < files.length; i++) {
+    const a = document.createElement("a"), url = URL.createObjectURL(files[i]); a.href = url; a.download = files[i].name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if (i < files.length - 1) await new Promise(f => setTimeout(f, 400));
+  }
+  toast("Scaricato: lo trovi in galleria, nella cartella Download.");
+}
 async function salvaFoto(files) {
   if (!files || !files.length) { toast("La foto non è ancora su questo telefono: riprova tra un momento.", true); return; }
+  if (android()) return scaricaInGalleria(files);
   if (navigator.canShare && navigator.canShare({ files })) {
     try { await navigator.share({ files }); return; }
     catch (e) { if (e && e.name === "AbortError") return; if (e && e.name === "NotAllowedError") { toast("Tocca di nuovo «Salva».", true); return; } }
@@ -238,6 +315,7 @@ function apriGalleria(v, ids, primo) {
 }
 function apriDettaglio(id) {
   const v = D.ricordi().find(x => x.id === id); if (!v) return;
+  if (window.DiarioFeed) DiarioFeed.ricomincia();
   chiudiTutte(true);
   let corpo = `<section class="hero"><div class="kk"><span>${v.citazione ? "Dai libri" : "Ricordo"}</span><span>${v.deleted ? "eliminato" : "versione " + v.version}</span></div><h1 class="t-ric">${v.citazione ? "Citazione" : esc(titoloRicordo(v))}</h1></section>`;
   if (v.citazione) corpo += `<p class="testo-r cit-t">${esc(v.text)}</p>${v.autore ? `<p class="aut">— ${esc(v.autore)}</p>` : ""}`;
@@ -277,17 +355,7 @@ function apriDettaglio(id) {
     });
     el.addEventListener("click", async e => {
       const bc = e.target.closest("[data-az^=comm-]");
-      if (bc) {
-        if (bc.disabled) return; bc.disabled = true;
-        try {
-          if (bc.dataset.az === "comm-invia") {
-            const text = $("[data-comm-t]", el).value.trim(); if (!text) { toast("Scrivi prima il commento.", true); bc.disabled = false; return; }
-            await cambiaCommenti(el, id, l => l.concat([{ id: D.uuid(), by: chi() || M.IDS[0], at: Date.now(), text }]), "Commento aggiunto");
-          } else if (window.confirm("Eliminare questo commento?")) await cambiaCommenti(el, id, l => l.map(c => c.id === bc.dataset.id ? { id: c.id, by: c.by, at: c.at, text: "", del: true } : c), "Commento eliminato");
-          else bc.disabled = false;
-        } catch (err) { toast(err.message || "Non riesco a salvare il commento.", true); bc.disabled = false; }
-        return;
-      }
+      if (bc) { await azioneCommento(el, id, bc); return; }
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
       try {
         if (az === "foto-grande") apriGalleria(v, fl.map(x => x.id), b.dataset.id);
@@ -408,6 +476,7 @@ async function caricaVideo(el, x) {
 }
 async function scaricaVideo(rec) {
   const est = VID ? VID.estensione(rec.mime) : "mp4", file = new File([rec.buf], "Video ricordo." + est, { type: rec.mime || "video/mp4" });
+  if (android()) { await scaricaInGalleria([file]); return "scaricato"; }
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return "ok"; } catch (e) { if (e && e.name === "AbortError") return "annullato"; } }
   const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return "scaricato";
 }
@@ -569,7 +638,7 @@ function costruisci(el, tzMin, st) {
   /* luogo: se l'hai scelto tu, vale la tua scelta («none» = nessun luogo); se non l'hai toccato, in un ricordo nuovo vale quello proposto, in uno vecchio resta com'era */
   const sl = $("[data-f=luogo]", el); let luogo;
   if (sl) { if (el._luogoTocco) luogo = sl.value || "none"; else if (!vec) luogo = sl.value || undefined; else luogo = vec.luogo; } else luogo = vec ? vec.luogo : undefined;
-  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, when, tzMin, pos: posDi(el, st), luogo }) }; }
+  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, ordine: el._al.map(x => x.id), when, tzMin, pos: posDi(el, st), luogo }) }; }
   catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message }; throw e; }
 }
 /* v183 · in un ricordo nuovo, data, ora e posizione scritte nella foto valgono piu' di «adesso» e del GPS del telefono.
@@ -630,10 +699,10 @@ function disegnaLista(el) {
   const box = $("[data-al-lista]", el), n = el._al.length;
   box.innerHTML = el._al.map((x, i) => {
     const lead = x.thumb ? `<span class="mini"><img src="${esc(x.thumb)}" alt=""></span>` : x.thumbId ? `<span class="mini"><img data-foto="${esc(x.thumbId)}" data-mini alt=""></span>` : `<span class="ic">${ic("messaggio")}</span>`;
-    return `<div class="al-r">${lead}<div class="m"><b>${esc(x.sfera ? "Foto 360°" : titoloTipo(x.k))}</b><span class="sec">${x.info}</span></div><button type="button" class="btn t" data-az="al-togli" data-i="${i}" aria-label="Togli ${esc(x.sfera ? "Foto 360°" : titoloTipo(x.k))} ${i + 1}">Togli</button></div>`;
+    return `<div class="al-r">${lead}<div class="m"><b>${esc(x.sfera ? "Foto 360°" : titoloTipo(x.k))}</b><span class="sec">${x.info}</span>${x.sfera && x.scheda ? `<span class="al-fmt" role="group" aria-label="Formato nel feed"><button type="button" data-az="al-fmt" data-i="${i}" data-o="0" aria-pressed="${!x.scheda.oriz}">Verticale</button><button type="button" data-az="al-fmt" data-i="${i}" data-o="1" aria-pressed="${!!x.scheda.oriz}">Orizzontale</button></span>` : ""}</div>${n > 1 ? `<span class="al-ord"><button type="button" data-az="al-su" data-i="${i}" aria-label="Sposta prima l’elemento ${i + 1}"${i ? "" : " disabled"}>↑</button><button type="button" data-az="al-giu" data-i="${i}" aria-label="Sposta dopo l’elemento ${i + 1}"${i < n - 1 ? "" : " disabled"}>↓</button></span>` : ""}<button type="button" class="btn t" data-az="al-togli" data-i="${i}" aria-label="Togli ${esc(x.sfera ? "Foto 360°" : titoloTipo(x.k))} ${i + 1}">Togli</button></div>`;
   }).join("");
   caricaMiniature(box);
-  $("[data-al-n]", el).textContent = n ? `${n} ${n === 1 ? "allegato" : "allegati"}. Puoi aggiungerne altri.` : "Facoltativi: aggiungine quanti ne vuoi.";
+  $("[data-al-n]", el).textContent = n ? `${n} ${n === 1 ? "allegato" : "allegati"}. Puoi aggiungerne altri${n > 1 ? " e cambiare l’ordine con le frecce" : ""}.` : "Facoltativi: aggiungine quanti ne vuoi.";
 }
 function aggiornaForm(el) {
   const vec = el._vec, r = costruisci(el, el._tz, el._st), cambiato = !vec || (r.mem && M.descriviModificaRicordo(vec, r.mem).length > 0);
@@ -859,6 +928,8 @@ function paginaRicordo(vec) {
       const az = b.dataset.az;
       if (az === "salva") await salva(el);
       else if (az === "nuovo-media") paginaMedia(el, b.dataset.k);
+      else if (az === "al-fmt") { const x = el._al[+b.dataset.i]; if (!x || !x.scheda) return; x.scheda = Object.assign({}, x.scheda, { oriz: b.dataset.o === "1" }); disegnaLista(el); aggiorna(el); }
+      else if (az === "al-su" || az === "al-giu") { const i = +b.dataset.i, j = az === "al-su" ? i - 1 : i + 1; if (!el._al[i] || !el._al[j]) return; [el._al[i], el._al[j]] = [el._al[j], el._al[i]]; disegnaLista(el); aggiorna(el); }
       else if (az === "al-togli") { const i = +b.dataset.i, x = el._al[i]; if (!x) return; el._al.splice(i, 1); daFoto(el); disegnaLista(el); aggiorna(el); toast(x.k === "foto" ? "Foto tolta dal ricordo." : `${titoloTipo(x.k)} tolto dal ricordo.`); }
     });
   });
