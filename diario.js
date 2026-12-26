@@ -109,13 +109,15 @@ function render() {
     const firma = feed ? JSON.stringify([S.eliminati, rs.map(r => [r.id, r.version, r.updatedAt, M.commentiDi(r).length])]) : "";
     if (feed && firma === ULT.firma && $(".fd", root) && !$(".fd .manca", root)) return;   // niente di nuovo: non si ridisegna, cosi' il video che stai guardando va avanti
     ULT.firma = firma;
-    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona) : corpo;
+    if (window.DiarioFeed) DiarioFeed.smonta();
+    root.classList.toggle("nel-feed", feed);
+    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) }))) : corpo;
     const mappa = feed ? "" : mappaHtml(attivi, n);
     root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span><span class="vc"></span></div>
       ${scelta}${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
-      <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo">${ic("piu")}Nuovo ricordo</button></div>`;
+      <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo" aria-label="Nuovo ricordo">${ic("piu")}<span>Nuovo ricordo</span></button></div>`;
     caricaMiniature(root); misuraTop(); applicaSel(false);
-    const fd = $(".fd", root); if (fd) DiarioFeed.monta(fd, apriDettaglio, salvaDaFeed);
+    const fd = $(".fd", root); if (fd) DiarioFeed.monta(fd, apriDettaglio);
     const md = $("[data-mappa]", root); if (md && window.MappaDiario) MappaDiario.monta(md, INFO.punti);
     if (feed) return;
     const nEl = $(".dmap-num b", root), prec = ULT.n; ULT.n = n;
@@ -218,14 +220,6 @@ async function salvaFoto(files) {
     catch (e) { if (e && e.name === "AbortError") return; if (e && e.name === "NotAllowedError") { toast("Tocca di nuovo «Salva».", true); return; } }
   }
   for (const f of files) { const a = document.createElement("a"), url = URL.createObjectURL(f); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
-}
-/* dal feed: il primo tocco prepara le foto, Safari vuole poi un tocco per condividerle */
-let PRONTE = null;
-async function salvaDaFeed(id) {
-  if (PRONTE && PRONTE.id === id) return salvaFoto(PRONTE.el._file);
-  const v = D.ricordi().find(x => x.id === id); if (!v) return;
-  const el = {}; await preparaFoto(el, M.allegatiDi(v).filter(x => x.k === "foto").map(x => x.id), v); PRONTE = { id, el };
-  await salvaFoto(el._file);
 }
 /* galleria a tutto schermo: si sfoglia col dito */
 function apriGalleria(v, ids, primo) {
