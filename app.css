@@ -2478,3 +2478,15 @@ p,li,.nota{text-wrap:pretty}
 .fd-citta::before{flex:none}
 .fd-citta b{flex:none}
 .fd-citta span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500;margin-left:-3px}
+.fd-did h3{white-space:normal}
+.fd-riga{display:flex;align-items:baseline;gap:8px;min-width:0}
+.fd-riga p{flex:1;min-width:0}
+.fd-riga .fd-altro,.fd-tutto .fd-altro{flex:none;border:0;background:none;padding:6px 0;margin:-6px 0;font-weight:700;font-size:var(--t-sec);color:inherit;pointer-events:auto;text-decoration:underline;text-underline-offset:3px}
+.fd-tutto{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .32s var(--ease),opacity .2s var(--ease),visibility .32s}
+.fd-tutto>div{min-height:0;overflow:hidden}
+.fd-tc{margin:0 var(--m);padding:16px 0 20px;border-bottom:1px solid var(--line)}
+.fd-tutto p{margin:0 0 10px;font-size:var(--t-body);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.fd-tutto .fd-altro{margin:0;color:var(--sec)}
+.fd-p.aperto .fd-tutto{grid-template-rows:1fr;opacity:1;visibility:visible}
+.fd-riga{max-height:44px;transition:max-height .32s var(--ease),opacity .2s var(--ease),visibility .32s}
+.fd-p.aperto .fd-riga{max-height:0;opacity:0;visibility:hidden;overflow:hidden}

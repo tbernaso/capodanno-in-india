@@ -5,7 +5,7 @@ const M = window.Motore, D = window.Dati, K = window.UIKit;
 if (!K) return;
 const { esc, ic, stileCol } = K;
 const MAX = 140, stato = new Map(), aperti = new Set();   // foto sfogliata e testi aperti: restano quando la pagina si ridisegna
-let oss = null, ossVivi = null, ossAudio = null, indirizzi = [], vivi = new Map();
+let oss = null, ossVivi = null, ossAudio = null, ossRighe = null, indirizzi = [], vivi = new Map();
 
 /* v191 · audio: la forma d'onda vera a sinistra e un triangolo per ascoltare. Il suono si prepara quando il post si avvicina, cosi' al tocco parte subito (l'iPhone lo pretende). */
 const NB = 36, suoni = new Map();   // id -> { url, onda, dur }
@@ -77,10 +77,11 @@ function post(r, col, posto) {
   const au = M.allegatiDi(r).filter(x => x.k === "audio");
   /* con foto o video il testo sta sopra, in basso, su una riga: il flusso non si interrompe. Il tocco apre il ricordo. Senza immagini resta testo normale. */
   const conMedia = M.allegatiDi(r).some(x => x.k === "foto" || x.k === "video" || x.k === "modello"), a = String(r.text || "").trim();
-  const tg = targa(r, posto), suono = au.map(playerHtml).join(""), did = conMedia && (tg || r.title || a || suono) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}${suono}</div>` : "";
+  const tg = targa(r, posto), suono = au.map(playerHtml).join(""), did = conMedia && (tg || r.title || a || suono) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<div class="fd-riga"><p>${esc(a)}</p><button type="button" class="fd-altro" data-fd="leggi" hidden>altro</button></div>` : ""}${suono}</div>` : "";
+  const tutto = conMedia && a ? `<div class="fd-tutto"><div><div class="fd-tc"><p>${esc(a)}</p><button type="button" class="fd-altro" data-fd="meno">meno</button></div></div></div>` : "";   // v192: il testo lungo si legge qui, sotto la foto, senza aprire il ricordo
   const corpo = r.citazione ? `<div data-fd="apri"><p class="fd-cit">${esc(r.text)}</p>${r.autore ? `<p class="fd-aut">— ${esc(r.autore)}</p>` : ""}</div>`
-    : `${media(r, did)}${conMedia ? "" : `<div class="fd-solo" data-fd="apri">${tg}${testo(r)}${suono}</div>`}`;
-  return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}" style="${stileCol(col)}" data-post="${esc(r.id)}">${corpo}</article>`;
+    : `${media(r, did)}${tutto}${conMedia ? "" : `<div class="fd-solo" data-fd="apri">${tg}${testo(r)}${suono}</div>`}`;
+  return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}${conMedia && aperti.has(r.id) ? " aperto" : ""}" style="${stileCol(col)}" data-post="${esc(r.id)}">${corpo}</article>`;
 }
 function html(gruppi, colore, luogo) { return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos), luogo && luogo(r))).join("")).join("")}</div>`; }
 /* sfere e modelli 3D sono pesanti: si accendono solo quando sono a schermo e si spengono appena escono */
@@ -127,7 +128,7 @@ function muto(s, v) { v.muted = true; const et = s.querySelector(".fd-bdg"); if 
 function ferma(s) { s.dataset.vis = ""; const v = s.querySelector("video"); if (v) { v.pause(); muto(s, v); } }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.querySelectorAll('.fd [data-video][data-vis="1"]').forEach(suona); });
 function smonta() {
-  if (oss) oss.disconnect(); if (ossVivi) ossVivi.disconnect(); if (ossAudio) ossAudio.disconnect();
+  if (oss) oss.disconnect(); if (ossVivi) ossVivi.disconnect(); if (ossAudio) ossAudio.disconnect(); if (ossRighe) ossRighe.disconnect();
   zittisci(); inAscolto = null; if (lettore) lettore.removeAttribute("src"); suoni.forEach(s => URL.revokeObjectURL(s.url)); suoni.clear();
   [...vivi.keys()].forEach(spegni);
   indirizzi.forEach(u => URL.revokeObjectURL(u)); indirizzi = [];
@@ -147,6 +148,10 @@ function monta(box, apri) {
     const i0 = stato.get(id) || 0; if (i0) { car.scrollLeft = i0 * car.clientWidth; segna(i0); }
     car.addEventListener("scroll", () => { const i = Math.round(car.scrollLeft / (car.clientWidth || 1)); stato.set(id, i); segna(i); }, { passive: true });
   });
+  /* «altro» compare solo se la riga sulla foto e' davvero tagliata (o va a capo): allora anche il testo si tocca per leggerlo */
+  if (ossRighe) ossRighe.disconnect();
+  ossRighe = new ResizeObserver(voci => voci.forEach(v => { const p = v.target, b = p.nextElementSibling; if (!p.clientWidth) return; const si = p.scrollWidth > p.clientWidth + 1 || p.textContent.includes("\n"); b.hidden = !si; if (si) p.dataset.fd = "leggi"; else delete p.dataset.fd; }));
+  box.querySelectorAll(".fd-riga p").forEach(p => ossRighe.observe(p));
   /* tenendo premuto un contenuto (foto, video, 360°, 3D, testo) si apre il ricordo: si apre al rilascio, cosi' il dito non tocca niente nella pagina nuova */
   let pr = null, mangia = 0;
   const molla = () => { if (pr) { clearTimeout(pr.t); pr.el.classList.remove("premuto"); pr = null; } };
@@ -165,6 +170,7 @@ function monta(box, apri) {
     const id = p.dataset.post, az = b.dataset.fd;
     if (az === "apri") { zittisci(); apri(id); }
     else if (az === "vai") { const c = p.querySelector("[data-fd-car]"); c.scrollTo({ left: +b.dataset.i * c.clientWidth, behavior: "smooth" }); }
+    else if (az === "leggi" || az === "meno") { const si = az === "leggi"; aperti[si ? "add" : "delete"](id); p.classList.toggle("aperto", si); }
     else if (az === "altro") { aperti.add(id); const r = D.ricordi().find(x => x.id === id); if (r) b.parentNode.textContent = String(r.text).trim(); }
     else if (az === "suono") {
       const v = b.querySelector("video"); if (!v) { suona(b); return; }
