@@ -2434,3 +2434,32 @@ p,li,.nota{text-wrap:pretty}
 /* v187 · la mappa del Diario: il disegno del Piano da lontano, le strade vere da vicino */
 .md-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .md-tl img{filter:grayscale(1) sepia(.22) contrast(.92) brightness(1.02)}
+/* v188 · il feed e' la pagina principale: tasto per cambiare vista e colori delle citta' */
+.dv{display:inline-flex;align-items:center;gap:6px;min-height:var(--h-tap);padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:var(--t-sec);font-weight:700}
+.dv .i{width:20px;height:20px}
+.fd{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fd img{-webkit-user-drag:none;-webkit-touch-callout:none}
+.fd-p{transition:scale .18s var(--ease)}
+.fd-p.premuto{scale:.97}
+/* impaginazione da rivista: niente riempimenti, il colore della citta' e' solo un punto accanto al nome */
+.fd-p{margin:0 0 4px}
+.fd-citta{display:flex;align-items:center;gap:8px;align-self:flex-start;margin:0 0 8px;font-size:var(--t-note);font-weight:700;letter-spacing:.02em;pointer-events:auto}
+.fd-citta::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cc)}
+.fd-did{display:flex;flex-direction:column;padding-top:72px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.18) 35%,rgba(0,0,0,.66))}
+.fd-md.piu .fd-did{padding-bottom:34px}
+.fd-did h3,.fd-did p{max-width:100%}
+.fd-did h3{letter-spacing:-.01em}
+.fd-did p{opacity:.88}
+.fd-did .fd-citta::before{box-shadow:0 0 0 1.5px #fff}
+.fd-solo,.fd-p.cit>div:first-child{display:flex;flex-direction:column;margin:0 var(--m);padding:36px 0;border-bottom:1px solid var(--line)}
+.fd-solo .fd-tit,.fd-solo .fd-t,.fd-p.cit .fd-cit,.fd-p.cit .fd-aut{margin-left:0;margin-right:0}
+.fd-solo .fd-t{font-size:24px;line-height:1.35;letter-spacing:-.015em}
+.fd-p.cit .fd-cit{margin-top:0;font-family:ui-serif,"New York",Georgia,serif;font-size:27px;line-height:1.35;letter-spacing:-.01em}
+.fd-p.cit .fd-aut{margin-top:16px;text-align:left;font-size:var(--t-sec);color:var(--sec)}
+.fd-n,.fd-bdg,.fd-apri{background:rgba(18,18,18,.42);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.fd-n,.fd-bdg{top:12px;font-weight:400;letter-spacing:.02em}
+.fd-pt button::before{width:6px;height:6px;box-shadow:none}
+.fd-play,.fd-s.fermo::after{background:rgba(18,18,18,.42);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sp.nel-feed .dv{border:1px solid var(--line);font-weight:400}
+.sp.nel-feed .barra-btn{transition:translate .25s var(--ease),opacity .2s}
+.sp.nel-feed.giu .barra-btn{translate:0 24px;opacity:0;visibility:hidden}

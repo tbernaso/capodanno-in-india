@@ -3,7 +3,7 @@
 "use strict";
 const M = window.Motore, D = window.Dati, K = window.UIKit;
 if (!K) return;
-const { esc, ic } = K;
+const { esc, ic, stileCol } = K;
 const MAX = 140, stato = new Map(), aperti = new Set();   // foto sfogliata e testi aperti: restano quando la pagina si ridisegna
 let oss = null, ossVivi = null, indirizzi = [], vivi = new Map();
 
@@ -27,16 +27,18 @@ function media(r, didascalia) {
   const n = el.length;
   return `<div class="fd-md${n > 1 ? " piu" : ""}" style="aspect-ratio:${rap.toFixed(4)}"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${didascalia}${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}</div>`;
 }
-function post(r) {
+/* il colore e il nome della citta', gli stessi della mappa e dell'elenco */
+const targa = r => { const c = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null; return c ? `<span class="fd-citta">${esc(c)}</span>` : ""; };
+function post(r, col) {
   const au = M.allegatiDi(r).filter(x => x.k === "audio");
   /* con foto o video il testo sta sopra, in basso, su una riga: il flusso non si interrompe. Il tocco apre il ricordo. Senza immagini resta testo normale. */
   const conMedia = M.allegatiDi(r).some(x => x.k === "foto" || x.k === "video" || x.k === "modello"), a = String(r.text || "").trim();
-  const did = conMedia && (r.title || a) ? `<div class="fd-did" data-fd="apri">${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}</div>` : "";
+  const tg = targa(r), did = conMedia && (tg || r.title || a) ? `<div class="fd-did" data-fd="apri">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<p>${esc(a.slice(0, 200))}</p>` : ""}</div>` : "";
   const corpo = r.citazione ? `<div data-fd="apri"><p class="fd-cit">${esc(r.text)}</p>${r.autore ? `<p class="fd-aut">— ${esc(r.autore)}</p>` : ""}</div>`
-    : `${media(r, did)}${conMedia ? "" : `<div data-fd="apri">${testo(r)}</div>`}${au.map(x => `<div class="fd-au"><button type="button" class="btn s" data-fd="audio" data-a="${esc(x.id)}">▶ Ascolta l’audio · ${esc(M.fmtDurata(x.dur))}</button></div>`).join("")}`;
-  return `<article class="fd-p${r.deleted ? " elim" : ""}" data-post="${esc(r.id)}">${corpo}</article>`;
+    : `${media(r, did)}${conMedia ? "" : `<div class="fd-solo" data-fd="apri">${tg}${testo(r)}</div>`}${au.map(x => `<div class="fd-au"><button type="button" class="btn s" data-fd="audio" data-a="${esc(x.id)}">▶ Ascolta l’audio · ${esc(M.fmtDurata(x.dur))}</button></div>`).join("")}`;
+  return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}" style="${stileCol(col)}" data-post="${esc(r.id)}">${corpo}</article>`;
 }
-function html(gruppi) { return `<div class="fd">${gruppi.map(g => g.items.map(post).join("")).join("")}</div>`; }
+function html(gruppi, colore) { return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos))).join("")).join("")}</div>`; }
 /* sfere e modelli 3D sono pesanti: si accendono solo quando sono a schermo e si spengono appena escono */
 function spegni(s) {
   const v = vivi.get(s); if (!v) return; vivi.delete(s); s.classList.remove("on");
@@ -98,6 +100,18 @@ function monta(box, apri) {
     const i0 = stato.get(id) || 0; if (i0) { car.scrollLeft = i0 * car.clientWidth; segna(i0); }
     car.addEventListener("scroll", () => { const i = Math.round(car.scrollLeft / (car.clientWidth || 1)); stato.set(id, i); segna(i); }, { passive: true });
   });
+  /* tenendo premuto un contenuto (foto, video, 360°, 3D, testo) si apre il ricordo: si apre al rilascio, cosi' il dito non tocca niente nella pagina nuova */
+  let pr = null, mangia = 0;
+  const molla = () => { if (pr) { clearTimeout(pr.t); pr.el.classList.remove("premuto"); pr = null; } };
+  box.addEventListener("pointerdown", e => {
+    molla(); const p = e.target.closest("[data-post]"); if (!p || e.target.closest("button, audio") || !e.isPrimary) return;
+    const q = { id: p.dataset.post, el: p, x: e.clientX, y: e.clientY, lungo: false }; q.t = setTimeout(() => { q.lungo = true; p.classList.add("premuto"); }, 450); pr = q;
+  }, true);
+  box.addEventListener("pointermove", e => { if (pr && e.isPrimary && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 10) molla(); }, true);
+  box.addEventListener("pointerup", () => { const q = pr; molla(); if (q && q.lungo) { mangia = Date.now(); setTimeout(() => apri(q.id), 40); } }, true);
+  box.addEventListener("pointercancel", molla, true);
+  box.addEventListener("contextmenu", e => e.preventDefault());
+  box.addEventListener("click", e => { if (Date.now() - mangia < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
   box.addEventListener("click", async e => {
     const b = e.target.closest("[data-fd]"), p = e.target.closest("[data-post]"); if (!p) return;
     e.stopPropagation(); if (!b) return;

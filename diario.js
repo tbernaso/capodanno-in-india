@@ -14,8 +14,8 @@ const cfg = { maxReg: 600, bitrate: 64000, maxBytes: 12 * 1024 * 1024 };   // 10
 const MIMES = ["audio/mp4", "audio/aac", "audio/webm;codecs=opus", "audio/webm"];
 function mimeScelto() { try { return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "") : ""; } catch { return ""; } }
 const kb = n => Math.max(1, Math.round(n / 1024));
-const S = { eliminati: false, sel: null, feed: false }, ULT = {};
-try { S.feed = localStorage.getItem("diario-vista") === "feed"; } catch {}   // la vista di prova si ricorda solo su questo telefono
+const S = { eliminati: false, sel: null, feed: true }, ULT = {};
+try { S.feed = localStorage.getItem("diario-vista2") !== "lista"; } catch {}   // il feed e' la pagina principale; la scelta si ricorda su questo telefono
 document.addEventListener("sezione", e => { if (e.detail === "diario") misuraTop(); if (e.detail === "diario" && ULT.n !== undefined) conta($(".dmap-num b", root), 0, ULT.n, String, 900, "diario-ent"); });
 const titoloRicordo = r => r.title || `${M.fmtGiorno(M.giornoChiave(r.when, r.tzMin))}, ${M.fmtOra(r.when, r.tzMin)}`;
 
@@ -95,6 +95,9 @@ function applicaSel(scorri) {
   }
 }
 window.addEventListener("resize", misuraTop);
+/* nel feed il «+» si fa da parte mentre scorri in giu', per non coprire i testi, e torna appena risali */
+let yPrima = 0;
+window.addEventListener("scroll", () => { const y = window.scrollY; if (root && Math.abs(y - yPrima) > 6) { root.classList.toggle("giu", y > yPrima && y > 40); yPrima = y; } }, { passive: true });
 document.addEventListener("luoghi", () => { if (root && S.sel) { const inf = $("[data-dinfo]", root); if (inf) inf.textContent = testoInfo(); } });   // il nome del posto e' arrivato: aggiorna la riga sotto la mappa
 
 function render() {
@@ -105,16 +108,16 @@ function render() {
     let corpo = "";
     if (!rs.length) corpo = `<div class="vuoto"><p>Nessun ricordo ancora. Scrivi, registra o scatta il primo.</p></div>`;
     else for (const g of gruppi) corpo += `<h2 class="gh"><span>${esc(M.fmtGiorno(g.key))}</span><span class="sec">${g.items.length} ${g.items.length === 1 ? "ricordo" : "ricordi"}</span></h2><div class="lista">${g.items.map(r => riga(r)).join("")}</div>`;
-    const feed = S.feed && !!window.DiarioFeed, scelta = window.DiarioFeed ? `<div class="dvista" role="group" aria-label="Vista del diario"><button type="button" data-az="vista" data-v="" aria-pressed="${!feed}">Elenco e mappa</button><button type="button" data-az="vista" data-v="feed" aria-pressed="${feed}">Feed <small>prova</small></button></div>` : "";
+    const feed = S.feed && !!window.DiarioFeed, scelta = window.DiarioFeed ? `<button type="button" class="dv" data-az="vista" data-v="${feed ? "lista" : "feed"}" aria-label="${feed ? "Passa a elenco e mappa" : "Passa al feed"}">${ic(feed ? "posizione" : "immagine")}${feed ? "Mappa" : "Feed"}</button>` : `<span class="vc"></span>`;
     const firma = feed ? JSON.stringify([S.eliminati, rs.map(r => [r.id, r.version, r.updatedAt, M.commentiDi(r).length])]) : "";
     if (feed && firma === ULT.firma && $(".fd", root) && !$(".fd .manca", root)) return;   // niente di nuovo: non si ridisegna, cosi' il video che stai guardando va avanti
     ULT.firma = firma;
     if (window.DiarioFeed) DiarioFeed.smonta();
     root.classList.toggle("nel-feed", feed);
-    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) }))) : corpo;
+    if (feed) corpo = rs.length ? DiarioFeed.html([...gruppi].sort((a, b) => b.key.localeCompare(a.key)).map(g => ({ key: g.key, items: [...g.items].sort((a, b) => b.when - a.when) })), colZona) : corpo;
     const mappa = feed ? "" : mappaHtml(attivi, n);
-    root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span><span class="vc"></span></div>
-      ${scelta}${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
+    root.innerHTML = `<div class="top"><span class="marchio"><span>Diario</span></span>${scelta}</div>
+      ${mappa}${corpo}${nDel ? `<button type="button" class="btn t piu-b" data-az="eliminati">${S.eliminati ? "Nascondi" : "Mostra"} i ricordi eliminati (${nDel})</button>` : ""}
       <div class="barra-btn"><button type="button" class="btn" data-az="nuovo-ricordo" aria-label="Nuovo ricordo">${ic("piu")}<span>Nuovo ricordo</span></button></div>`;
     caricaMiniature(root); misuraTop(); applicaSel(false);
     const fd = $(".fd", root); if (fd) DiarioFeed.monta(fd, apriDettaglio);
@@ -133,7 +136,7 @@ function mount(el) {
     const row = e.target.closest("[data-id]"); if (row && root.contains(row)) { apriDettaglio(row.dataset.id); return; }
     const b = e.target.closest("[data-az]"); if (!b || !root.contains(b)) return;
     if (b.dataset.az === "nuovo-ricordo") { if (window.Sync && Sync.ospite && Sync.ospite()) return; paginaRicordo(null); }
-    else if (b.dataset.az === "vista") { S.feed = b.dataset.v === "feed"; S.sel = null; try { localStorage.setItem("diario-vista", b.dataset.v); } catch {} render(); window.scrollTo(0, 0); }
+    else if (b.dataset.az === "vista") { S.feed = b.dataset.v === "feed"; S.sel = null; try { localStorage.setItem("diario-vista2", b.dataset.v); } catch {} render(); window.scrollTo(0, 0); }
     else if (b.dataset.az === "eliminati") { S.eliminati = !S.eliminati; render(); }
   });
   root.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-id]")) { e.preventDefault(); apriDettaglio(e.target.dataset.id); } });
