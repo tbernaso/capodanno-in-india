@@ -533,7 +533,7 @@ function gestisciPos(el, nuovo, st) {
   if (nuovo) {
     const lancia = forza => { statoPos(el, null, true); st.p = posizione({ forza }).then(p => { if (p) st.pos = p; statoPos(el, st.pos || null, false); return st.pos || null; }); };
     lancia(false); el._riprova = () => lancia(true);
-  } else $("[data-pos]", el).textContent = st.pos ? st.pos.fonte === "luogo" ? "Posizione del luogo (non quella del telefono)" : `Posizione salvata, precisione ±${Math.round(st.pos.acc)} m` : "Non c’è una posizione salvata.";
+  } else $("[data-pos]", el).textContent = st.pos ? st.pos.fonte === "luogo" ? "Posizione del luogo (non quella del telefono)" : st.pos.fonte === "foto" ? "Posizione presa dalla foto" : `Posizione salvata, precisione ±${Math.round(st.pos.acc)} m` : "Non c’è una posizione salvata.";
 }
 function clickComune(el, b) {
   const az = b.dataset.az;

@@ -328,7 +328,7 @@ async function sceltaSfera(el, file) {
   try {
     const o = await Foto.comprimi(file, { max: 4096, limite: 1.5 * 1024 * 1024 }), r = o.origW / o.origH;
     m.innerHTML = r < 1.9 ? `<p class="esito nt"><span>Questa foto non è larga il doppio dell’altezza, come dovrebbe essere una foto a 360°: la aggiungo lo stesso, ma potrebbe vedersi deformata.</span></p>` : "";
-    el._foto = { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes, sfera: true, era: file.size };
+    el._foto = { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes, sfera: true, era: file.size, meta: o.meta };
     disegnaFoto(el); aggiorna(el);
   } catch (e) { m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(e.message || "Non riesco a usare questa foto.")}</span></p>`; }
 }
@@ -338,9 +338,29 @@ async function sceltaFoto(el, file) {
   m.innerHTML = `<p class="esito nt"><span>Riduco la foto…</span></p>`;
   try {
     const o = await Foto.comprimi(file);
-    el._foto = { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes };
+    el._foto = { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes, meta: o.meta };
     m.innerHTML = ""; disegnaFoto(el); aggiorna(el);
   } catch (e) { m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(e.message || "Non riesco a usare questa foto.")}</span></p>`; }
+}
+
+/* v183 · piu' foto insieme: si riducono una alla volta ed entrano tutte nel ricordo; quelle che non si aprono vengono dette */
+async function sceltaPiuFoto(el, padre, files) {
+  if (el._fpend) return;
+  const m = $("[data-fmsg]", el), pronte = []; let no = 0; el._fpend = true; el._foto = null; disegnaFoto(el); aggiorna(el);
+  for (let i = 0; i < files.length; i++) {
+    if (!el.isConnected) return;                 // pagina chiusa a meta': non si aggiunge niente
+    m.innerHTML = `<p class="esito nt"><span>Riduco la foto ${i + 1} di ${files.length}…</span></p>`;
+    try {
+      const o = await Foto.comprimi(files[i]);
+      pronte.push(Object.assign({ existing: false, legacy: false }, voceDaSub({ _k: "f", _foto: { id: D.uuid(), data: o.data, thumb: o.thumb, w: o.w, h: o.h, bytes: o.bytes, meta: o.meta } })));
+    } catch (e) { console.log(e); no++; }
+  }
+  el._fpend = false;
+  if (!el.isConnected || !padre.isConnected) return;
+  const persa = no ? `${no} ${no === 1 ? "foto non si è aperta" : "foto non si sono aperte"}` : "";
+  if (!pronte.length) { m.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${persa}.</span></p>`; return; }
+  padre._al.push(...pronte); pulisci(el); chiudi(el); daFoto(padre); disegnaLista(padre); aggiorna(padre);
+  toast(`${pronte.length === 1 ? "1 foto aggiunta" : pronte.length + " foto aggiunte"}${persa ? "; " + persa : ""}.`, !!no);
 }
 
 /* ================= AUDIO (nel form) ================= */
@@ -523,8 +543,34 @@ function costruisci(el, tzMin, st) {
   /* luogo: se l'hai scelto tu, vale la tua scelta («none» = nessun luogo); se non l'hai toccato, in un ricordo nuovo vale quello proposto, in uno vecchio resta com'era */
   const sl = $("[data-f=luogo]", el); let luogo;
   if (sl) { if (el._luogoTocco) luogo = sl.value || "none"; else if (!vec) luogo = sl.value || undefined; else luogo = vec.luogo; } else luogo = vec ? vec.luogo : undefined;
-  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, when, tzMin, pos: st.pos || null, luogo }) }; }
+  try { return { mem: M.buildMemory({ id: el._id, title: s.title, text: s.text, photo, audio, model, video, media, when, tzMin, pos: posDi(el, st), luogo }) }; }
   catch (e) { if (e.name === "ErroreValidazione") return { errore: e.message }; throw e; }
+}
+/* v183 · in un ricordo nuovo, data, ora e posizione scritte nella foto valgono piu' di «adesso» e del GPS del telefono.
+   Foto scattata da piu' di un'ora e senza posizione: non si usa quella di adesso, che sarebbe un altro posto. */
+const posDi = (el, st) => el._daFoto && el._daFoto.pos !== undefined ? el._daFoto.pos : st.pos || null;
+function daFoto(el) {
+  if (el._vec) return;
+  const metas = el._al.filter(x => x.meta).map(x => x.meta), q = metas.find(m => m.quando), g = metas.find(m => m.lat != null), inp = $("[data-f=quando]", el);
+  let tzMin = el._tz0, quando = null;
+  if (q) { if (q.off != null) tzMin = q.off; quando = M.wallToMs(q.quando, tzMin); }
+  const d = q || g ? {} : null;
+  if (g) d.pos = { lat: g.lat, lon: g.lon, acc: null, ts: quando || Date.now(), fonte: "foto" };
+  else if (quando != null && Math.abs(Date.now() - quando) > 36e5) d.pos = null;
+  el._daFoto = d;
+  if (!el._quandoTocco) {
+    el._tz = tzMin; const ms = quando ?? el._ora;
+    inp.value = M.msToWall(ms, tzMin);
+    $("[data-g] .dato b", el).textContent = `${M.fmtGiornoBreve(M.giornoChiave(ms, tzMin))}, ${M.fmtOra(ms, tzMin)}`;
+    $("[data-w=quando] .req", el).textContent = `Data e ora (${M.fmtFuso(tzMin)})`;
+  }
+  posTesto(el); aggiornaLuogo(el);
+}
+function posTesto(el) {
+  const d = el._daFoto, t = $("[data-pos]", el); if (!t) return;
+  if (!d || d.pos === undefined) { if (el._posDaFoto) { statoPos(el, el._st.pos, false); el._posDaFoto = false; } return; }
+  el._posDaFoto = true; t.textContent = d.pos ? "Posizione presa dalla foto." : "La foto non ha la posizione: non uso quella di adesso."; t.dataset.stato = d.pos ? "ok" : "manca";
+  const b = $("[data-az=pos-riprova]", el); if (b) b.hidden = true;
 }
 function modificato(el) {
   if (!el._vec) return haContenuto(el);
@@ -537,8 +583,8 @@ function aggiornaLuogo(el) {
   const sel = $("[data-f=luogo]", el), nota = $("[data-luogo-n]", el); if (!sel || !nota) return;
   if (el._luogoTocco && document.activeElement === sel) return;      // non toccare il menu mentre lo stai usando
   const vec = el._vec, st = el._st, w = $("[data-f=quando]", el).value, when = vec && w === M.msToWall(vec.when, vec.tzMin) ? vec.when : M.wallToMs(w, el._tz);
-  const lista = M.luoghiPerPosizione({ pos: st.pos, when: Number.isFinite(when) ? when : Date.now(), tzMin: el._tz }, LUOGHI());
-  const conPos = !!(st.pos && st.pos.lat != null), vic = lista.filter(x => x.vicino), altri = lista.filter(x => !x.vicino);
+  const lista = M.luoghiPerPosizione({ pos: posDi(el, st), when: Number.isFinite(when) ? when : Date.now(), tzMin: el._tz }, LUOGHI());
+  const conPos = !!(posDi(el, st) && posDi(el, st).lat != null), vic = lista.filter(x => x.vicino), altri = lista.filter(x => !x.vicino);
   let voluto; if (el._luogoTocco) voluto = sel.value; else if (vec && vec.luogo) voluto = vec.luogo === "none" ? "" : vec.luogo; else voluto = vic.length ? vic[0].id : "";
   if (voluto && !lista.some(x => x.id === voluto)) voluto = "";
   const opt = x => `<option value="${esc(x.id)}"${x.id === voluto ? " selected" : ""}>${esc(x.nome)}${x.d != null ? " · " + fmtDist(x.d) : ""}</option>`, grp = (et, a) => a.length ? `<optgroup label="${esc(et)}">${a.map(opt).join("")}</optgroup>` : "";
@@ -576,8 +622,8 @@ async function salva(el) {
   const btn = $("[data-az=salva]", el); btn.disabled = true;
   try {
     const st = el._st, vec = el._vec, r = costruisci(el, el._tz, st); if (!r.mem) { aggiorna(el); return; }
-    if (!vec && !st.pos && !r.mem.citazione) { await Promise.race([st.p, sleep(2500)]); aggiornaLuogo(el); }
-    const mem = costruisci(el, el._tz, st).mem || r.mem; mem.pos = mem.citazione ? null : st.pos || null;
+    if (!vec && !st.pos && !el._daFoto && !r.mem.citazione) { await Promise.race([st.p, sleep(2500)]); aggiornaLuogo(el); }
+    const mem = costruisci(el, el._tz, st).mem || r.mem; mem.pos = mem.citazione ? null : posDi(el, st);
     if (!mem.media && vec && vec.media) mem.media = [];      // v181: tolto l'ultimo allegato: senza questa riga il salvataggio lo rimetteva
     const me = chi() || M.IDS[0], nuovi = [];
     for (const x of el._al.filter(y => !y.existing)) nuovi.push(x.k === "audio" ? { k: "audio", id: x.id, data: await x.blob.arrayBuffer(), mime: x.scheda.mime, dur: x.scheda.dur } : x.payload);
@@ -605,9 +651,9 @@ const APP_CTA = () => `<p class="nota nota-m">Prima crea il file con un’app, p
 const BLOCCHI = {
   f: () => `<div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mf-cam">${ic("camera")}Scatta</label><input class="sr" type="file" id="mf-cam" accept="image/*" capture="environment" data-fin>
-        <label class="btn s" for="mf-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="mf-gal" accept="image/*" data-fin></div>
+        <label class="btn s" for="mf-gal">${ic("immagine")}Dal rullino</label><input class="sr" type="file" id="mf-gal" accept="image/*" multiple data-fin></div>
       <div class="foto-az" data-fcambia hidden><label class="btn s" for="mf-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
-      <p class="nota nota-m">Ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div>`,
+      <p class="nota nota-m">Puoi sceglierne più di una insieme. Ogni foto è ridotta a 2000 px: pesa circa 200-500 KB.</p><div data-fmsg></div>`,
   p: () => `<div class="foto-box" data-fbox></div>
       <div class="foto-az" data-fscelte><label class="btn s" for="mp-gal">${ic("immagine")}Scegli la foto a 360° dal rullino</label><input class="sr" type="file" id="mp-gal" accept="image/*" data-pin></div>
       <div class="foto-az" data-fcambia hidden><label class="btn s" for="mp-gal">Cambia foto</label><button type="button" class="btn t" data-az="foto-togli">Togli foto</button></div>
@@ -641,14 +687,14 @@ function aggiornaSub(el) {
 }
 function voceDaSub(el, id) {
   const k = el._k, f = el._foto, a = el._a, v = el._vid, m = el._mod;
-  if (k === "f" || k === "p") return { k: "foto", sfera: k === "p", id: f.id, thumb: f.thumb || f.data, info: `${f.w} × ${f.h} px · ${kb(f.bytes)} KB`, scheda: Object.assign({ k: "foto", id: f.id, w: f.w, h: f.h, bytes: f.bytes }, k === "p" ? { sfera: true } : {}), payload: { k: "foto", id: f.id, data: f.data, thumb: f.thumb, w: f.w, h: f.h } };
+  if (k === "f" || k === "p") return { k: "foto", meta: f.meta, sfera: k === "p", id: f.id, thumb: f.thumb || f.data, info: `${f.w} × ${f.h} px · ${kb(f.bytes)} KB`, scheda: Object.assign({ k: "foto", id: f.id, w: f.w, h: f.h, bytes: f.bytes }, k === "p" ? { sfera: true } : {}), payload: { k: "foto", id: f.id, data: f.data, thumb: f.thumb, w: f.w, h: f.h } };
   if (k === "a") return { k: "audio", id: a.id, blob: a.blob, thumb: null, info: `${M.fmtDurata(a.dur)} · ${kb(a.bytes)} KB`, scheda: { k: "audio", id: a.id, dur: a.dur, bytes: a.bytes, mime: a.mime } };
   if (k === "v") return { k: "video", id: v.id, thumb: v.prev.data, info: `${M.fmtDurata(v.dur)} · ${v.w} × ${v.h} px · ${pesoMB(v.bytes)}`, scheda: { k: "video", id: v.id, dur: v.dur, bytes: v.bytes, mime: v.mime, w: v.w, h: v.h, prev: { id: v.prevId, w: v.prev.w, h: v.prev.h, bytes: Math.round(v.prev.data.length * 0.75) } },
     payload: { k: "video", id: v.id, buf: v.buf, mime: v.mime, dur: v.dur, w: v.w, h: v.h, prev: { id: v.prevId, data: v.prev.data, thumb: v.prev.thumb, w: v.prev.w, h: v.prev.h } } };
   return { k: "modello", id: m.id, thumb: m.prev.data, info: `${esc(m.nome)}.${esc(m.tipo)} · ${pesoMB(m.bytes)}`, scheda: { k: "modello", id: m.id, tipo: m.tipo, nome: m.nome, bytes: m.bytes, prev: { id: m.prevId, w: m.prev.w, h: m.prev.h, bytes: Math.round(m.prev.data.length * 0.75) } },
     payload: { k: "modello", id: m.id, buf: m.buf, tipo: m.tipo, nome: m.nome, prev: { id: m.prevId, data: m.prev.data, w: m.prev.w, h: m.prev.h } } };
 }
-function haLavoroSub(el) { return prontoSub(el) || el._a.stato === "registra" || !!el._vpend || !!el._mpend || !!el._vsel; }
+function haLavoroSub(el) { return !!el._fpend || prontoSub(el) || el._a.stato === "registra" || !!el._vpend || !!el._mpend || !!el._vsel; }
 function paginaMedia(padre, k) {
   const tipo = TIPI.find(t => t[0] === k), nome1 = tipo[1];
   const html = `<div class="pg-head">${topBar("Aggiungi " + (k === "m" ? "un modello 3D" : k === "a" ? "un audio" : k === "v" ? "un video" : k === "p" ? "una foto a 360°" : "una foto"))}</div>
@@ -667,7 +713,7 @@ function paginaMedia(padre, k) {
     ({ f: disegnaFoto, p: disegnaFoto, a: disegnaAudio, v: disegnaVideo, m: disegnaModello })[k](el); aggiorna(el);      // solo il riquadro di questo media: gli altri non esistono in questa pagina
     el.addEventListener("change", async e => {
       const t = e.target;
-      if (t.matches("[data-fin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaFoto(el, f); }
+      if (t.matches("[data-fin]")) { const l = Array.from(t.files || []); t.value = ""; if (l.length > 1) await sceltaPiuFoto(el, padre, l); else await sceltaFoto(el, l[0]); }
       else if (t.matches("[data-pin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaSfera(el, f); }
       else if (t.matches("[data-vin]")) { const f = t.files && t.files[0]; t.value = ""; await sceltaVideo(el, f); }
       else if (t.matches("[data-vq]")) { el._vq = t.value; mostraSceltaVideo(el); }
@@ -678,7 +724,7 @@ function paginaMedia(padre, k) {
       if (az === "al-conferma") {
         if (!prontoSub(el) || !padre.isConnected) return;
         const x = voceDaSub(el); padre._al.push(Object.assign({ existing: false, legacy: false }, x)); pulisci(el); chiudi(el);
-        disegnaLista(padre); aggiorna(padre); toast(k === "f" || k === "p" ? "Foto aggiunta al ricordo." : `${nome1} aggiunto al ricordo.`);
+        daFoto(padre); disegnaLista(padre); aggiorna(padre); toast(k === "f" || k === "p" ? "Foto aggiunta al ricordo." : `${nome1} aggiunto al ricordo.`);
       }
       else if (az === "mod-togli") { el._mn = (el._mn || 0) + 1; el._mpend = false; el._mod = null; $("[data-mmsg]", el).innerHTML = ""; disegnaModello(el); aggiorna(el); }
       else if (az === "vid-usa") await usaVideo(el, b.dataset.modo);
@@ -719,15 +765,15 @@ function paginaRicordo(vec) {
   <div class="barra-btn"><p class="nota hint-b" data-hint role="status"></p><button type="button" class="btn" data-az="salva">Salva ricordo</button></div>`;
   const st = { pos: vec ? vec.pos : null, p: Promise.resolve(null) };
   apri(html, el => {
-    el._id = id; el._vec = vec || null; el._tz = tzMin; el._st = st; el._al = vec ? M.allegatiDi(vec).map(daScheda) : [];
+    el._id = id; el._vec = vec || null; el._tz = el._tz0 = tzMin; el._ora = ms; el._daFoto = null; el._st = st; el._al = vec ? M.allegatiDi(vec).map(daScheda) : [];
     el.addEventListener("click", e => {          // chiudere con qualcosa di non salvato: si chiede conferma (in fase di cattura, prima della chiusura vera)
       if (!e.target.closest("[data-az=indietro]")) return;
       if (modificato(el) && !window.confirm(vec ? "Chiudere senza salvare le modifiche?" : "Chiudere senza salvare il ricordo?")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
       pulisci(el);
     }, true);
     gestisciPos(el, !vec, st); disegnaLista(el); aggiornaLuogo(el); aggiorna(el);
-    if (!vec) st.p.then(() => { aggiornaLuogo(el); aggiorna(el); });
-    el.addEventListener("input", e => { if (e.target.matches("[data-f=quando]")) aggiornaLuogo(el); aggiorna(el); });
+    if (!vec) st.p.then(() => { posTesto(el); aggiornaLuogo(el); aggiorna(el); });
+    el.addEventListener("input", e => { if (e.target.matches("[data-f=quando]")) { el._quandoTocco = true; aggiornaLuogo(el); } aggiorna(el); });
     el.addEventListener("change", e => { if (e.target.matches("[data-f=citazione]")) { const si = e.target.checked; $(".forma", el).classList.toggle("citazione", si); $("[data-testo-et]", el).textContent = si ? "Citazione" : "Commento"; $(".pg-head .marchio span", el) && ($(".pg-head .marchio span", el).textContent = vec ? (si ? "Modifica citazione" : "Modifica ricordo") : (si ? "Nuova citazione" : "Nuovo ricordo")); aggiorna(el); } else if (e.target.matches("[data-f=luogo]")) { el._luogoTocco = true; aggiornaLuogo(el); aggiorna(el); } else if (e.target.matches("[data-f=quando]")) { aggiornaLuogo(el); aggiorna(el); } });
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-az]"); if (!b) return;
@@ -735,7 +781,7 @@ function paginaRicordo(vec) {
       const az = b.dataset.az;
       if (az === "salva") await salva(el);
       else if (az === "nuovo-media") paginaMedia(el, b.dataset.k);
-      else if (az === "al-togli") { const i = +b.dataset.i, x = el._al[i]; if (!x) return; el._al.splice(i, 1); disegnaLista(el); aggiorna(el); toast(x.k === "foto" ? "Foto tolta dal ricordo." : `${titoloTipo(x.k)} tolto dal ricordo.`); }
+      else if (az === "al-togli") { const i = +b.dataset.i, x = el._al[i]; if (!x) return; el._al.splice(i, 1); daFoto(el); disegnaLista(el); aggiorna(el); toast(x.k === "foto" ? "Foto tolta dal ricordo." : `${titoloTipo(x.k)} tolto dal ricordo.`); }
     });
   });
 }

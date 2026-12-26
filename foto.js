@@ -66,6 +66,31 @@
     }
     return new Blob(parti, { type: "image/jpeg" });
   }
+  /* v183 · data, ora e posizione scritte nella foto (EXIF). Vale per JPEG, HEIC (blocco "Exif") e RAW a intestazione TIFF. Se non ci sono: null. */
+  function leggiExif(u) {
+    const tiffA = i => (u[i] === 73 && u[i + 1] === 73 && u[i + 2] === 42 && u[i + 3] === 0) || (u[i] === 77 && u[i + 1] === 77 && u[i + 2] === 0 && u[i + 3] === 42);
+    let base = tiffA(0) ? 0 : -1;
+    for (let i = u.indexOf(69); base < 0 && i >= 0 && i < u.length - 14; i = u.indexOf(69, i + 1))
+      if (u[i + 1] === 120 && u[i + 2] === 105 && u[i + 3] === 102 && u[i + 4] === 0 && u[i + 5] === 0 && tiffA(i + 6)) base = i + 6;
+    if (base < 0) return null;
+    const r = { quando: null, off: null, lat: null, lon: null };
+    try {
+      const d = new DataView(u.buffer, u.byteOffset + base, u.byteLength - base), le = u[base] === 73;
+      const ifd = o => { const m = new Map(), n = d.getUint16(o, le); for (let k = 0; k < n && k < 500; k++) { const e = o + 2 + k * 12; m.set(d.getUint16(e, le), { t: d.getUint16(e + 2, le), n: d.getUint32(e + 4, le), e: e + 8 }); } return m; };
+      const testo = c => { if (!c || c.t !== 2 || c.n > 64) return ""; const o = c.n > 4 ? d.getUint32(c.e, le) : c.e; let s = ""; for (let k = 0; k < c.n; k++) { const x = d.getUint8(o + k); if (!x) break; s += String.fromCharCode(x); } return s; };
+      const gradi = c => { if (!c || c.t !== 5 || c.n !== 3) return null; const o = d.getUint32(c.e, le); let v = 0; for (let k = 0; k < 3; k++) { const den = d.getUint32(o + k * 8 + 4, le); if (!den) return null; v += d.getUint32(o + k * 8, le) / den / [1, 60, 3600][k]; } return v; };
+      const zero = ifd(d.getUint32(4, le)), sotto = tag => { const c = zero.get(tag); try { return c ? ifd(d.getUint32(c.e, le)) : new Map(); } catch (e) { return new Map(); } };
+      const ex = sotto(34665), gps = sotto(34853);
+      const q = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(testo(ex.get(36867)) || testo(ex.get(36868)));
+      if (q && +q[1] > 1990 && +q[2] >= 1 && +q[3] >= 1) r.quando = `${q[1]}-${q[2]}-${q[3]}T${q[4]}:${q[5]}`;
+      const z = /^([+-])(\d\d):(\d\d)/.exec(testo(ex.get(36881)) || testo(ex.get(36880)));
+      if (z) r.off = (z[1] === "-" ? -1 : 1) * (+z[2] * 60 + +z[3]);
+      const la = gradi(gps.get(2)), lo = gradi(gps.get(4));
+      if (la != null && lo != null && (la || lo) && la <= 90 && lo <= 180) { r.lat = +((testo(gps.get(1)) === "S" ? -la : la).toFixed(6)); r.lon = +((testo(gps.get(3)) === "W" ? -lo : lo).toFixed(6)); }
+    } catch (e) { /* intestazione rovinata: si tiene quello che si e' letto */ }
+    return r.quando || r.lat != null ? r : null;
+  }
+  async function metadati(file) { try { return leggiExif(new Uint8Array(await file.arrayBuffer())); } catch (e) { return null; } }
   async function apriFoto(file) {
     if (RAW.test(file.name || "") || /dng|raw/i.test(file.type || "")) {
       let j = null; try { j = await daRaw(file); } catch (e) { j = null; }
@@ -120,8 +145,8 @@
       }
       let thumb = null; try { thumb = quadrata(c, THUMB); } catch (e) { thumb = null; }   // se non riesce, la crea l'archivio piu' tardi
       c.width = 0; c.height = 0;   // libera la memoria (su iPhone i canvas grandi pesano)
-      return { data, w, h, bytes: byteDi(data), q, origW: im.w, origH: im.h, thumb };
+      return { data, w, h, bytes: byteDi(data), q, origW: im.w, origH: im.h, thumb, meta: await metadati(file) };
     } finally { im.chiudi(); }
   }
-  root.Foto = { comprimi, miniaturaDa, MAX, THUMB, LIMITE, PREFIX, byteDi, ErroreFoto };
+  root.Foto = { comprimi, metadati, leggiExif, miniaturaDa, MAX, THUMB, LIMITE, PREFIX, byteDi, ErroreFoto };
 })(typeof window !== "undefined" ? window : globalThis);
