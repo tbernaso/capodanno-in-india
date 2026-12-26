@@ -115,15 +115,22 @@ async function apri(host, src, opz) {
   /* gesti: un dito = girarsi, due dita = zoom, rotella = zoom, frecce = girarsi */
   const dita = new Map(); let vy = 0, vp = 0, tAnim = 0, ultimo = 0, distPrima = 0, off = { y: 0, p: 0 }, giro = null;
   const alt = () => host.clientHeight || 1;
+  const soloX = !!opz.soloOrizzontale; let asse = "", x0 = 0, y0 = 0;   // nel feed: un dito in verticale scorre la pagina e la foto resta ferma
   const gira = (dy, dp) => { st.yaw += dy; st.pitch += dp; if (giro) { off.y += dy; off.p += dp; } limita(); richiedi(); };
-  host.addEventListener("pointerdown", e => { tocca(); dita.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { host.setPointerCapture(e.pointerId); } catch {} vy = vp = 0; root.cancelAnimationFrame(tAnim); ultimo = e.timeStamp; if (dita.size === 2) { const [p, q] = [...dita.values()]; distPrima = Math.hypot(p.x - q.x, p.y - q.y); } });
+  host.addEventListener("pointerdown", e => { tocca(); dita.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { host.setPointerCapture(e.pointerId); } catch {} vy = vp = 0; root.cancelAnimationFrame(tAnim); ultimo = e.timeStamp; asse = ""; x0 = e.clientX; y0 = e.clientY; if (dita.size === 2) { const [p, q] = [...dita.values()]; distPrima = Math.hypot(p.x - q.x, p.y - q.y); } });
   host.addEventListener("pointermove", e => {
     const p = dita.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (soloX) {
+      if (!asse && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) asse = Math.abs(e.clientX - x0) > Math.abs(e.clientY - y0) ? "x" : "y";
+      if (asse === "x") { const k = st.fov / alt(), dt = Math.max(1, e.timeStamp - ultimo); ultimo = e.timeStamp; gira(-dx * k, 0); vy = -dx * k / dt * 16; vp = 0; }
+      return;
+    }
     if (dita.size === 1) { const k = st.fov / alt(), dt = Math.max(1, e.timeStamp - ultimo); ultimo = e.timeStamp; gira(-dx * k, dy * k); vy = -dx * k / dt * 16; vp = dy * k / dt * 16; }
     else if (dita.size === 2) { const [a, b] = [...dita.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (distPrima > 0 && d > 0) { st.fov = clamp(st.fov * distPrima / d, LIM.fovMin, LIM.fovMax); richiedi(); } distPrima = d; }
   });
   const fine = e => {
     dita.delete(e.pointerId); distPrima = 0;
+    if (soloX && e.type === "pointercancel") { vy = vp = 0; return; }
     if (!dita.size && (Math.abs(vy) > 0.002 || Math.abs(vp) > 0.002)) { const passo = () => { vy *= 0.94; vp *= 0.94; gira(vy, vp); if (vivo && (Math.abs(vy) > 0.0004 || Math.abs(vp) > 0.0004)) tAnim = root.requestAnimationFrame(passo); }; tAnim = root.requestAnimationFrame(passo); }
   };
   host.addEventListener("pointerup", fine); host.addEventListener("pointercancel", fine);

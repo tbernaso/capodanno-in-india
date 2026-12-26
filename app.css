@@ -2394,14 +2394,13 @@ p,li,.nota{text-wrap:pretty}
 .fd-car::-webkit-scrollbar{display:none}
 .fd-s{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;background:var(--fill);overflow:hidden}
 .fd-s>img,.fd-s>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.fd-s>video{object-fit:contain;background:#000}
 .fd-s>img:not([src]){visibility:hidden}
 .fd-s.manca::after{content:"Non ancora su questo telefono";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sec);font-size:var(--t-sec)}
 .fd-s.vivo{touch-action:pan-y}
 .fd-s.on>img{visibility:hidden}
 .fd-vv{position:absolute;inset:0;touch-action:pan-y;-webkit-user-select:none;user-select:none;outline:0}
 .fd-vv canvas{display:block;width:100%;height:100%;touch-action:pan-y!important}
-.fd-play{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;border:0;background:var(--paper);color:var(--ink);font-size:24px}
+.fd-s.fermo::after{content:"▶";position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:24px}
 .fd-bdg,.fd-n{position:absolute;top:10px;right:10px;background:var(--paper);color:var(--ink);border-radius:999px;padding:2px 10px;font-size:var(--t-note);font-weight:700;pointer-events:none}
 .fd-bdg{right:auto;left:10px}
 .fd-apri{position:absolute;right:10px;bottom:10px;width:var(--h-tap);height:var(--h-tap);border-radius:50%;border:0;background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center}
@@ -2420,3 +2419,9 @@ p,li,.nota{text-wrap:pretty}
 .sp.nel-feed .barra-btn{left:auto;width:auto}
 .sp.nel-feed .barra-btn .btn{width:60px;height:60px;border-radius:50%;padding:0;justify-content:center}
 .sp.nel-feed .barra-btn .btn span{display:none}
+.fd-p{margin-bottom:6px}
+.fd-did{position:absolute;left:0;right:0;bottom:0;padding:40px var(--m) 12px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;pointer-events:none}
+.fd-did h3,.fd-did p{margin:0;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.fd-did h3{font-size:var(--t-body);color:#fff}
+.fd-did p{font-size:var(--t-sec)}
+.fd-apri{bottom:auto;top:48px}
