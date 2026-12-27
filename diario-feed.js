@@ -94,6 +94,7 @@ function html(gruppi, colore, luogo, o) { opz = o || { scrive: false };
 /* sfere e modelli 3D sono pesanti: si accendono solo quando sono a schermo e si spengono appena escono */
 function spegni(s) {
   const v = vivi.get(s); if (!v) return; vivi.delete(s); s.classList.remove("on");
+  const sc = s.querySelector(".fd-v3"); if (sc) sc.remove();
   if (v.r) v.r.dispose(); v.box.remove();
 }
 async function accendi(s) {
@@ -109,8 +110,17 @@ async function accendi(s) {
       if (r && r.v && r.v.soloGiro) r.v.soloGiro();   // si gira solo di lato: in verticale scorre la pagina
     }
     if (!ancora()) { if (r) r.dispose(); box.remove(); return; }
-    if (r) { v.r = r; s.classList.add("on"); } else spegni(s);
+    if (r) { v.r = r; s.classList.add("on"); if (s.dataset.vivo === "modello") selettore(s, r); } else spegni(s);
   } catch (e) { console.log("feed 3D", e); spegni(s); }
+}
+/* modelli 3D: «Fuori / Dentro» anche nel feed. La scelta di ogni modello si ricorda finche' l'app resta aperta */
+const viste = new Map();
+function selettore(s, r) {
+  if (!r.v || !r.v.vista) return;
+  const scelta = viste.get(s.dataset.x); if (scelta) r.v.vista(scelta);
+  const ora = (r.v.stato && r.v.stato().vista) || "fuori", g = document.createElement("div"); g.className = "fd-v3"; g.setAttribute("role", "group"); g.setAttribute("aria-label", "Come guardare il modello");
+  g.innerHTML = [["fuori", "Fuori"], ["dentro", "Dentro"]].map(([k, t]) => `<button type="button" data-fd="v3" data-v="${k}" aria-pressed="${k === ora}">${t}</button>`).join("");
+  s.append(g);
 }
 /* i video partono da soli, senza audio, quando sono a schermo; il tocco accende e spegne l'audio */
 async function suona(s) {
@@ -188,6 +198,10 @@ function monta(box, apri, menu) {
     if (az === "menu") { zittisci(); const c = p.querySelector("[data-fd-car]"); menu(id, c ? Math.round(c.scrollLeft / (c.clientWidth || 1)) : 0); }
     else if (az === "vai") { const c = p.querySelector("[data-fd-car]"); c.scrollTo({ left: +b.dataset.i * c.clientWidth, behavior: "smooth" }); }
     else if (az === "leggi" || az === "meno") { const si = az === "leggi"; aperti[si ? "add" : "delete"](id); p.classList.toggle("aperto", si); }
+    else if (az === "v3") {
+      const s = b.closest(".fd-s"), v = vivi.get(s); if (!v || !v.r) return;
+      v.r.v.vista(b.dataset.v); viste.set(s.dataset.x, b.dataset.v); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    }
     else if (az === "altro") { aperti.add(id); const r = D.ricordi().find(x => x.id === id); if (r) b.parentNode.textContent = String(r.text).trim(); }
     else if (az === "suono") {
       const v = b.querySelector("video"); if (!v) { suona(b); return; }

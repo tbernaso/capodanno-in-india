@@ -2595,3 +2595,12 @@ body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child>.fd-menu,body:not(.ospite) 
 .lm-sov .sov-x{position:absolute;right:12px;top:12px;float:none;box-shadow:0 1px 8px rgba(0,0,0,.2)}
 .lm-sov .lm-meta{padding-right:48px}
 .lm-sov .lm-az a{text-decoration:none}
+
+/* feed: «Fuori / Dentro» sul modello 3D, nello stile dei tasti sulle foto */
+.fd-v3{position:absolute;z-index:2;top:10px;left:10px;display:flex;height:28px;border:1px solid rgba(255,255,255,.85);border-radius:999px;overflow:hidden;background:rgba(18,18,18,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.fd-v3 button{position:relative;padding:0 11px;border:0;background:none;color:#fff;font:600 11px Arial,Helvetica,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.fd-v3 button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.fd-s.vivo.on[data-vivo=modello] .fd-bdg{display:none}
+.fd-md.piu .fd-v3{top:46px}
+.fd>.fd-p:first-child .fd-v3{top:48px}
+.fd>.fd-p:first-child .fd-md.piu .fd-v3{top:84px}
