@@ -281,7 +281,7 @@ const base = [...(lista || [])].sort((a, b) => a.when - b.when), c = copertinaDi
 return [base.find(r => r.id === c), ...base.filter(r => r.id !== c)];
 }
 const somma = a => a.reduce((x, y) => x + y, 0);
-const CATEGORIE_FISSE = ["tour", "voli"];   // costi fissi: contano nel totale e nella previsione, ma non nella media al giorno
+const CATEGORIE_FISSE = ["tour", "voli", "shopping"];   // contano nel totale, ma non nella media al giorno e quindi non si proiettano
 const BUDGET_GIORNO = 4500;   // previsione iniziale: 45 € al giorno per tutti e tre (modificabile nelle Impostazioni)
 function statistiche(voci, o = {}) {
 const spese = voci.filter(v => v.kind === "expense" && !v.deleted);
