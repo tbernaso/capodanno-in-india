@@ -149,9 +149,11 @@ function monta(box, apri, menu) {
   box.querySelectorAll("[data-vivo], [data-video]").forEach(s => ossVivi.observe(s));
   ossAudio = new IntersectionObserver(voci => voci.forEach(v => { if (v.isIntersecting) prepara(v.target); else if (v.target === inAscolto) zittisci(); }), { rootMargin: "100px 0px" });
   box.querySelectorAll(".fd-au").forEach(a => ossAudio.observe(a));
-  /* spettatore: un ricordo conta come visto se resta sullo schermo per un secondo e mezzo */
+  /* spettatore: un ricordo conta come visto se resta sullo schermo per un secondo e mezzo; quelli in mezzo tra due visti contano anche se passati veloci */
   if (window.Sync && Sync.segnaVista && Sync.ospite()) {
-    const arma = p => { attese.set(p, setTimeout(async () => { if (!p.isConnected) return; if (document.body.classList.contains("con-foglio") || !(await Sync.segnaVista(p.dataset.post))) { if (attese.has(p)) arma(p); } }, 1500)); };
+    const lista = [...box.querySelectorAll("[data-post]")], segnati = new Set(); let su = Infinity, giu = -1;
+    const colma = p => { const i = lista.indexOf(p); if (i < 0) return; su = Math.min(su, i); giu = Math.max(giu, i); for (let k = su; k <= giu; k++) { if (segnati.has(k)) continue; segnati.add(k); if (k !== i) Sync.segnaVista(lista[k].dataset.post); } };
+    const arma = p => { attese.set(p, setTimeout(async () => { if (!p.isConnected) return; if (document.body.classList.contains("con-foglio") || !(await Sync.segnaVista(p.dataset.post))) { if (attese.has(p)) arma(p); } else colma(p); }, 1500)); };
     ossViste = new IntersectionObserver(voci => voci.forEach(v => { const p = v.target, si = v.isIntersecting && (v.intersectionRatio >= .6 || v.intersectionRect.height >= innerHeight * .5); if (si && !attese.has(p)) arma(p); else if (!si && attese.has(p)) { clearTimeout(attese.get(p)); attese.delete(p); } }), { threshold: [0, .2, .4, .6, .8, 1] });
     box.querySelectorAll("[data-post]").forEach(p => ossViste.observe(p));
   }

@@ -237,7 +237,7 @@ async function apriViste(id) {
   const box = f.querySelector("[data-viste]");
   try {
     const r = perNome(await Sync.viste(id));
-    box.innerHTML = r.length ? r.map(x => `<p class="vis-r"><span>${esc(x.nome)}</span><span>${esc(M.fmtGiorno(M.msToWall(Date.parse(x.at), 330).slice(0, 10)))}</span></p>`).join("") : `<p class="nota nota-m">Ancora nessun ospite.</p>`;
+    box.innerHTML = r.length ? r.map(x => `<p class="vis-r"><span>${esc(x.nome)}</span><span>${esc(new Date(x.at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></p>`).join("") : `<p class="nota nota-m">Ancora nessun ospite.</p>`;
   } catch (e) { console.log("viste", e); box.innerHTML = `<p class="nota nota-m">Non disponibile: serve la rete e la tabella degli accessi su Supabase.</p>`; }
 }
 async function apriMenu(id, i) {
