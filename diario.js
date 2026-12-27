@@ -108,7 +108,9 @@ function render() {
     let corpo = "";
     if (!rs.length) corpo = `<div class="vuoto"><p>Nessun ricordo ancora. Scrivi, registra o scatta il primo.</p></div>`;
     else for (const g of gruppi) corpo += `<h2 class="gh"><span>${esc(M.fmtGiorno(g.key))}</span><span class="sec">${g.items.length} ${g.items.length === 1 ? "ricordo" : "ricordi"}</span></h2><div class="lista">${g.items.map(r => riga(r)).join("")}</div>`;
-    const feed = (osp || S.feed) && !!window.DiarioFeed, scelta = window.DiarioFeed && !osp ? `<button type="button" class="dv" data-az="vista" data-v="${feed ? "lista" : "feed"}" aria-label="${feed ? "Passa a elenco e mappa" : "Passa al feed"}">${ic(feed ? "posizione" : "immagine")}${feed ? "Mappa" : "Feed"}</button>` : `<span class="vc"></span>`;
+    const feed = (osp || S.feed) && !!window.DiarioFeed, scelta = window.DiarioFeed && !osp ? (feed
+      ? `<button type="button" class="dv fd-sw" data-az="vista" data-v="lista" aria-label="Passa a elenco e mappa">Mappa</button>`   // nel feed: solo l'interruttore, in vetro scuro come i tasti sulle foto
+      : `<button type="button" class="dv" data-az="vista" data-v="feed" aria-label="Passa al feed">${ic("immagine")}Feed</button>`) : `<span class="vc"></span>`;
     const firma = feed ? JSON.stringify([S.eliminati, osp, rs.map(r => [r.id, r.version, r.updatedAt, M.commentiDi(r).length])]) : "";
     if (feed && firma === ULT.firma && $(".fd", root) && !$(".fd .manca", root)) return;   // niente di nuovo: non si ridisegna, cosi' il video che stai guardando va avanti
     ULT.firma = firma;

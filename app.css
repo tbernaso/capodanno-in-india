@@ -2522,3 +2522,27 @@ body.ospite .nav,body.ospite [data-az=gg-salva]{display:none}
 .sov-comm .sov-c .campi,.sov-comm .sov-c .campo{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
 .sov-comm .sov-c .btn{width:100%;margin-left:0;margin-right:0}
 .vis-r{display:flex;justify-content:space-between;gap:1rem;margin:0;padding:.6rem 0;border-bottom:1px solid rgba(0,0,0,.12)}
+/* v197 · nel feed niente barra in alto: resta in alto a destra (lontano dall'isola dell'iPhone) il tasto con il nome dell'altra vista */
+.sp.nel-feed .top{position:fixed;z-index:18;top:calc(var(--safe-top,0px) + 10px);left:auto;right:10px;width:auto;min-height:0;height:40px;padding:0;margin:0;display:flex;border:0;background:none;box-shadow:none;transition:translate .25s var(--ease),opacity .2s}
+.sp.nel-feed.giu .top{translate:0 -16px;opacity:0;visibility:hidden}
+.sp.nel-feed .top .marchio,.sp.nel-feed .top .vc{display:none}
+.sp.nel-feed .top .fd-sw{min-height:40px;height:40px;padding:0 18px;border:0;border-radius:999px;background:rgba(18,18,18,.42);color:#fff;font-size:var(--t-note);font-weight:700;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body.ospite .sp.nel-feed .top{display:none}
+body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child.solo,body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child.cit{padding-top:44px}
+.sp.nel-feed .fd-avviso{padding-top:calc(var(--safe-top,0px) + 8px)}
+body:has(#v-diario.nel-feed:not([hidden])) .sos-tondo{display:none}
+/* v197 · tasti sulle foto: piccoli, vetro scuro, filo bianco, maiuscoletto come un'etichetta. L'area da toccare resta di 44px */
+.sp.nel-feed .top{height:28px}
+.sp.nel-feed .top .fd-sw{position:relative;min-height:28px;height:28px;padding:0 12px;border:1px solid rgba(255,255,255,.85);background:rgba(18,18,18,.45);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.fd-md .fd-menu,.fd-p>.fd-menu{width:28px;height:28px;border:1px solid rgba(255,255,255,.85);background:rgba(18,18,18,.45);color:#fff}
+.fd-menu::before{font-size:10px;letter-spacing:.5px}
+.fd-p>.fd-menu{top:16px;right:var(--m);border-color:var(--line);background:transparent;color:var(--ink)}
+.fd-menu::after,.sp.nel-feed .top .fd-sw::after{content:"";position:absolute;inset:-8px}
+.fd-md .fd-n{top:10px;left:10px;height:28px;display:flex;align-items:center;padding:0 10px;border:1px solid rgba(255,255,255,.85);background:rgba(18,18,18,.45);color:#fff;font-size:11px;font-weight:600;letter-spacing:.1em;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child>.fd-menu,body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child .fd-md>.fd-menu{top:48px}
+.sp.nel-feed .top .fd-sw{line-height:1;padding-top:2px}
+.fd-luogo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px;align-self:stretch;min-width:0}
+.fd-luogo .fd-citta{margin:0;min-width:0;flex:0 1 auto;align-self:center}
+.fd-luogo .fd-menu{position:relative;top:auto;right:auto;flex:none;margin-left:auto;pointer-events:auto}
+.fd-solo .fd-luogo .fd-menu{border-color:var(--line);background:transparent;color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none}
+.fd-solo .fd-luogo .fd-menu{width:28px;height:28px;border:1px solid var(--line)}

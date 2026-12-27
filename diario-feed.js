@@ -61,7 +61,7 @@ function testo(r) {
 const MENU = `<button type="button" class="fd-menu" data-fd="menu" aria-label="Azioni"></button>`;
 let opz = { scrive: false };
 const vivo = x => x.k === "modello" || (x.k === "foto" && x.sfera);
-function media(r, didascalia) {
+function media(r, didascalia, menuSopra) {
   const el = M.allegatiDi(r).filter(x => x.k === "foto" || x.k === "video" || x.k === "modello");
   if (!el.length) return "";
   const p0 = el[0], rap = vivo(p0) || !(p0.w > 0 && p0.h > 0) ? (p0.oriz ? 1.25 : .8) : Math.max(9 / 16, Math.min(2, p0.w / p0.h));   // il riquadro segue il primo: gli altri ci stanno dentro interi, con i margini
@@ -72,7 +72,7 @@ function media(r, didascalia) {
     return `<div class="fd-s vivo" data-vivo="${sf ? "sfera" : "modello"}" data-x="${esc(x.id)}">${img ? `<img data-fsrc="${esc(img)}" alt="${sf ? "Foto a 360°" : "Modello 3D"}">` : ""}<span class="fd-bdg">${sf ? "360°" : "3D"} · muovi col dito</span></div>`;
   }).join("");
   const n = el.length;
-  return `<div class="fd-md${n > 1 ? " piu" : ""}" style="aspect-ratio:${rap.toFixed(4)}"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${MENU}${didascalia}${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}</div>`;
+  return `<div class="fd-md${n > 1 ? " piu" : ""}" style="aspect-ratio:${rap.toFixed(4)}"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${menuSopra ? MENU : ""}${didascalia}${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}</div>`;
 }
 /* il colore e il nome della citta', gli stessi della mappa e dell'elenco */
 const targa = (r, posto) => { const c = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null, p = posto && posto !== c ? posto : null; return c || p ? `<span class="fd-citta">${c ? `<b>${esc(c)}</b>` : ""}${p ? `<span>${c ? "· " : ""}${esc(p)}</span>` : ""}</span>` : ""; };
@@ -80,11 +80,13 @@ function post(r, col, posto) {
   const au = M.allegatiDi(r).filter(x => x.k === "audio");
   /* con foto o video il testo sta sopra, in basso, su una riga: il flusso non si interrompe. Il tocco apre il ricordo. Senza immagini resta testo normale. */
   const conMedia = M.allegatiDi(r).some(x => x.k === "foto" || x.k === "video" || x.k === "modello"), a = String(r.text || "").trim();
-  const tg = targa(r, posto), suono = au.map(playerHtml).join(""), did = conMedia && (tg || r.title || a || suono) ? `<div class="fd-did">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<div class="fd-riga"><p>${esc(a)}</p><button type="button" class="fd-altro" data-fd="leggi" hidden>altro</button></div>` : ""}${suono}</div>` : "";
+  const puoMenu = conMedia || opz.scrive || M.commentiDi(r).length, luogoRiga = targa(r, posto);
+  /* i tre puntini stanno sulla riga del luogo, a destra; senza luogo restano in alto */
+  const tg = luogoRiga && puoMenu && !r.citazione ? `<div class="fd-luogo">${luogoRiga}${MENU}</div>` : luogoRiga, suono = au.map(playerHtml).join(""), did = conMedia && (tg || r.title || a || suono) ? `<div class="fd-did">${tg}${r.title ? `<h3>${esc(r.title)}</h3>` : ""}${a ? `<div class="fd-riga"><p>${esc(a)}</p><button type="button" class="fd-altro" data-fd="leggi" hidden>altro</button></div>` : ""}${suono}</div>` : "";
   const tutto = conMedia && a ? `<div class="fd-tutto"><div><div class="fd-tc"><p>${esc(a)}</p><button type="button" class="fd-altro" data-fd="meno">meno</button></div></div></div>` : "";   // v192: il testo lungo si legge qui, sotto la foto, senza aprire il ricordo
-  const menuTesto = !conMedia && (opz.scrive || M.commentiDi(r).length) ? MENU : "";   // senza immagini il menu serve solo per i commenti
+  const menuTesto = !conMedia && puoMenu && (r.citazione || !luogoRiga) ? MENU : "";   // senza immagini il menu serve solo per i commenti
   const corpo = r.citazione ? `<div><p class="fd-cit">${esc(r.text)}</p>${r.autore ? `<p class="fd-aut">— ${esc(r.autore)}</p>` : ""}</div>`
-    : `${media(r, did)}${tutto}${conMedia ? "" : `<div class="fd-solo">${tg}${testo(r)}${suono}</div>`}`;
+    : `${media(r, did, !luogoRiga)}${tutto}${conMedia ? "" : `<div class="fd-solo">${tg}${testo(r)}${suono}</div>`}`;
   return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}${conMedia && aperti.has(r.id) ? " aperto" : ""}" style="${stileCol(col)}" data-post="${esc(r.id)}">${menuTesto}${corpo}</article>`;
 }
 function html(gruppi, colore, luogo, o) { opz = o || { scrive: false };
