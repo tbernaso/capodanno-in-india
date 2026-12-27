@@ -4,7 +4,7 @@
 const M = window.Motore, D = window.Dati, K = window.UIKit;
 if (!K) return;
 const { esc, ic, stileCol } = K;
-const MAX = 140, stato = new Map(), aperti = new Set();   // foto sfogliata e testi aperti: restano quando la pagina si ridisegna
+const MAX = 140, stato = new Map(), aperti = new Set(), svelati = new Set();   // foto sfogliata e testi aperti: restano quando la pagina si ridisegna
 let oss = null, ossVivi = null, ossAudio = null, ossRighe = null, indirizzi = [], vivi = new Map();
 
 /* v191 · audio: la forma d'onda vera a sinistra e un triangolo per ascoltare. Il suono si prepara quando il post si avvicina, cosi' al tocco parte subito (l'iPhone lo pretende). */
@@ -87,7 +87,16 @@ function post(r, col, posto) {
   const menuTesto = !conMedia && puoMenu && (r.citazione || !luogoRiga) ? MENU : "";   // senza immagini il menu serve solo per i commenti
   const corpo = r.citazione ? `<div><p class="fd-cit">${esc(r.text)}</p>${r.autore ? `<p class="fd-aut">— ${esc(r.autore)}</p>` : ""}</div>`
     : `${media(r, did, !luogoRiga)}${tutto}${conMedia ? "" : `<div class="fd-solo">${tg}${testo(r)}${suono}</div>`}`;
+  /* «Chiudi nel feed»: il ricordo resta una riga, il contenuto si vede (e si carica) solo aprendola */
+  const chiuso = !!r.chiuso && !r.deleted, su = chiuso && svelati.has(r.id);
+  if (chiuso) return `<article class="fd-p chiuso${su ? " svelato" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}${conMedia && aperti.has(r.id) ? " aperto" : ""}" style="${stileCol(col)}" data-post="${esc(r.id)}">${rigaChiusa(r, posto, su)}<div class="fd-dentro">${menuTesto}${corpo}</div></article>`;
   return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}${conMedia && aperti.has(r.id) ? " aperto" : ""}" style="${stileCol(col)}" data-post="${esc(r.id)}">${menuTesto}${corpo}</article>`;
+}
+function rigaChiusa(r, posto, su) {
+  const al = M.allegatiDi(r), n = k => al.filter(x => x.k === k).length, citta = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null;
+  const conta = [["foto", "foto", "foto"], ["video", "video", "video"], ["modello", "modello 3D", "modelli 3D"], ["audio", "audio", "audio"]].map(([k, uno, tanti]) => n(k) ? `${n(k)} ${n(k) === 1 ? uno : tanti}` : "").filter(Boolean);
+  const nome = r.title || posto || citta || (r.citazione ? "Citazione" : "Ricordo"), sotto = [citta, posto].filter(x => x && x !== nome).concat(conta.join(", ") || []).filter((x, i, a) => a.indexOf(x) === i).join(" · ");
+  return `<button type="button" class="fd-acc" data-fd="apri" aria-expanded="${su}"><span><b>${esc(nome)}</b>${sotto ? `<small>${esc(sotto)}</small>` : ""}</span><i aria-hidden="true"></i></button>`;
 }
 function html(gruppi, colore, luogo, o) { opz = o || { scrive: false };
   return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos), luogo && luogo(r))).join("")).join("")}</div>`; }
@@ -164,9 +173,9 @@ function monta(box, apri, menu) {
   /* spettatore: un ricordo conta come visto se resta sullo schermo per un secondo e mezzo; quelli in mezzo tra due visti contano anche se passati veloci */
   if (window.Sync && Sync.segnaVista && Sync.ospite()) {
     const lista = [...box.querySelectorAll("[data-post]")], segnati = new Set(); let su = Infinity, giu = -1;
-    const colma = p => { const i = lista.indexOf(p); if (i < 0) return; su = Math.min(su, i); giu = Math.max(giu, i); for (let k = su; k <= giu; k++) { if (segnati.has(k)) continue; segnati.add(k); if (k !== i) Sync.segnaVista(lista[k].dataset.post); } };
+    const colma = p => { const i = lista.indexOf(p); if (i < 0) return; su = Math.min(su, i); giu = Math.max(giu, i); for (let k = su; k <= giu; k++) { if (segnati.has(k) || lista[k].matches(".chiuso:not(.svelato)")) continue; segnati.add(k); if (k !== i) Sync.segnaVista(lista[k].dataset.post); } };
     const arma = p => { attese.set(p, setTimeout(async () => { if (!p.isConnected) return; if (document.body.classList.contains("con-foglio") || !(await Sync.segnaVista(p.dataset.post))) { if (attese.has(p)) arma(p); } else colma(p); }, 1500)); };
-    ossViste = new IntersectionObserver(voci => voci.forEach(v => { const p = v.target, si = v.isIntersecting && (v.intersectionRatio >= .6 || v.intersectionRect.height >= innerHeight * .5); if (si && !attese.has(p)) arma(p); else if (!si && attese.has(p)) { clearTimeout(attese.get(p)); attese.delete(p); } }), { threshold: [0, .2, .4, .6, .8, 1] });
+    ossViste = new IntersectionObserver(voci => voci.forEach(v => { const p = v.target, si = v.isIntersecting && (v.intersectionRatio >= .6 || v.intersectionRect.height >= innerHeight * .5) && !p.matches(".chiuso:not(.svelato)"); if (si && !attese.has(p)) arma(p); else if (!si && attese.has(p)) { clearTimeout(attese.get(p)); attese.delete(p); } }), { threshold: [0, .2, .4, .6, .8, 1] });
     box.querySelectorAll("[data-post]").forEach(p => ossViste.observe(p));
   }
   box.querySelectorAll("[data-post]").forEach(p => {
@@ -202,6 +211,13 @@ function monta(box, apri, menu) {
       const s = b.closest(".fd-s"), v = vivi.get(s); if (!v || !v.r) return;
       v.r.v.vista(b.dataset.v); viste.set(s.dataset.x, b.dataset.v); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
     }
+    else if (az === "apri") {
+      const si = !p.classList.contains("svelato"); svelati[si ? "add" : "delete"](id); p.classList.toggle("svelato", si); b.setAttribute("aria-expanded", String(si));
+      if (!si) { zittisci(); p.querySelectorAll("[data-video]").forEach(ferma); p.querySelectorAll("[data-vivo]").forEach(spegni); }
+      else { const c = p.querySelector("[data-fd-car]"); if (c) c.scrollLeft = (stato.get(id) || 0) * c.clientWidth; }
+      p.querySelectorAll("[data-vivo], [data-video]").forEach(s => { ossVivi.unobserve(s); ossVivi.observe(s); });
+      if (ossViste) { ossViste.unobserve(p); clearTimeout(attese.get(p)); attese.delete(p); ossViste.observe(p); }
+    }
     else if (az === "altro") { aperti.add(id); const r = D.ricordi().find(x => x.id === id); if (r) b.parentNode.textContent = String(r.text).trim(); }
     else if (az === "suono") {
       const v = b.querySelector("video"); if (!v) { suona(b); return; }
@@ -215,6 +231,6 @@ function ricomincia() {
   stato.clear();
   document.querySelectorAll(".fd [data-fd-car]").forEach(c => { c.scrollTo({ left: 0, behavior: "instant" }); const p = c.closest("[data-post]"), n = p && p.querySelector("[data-fd-n]"); if (n) n.textContent = `1/${c.children.length}`; if (p) p.querySelectorAll(".fd-pt button").forEach((d, k) => d.classList.toggle("on", k === 0)); });
 }
-document.addEventListener("sezione", e => { if (e.detail === "diario") ricomincia(); });
-window.DiarioFeed = { html, monta, smonta, ricomincia };
+document.addEventListener("sezione", e => { if (e.detail !== "diario") return; ricomincia(); svelati.clear(); document.querySelectorAll(".fd-p.svelato").forEach(p => { p.classList.remove("svelato"); p.querySelector(".fd-acc").setAttribute("aria-expanded", "false"); }); });
+window.DiarioFeed = { html, monta, smonta, ricomincia, richiudi: id => svelati.delete(id) };
 })();

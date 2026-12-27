@@ -2604,3 +2604,13 @@ body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child>.fd-menu,body:not(.ospite) 
 .fd-md.piu .fd-v3{top:46px}
 .fd>.fd-p:first-child .fd-v3{top:48px}
 .fd>.fd-p:first-child .fd-md.piu .fd-v3{top:84px}
+
+/* v200 · ricordo chiuso nel feed: una riga, si apre al tocco */
+.fd-acc{display:flex;width:100%;align-items:center;gap:14px;padding:14px 16px;border:0;border-top:1px solid rgba(18,18,18,.14);border-bottom:1px solid rgba(18,18,18,.14);background:none;color:var(--ink);text-align:left;cursor:pointer}
+.fd-acc span{display:grid;gap:3px;min-width:0;flex:1}
+.fd-acc b{font:600 12px Arial,Helvetica,sans-serif;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-acc small{font-size:12px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-acc i{width:8px;height:8px;margin:0 4px 4px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg;transition:rotate .2s var(--ease)}
+.fd-acc[aria-expanded=true] i{rotate:225deg;margin-bottom:-4px}
+.fd-p.chiuso:not(.svelato) .fd-dentro{display:none}
+.fd>.fd-p.chiuso:first-child{padding-top:52px}

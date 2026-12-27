@@ -265,6 +265,11 @@ async function apriMenu(id, i) {
   if (puoCommentare(v) || nc) voce("comm", "messaggio", nc ? `Commenti (${nc})` : "Commenta", () => apriCommenti(id));
   const contaViste = !ospite() && window.Sync && Sync.viste && Sync.stato().connesso;
   if (contaViste) voce("viste", "persona", "Chi l’ha visto", () => apriViste(id));
+  if (!ospite() && !v.deleted) voce("chiuso", "immagine", v.chiuso ? "Lascia aperto nel feed" : "Chiudi nel feed", async () => {
+    const detto = v.chiuso ? "Ricordo riaperto nel feed" : "Ricordo chiuso nel feed";
+    try { if (window.DiarioFeed) DiarioFeed.richiudi(id); await D.salva(Object.assign({}, D.ricordi().find(x => x.id === id) || v, { chiuso: !v.chiuso }), "modifica", chi() || M.IDS[0], `${detto}: «${M.anteprimaRicordo(v)}»`, [detto]); toast(detto + "."); }
+    catch (err) { toast(err.message || "Non riesco a salvare.", true); }
+  });
   if (!az.length) return;
   const f = foglio("sov-menu", az.join("") + `<button type="button" class="sov-v sov-no" data-fg="chiudi">Annulla</button>`);
   f.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; f.via(); fa[b.dataset.v](); });   // senza attese: Safari vuole il tocco diretto per salvare e per lo schermo intero
