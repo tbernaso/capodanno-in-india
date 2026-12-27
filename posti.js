@@ -108,7 +108,7 @@ function htmlTappa(tappa, ic) {
   ic = ic || icona; const G = postiTappa(tappa); if (!G.length) return ""; const nomi = luoghiGuida(), n = nPosti(tappa), due = G.length > 1, ver = root.POSTI && root.POSTI.verificato_il;
   const corpo = G.map(c => (due ? `<h4 class="pst-citta">${esc(c.citta)} <span>${c.n}</span></h4>` : "") + c.gruppi.map(g => `<p class="lbl pst-k">${esc(CAT[g.cat][0])} <span>${g.voci.length}</span></p><div class="pst-l">${g.voci.map(v => schedaPosto(v, nomi, ic)).join("")}</div>`).join("")).join("");
   return `<section class="pst-sez" id="posti-${esc(tappa)}" data-posti="${esc(tappa)}"><h3 class="cap-s">Posti da conoscere <span>${n}</span></h3>`
-    + `<p class="pst-in">Mercati, terrazze, negozi e punti panoramici da fonti pubbliche, con la fonte in ogni scheda.${ver ? " Verificati il " + esc(dataLunga(ver)) + ": orari e chiusure cambiano." : ""}</p>${root.MappaPosti ? root.MappaPosti.htmlBlocco(tappa, n) : ""}${corpo}</section>`;
+    + `<p class="pst-in">Mercati, terrazze, negozi e punti panoramici da fonti pubbliche, con la fonte in ogni scheda.${ver ? " Verificati il " + esc(dataLunga(ver)) + ": orari e chiusure cambiano." : ""}</p>${corpo}</section>`;
 }
 /* dentro la scheda di un luogo: i posti entro 600 m (con la fonte), dal piu' vicino */
 function htmlVicini(luogoId, ic) {

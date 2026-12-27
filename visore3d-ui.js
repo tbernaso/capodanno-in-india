@@ -6,7 +6,7 @@
 "use strict";
 const K = window.UIKit; if (!K) return;
 const { esc, ic, apri, topBar, toast } = K;
-const MAX_BYTES = 80 * 1048576, MB_PESANTE = 15, MAX_RICORDO = 40 * 1048576;
+const MAX_BYTES = 80 * 1048576, MB_PESANTE = 15, SOGLIA_PUNTI = 8 * 1048576, MAX_APERTO = 280 * 1048576, MAX_RICORDO = 40 * 1048576;
 const caricati = {};
 function caricaScript(file, glob) {
   if (window[glob]) return Promise.resolve();
@@ -46,7 +46,7 @@ async function leggiSelezione(lista) {
   if (zips.length) {
     await caricaMotore(); voci = voci.filter(v => ext(v.nome) !== "zip");
     for (const z of zips) {
-      let dentro; try { dentro = window.Visore3D.apriZip(await z.buf()); } catch (e) { throw new Error(e && e.message === "GRANDE" ? "GRANDE" : "ZIP"); }
+      let dentro; try { dentro = window.Visore3D.apriZip(await z.buf(), MAX_APERTO); } catch (e) { throw new Error(e && e.message === "GRANDE" ? "GRANDE" : "ZIP"); }
       for (const it of dentro) voci.push({ nome: it.nome, size: it.dati.length, buf: () => Promise.resolve(it.dati.buffer.slice(it.dati.byteOffset, it.dati.byteOffset + it.dati.byteLength)) });
     }
   }
@@ -70,7 +70,8 @@ async function leggiSelezione(lista) {
   throw new Error("FORMATO");
 }
 function valida(d) {
-  if (!d || d.bytes > MAX_BYTES) throw new Error("GRANDE");
+  if (!d || d.bytes > (d.tipo === "obj" ? MAX_APERTO : MAX_BYTES)) throw new Error("GRANDE");   // un OBJ scompattato pesa molto più del suo ZIP
+ 
   if (d.tipo === "glb" && (!(d.buf instanceof ArrayBuffer) || d.buf.byteLength < 32 || new Uint8Array(d.buf, 0, 4).join() !== "103,108,84,70")) throw new Error("FORMATO");     // «glTF»: l'inizio di ogni file GLB
   if (d.tipo === "spz") { const u = new Uint8Array(d.buf, 0, Math.min(4, d.buf.byteLength)); if (d.buf.byteLength < 64 || !((u[0] === 0x1f && u[1] === 0x8b) || (u[0] === 0x4e && u[1] === 0x47 && u[2] === 0x53 && u[3] === 0x50))) throw new Error("FORMATO"); }   // gzip (come li esporta Scaniverse) oppure «NGSP» non compresso
   if (d.tipo === "ply" && (d.buf.byteLength < 20 || new TextDecoder().decode(new Uint8Array(d.buf, 0, 3)) !== "ply")) throw new Error("FORMATO");
@@ -156,7 +157,7 @@ function setup(el, o, titolo) {
       v = (spz ? window.Splat : window.Visore3D).crea(stage, { etichetta: titolo + (spz ? ", scena 3D" : ", modello 3D"), suInizio: nascondiHint, suPerso: perso });
       info = spz ? await v.caricaSpz(dati.buf) : dati.tipo === "obj" ? await v.caricaObj(dati) : dati.tipo === "ply" ? v.caricaPly(dati.buf) : await v.carica(dati.buf); if (!vivo || n !== corsa) return;
       info.bytes = dati.bytes; info.tipo = dati.tipo;
-      stato.hidden = true; q("[data-v3=luce]").hidden = !!info.splat;      // le scene a macchie hanno la loro luce nei colori: niente «Con luce»
+      stato.hidden = true; q("[data-v3=luce]").hidden = !!info.splat || !!info.punti;      // le scene a macchie hanno la loro luce nei colori: niente «Con luce»
       stato.innerHTML = ""; abilita(true); q("[data-v3-vista]").hidden = false; const iniz = (o.vista === "dentro" || o.vista === "fuori") ? o.vista : (info.scena === "stanza" ? "dentro" : "fuori"); if (iniz === "dentro") impostaVista("dentro", true);       // senza una scelta esplicita: una stanza scansionata si guarda da dentro, un oggetto da fuori
       const mancano = info.mancano && info.mancano.length, punti = info.punti;
       if (info.saltate && info.saltate.length) nota(`${info.saltate.length === 1 ? "Un’immagine è" : info.saltate.length + " immagini sono"} troppo grand${info.saltate.length === 1 ? "e" : "i"} (oltre ${num(info.salta || 5120)} px): il modello si vede senza i suoi colori. Esporta di nuovo con immagini più piccole.`, 9000);
@@ -228,7 +229,7 @@ async function preparaSpz(dati, nome) {
   if (!data) { data = riquadro3D(384); vera = false; }
   return { tipo: "spz", buf, bytes: buf.byteLength, nome, prev: { data, w: 384, h: 384 }, vera, info, alleggerito };
 }
-async function prepara(scelta) {
+async function prepara(scelta, opz) {
   const lista = Array.from(scelta && scelta.length !== undefined ? scelta : (scelta ? [scelta] : [])).filter(Boolean);
   if (!lista.length) throw new Error("MANCA");
   if (lista.reduce((s, f) => s + (f.size || 0), 0) > MAX_BYTES) throw new Error("GRANDE");
@@ -247,19 +248,27 @@ async function prepara(scelta) {
     for (const f of sciolti) parti.set(String(f.name).split(/[\\/]/).pop(), new Uint8Array(await f.arrayBuffer()));   // i file sciolti valgono piu' di quelli nello ZIP
     buf = window.Visore3D.impacchetta([...parti].map(([nome, d]) => ({ nome, dati: d })));
   }
-  if (buf.byteLength > MAX_RICORDO) throw new Error("GRANDE_R");
+  const troppo = buf.byteLength > MAX_RICORDO, scelta_p = opz ? opz.punti : undefined, chiesti = scelta_p === true || (scelta_p === undefined && buf.byteLength > SOGLIA_PUNTI);    // senza una scelta: sopra 8 MB si tengono i punti, nel database pesano circa 6 MB
+  if (troppo && dati.tipo === "ply") throw new Error("GRANDE_R");
   const host = document.createElement("div"); host.setAttribute("aria-hidden", "true"); host.style.cssText = "position:fixed;left:-9999px;top:0;width:384px;height:384px;pointer-events:none";
   document.body.appendChild(host);
-  let v = null, data = null, info = null, vera = true;
+  let v = null, data = null, info = null, vera = true, mesh = false, punti = false;
   try {
     try { v = window.Visore3D.crea(host, { etichetta: "Anteprima" }); } catch (e) { if (e && e.message === "WEBGL") v = null; else throw e; }
     if (v) {
       info = dati.tipo === "obj" ? await v.caricaObj(dati) : dati.tipo === "ply" ? v.caricaPly(dati.buf) : await v.carica(dati.buf);
+      mesh = !info.punti && info.triangoli > 0;
+      if (mesh && (chiesti || troppo)) {                  // superfici -> punti: richiesto, oppure il file e' troppo pesante per tenerlo com'e'
+        const r = window.Punti.nuvola(v.modello()); try { v.dispose(); } catch {}
+        v = null; v = window.Visore3D.crea(host, { etichetta: "Anteprima" });
+        tipo = "ply"; buf = r.buf; info = v.caricaPly(buf); punti = true;
+      }
+      if (buf.byteLength > MAX_RICORDO) throw new Error("GRANDE_R");
       data = v.anteprima(384);
-    }
+    } else if (troppo) throw new Error("GRANDE_R");
   } finally { if (v) { try { v.dispose(); } catch {} } host.remove(); }
   if (!data) { data = riquadro3D(384); vera = false; }
-  return { tipo, buf, bytes: buf.byteLength, nome, prev: { data, w: 384, h: 384 }, vera, info };
+  return { tipo, buf, bytes: buf.byteLength, nome, prev: { data, w: 384, h: 384 }, vera, info, mesh, punti, troppo };
 }
 /* un modello gia' salvato in un ricordo: { buf, tipo, nome } */
 function apriModello(rec, opz) {

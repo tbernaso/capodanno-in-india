@@ -233,7 +233,7 @@ function luoghiCorpo(sel) {
   else {
     const sez = LIVELLI.map(([k, nome]) => { const l = g.luoghi.filter(x => x.livello === k); return l.length ? `<h3 class="cap-s">${nome} <span>${l.length}</span></h3>${l.map(luogoHtml).join("")}` : ""; }).join("");
     corpo = `<section class="cap" id="c-${esc(t.id)}" data-tema="${esc(t.tema)}">${testa}
-      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${sez}${window.Posti ? Posti.htmlTappa(t.id, ic) : ""}</section>`;
+      <h3 class="cap-s">In breve</h3><dl class="inbreve">${g.inBreve.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${window.LuoghiMappa ? LuoghiMappa.htmlBlocco(t.id) : ""}${sez}${window.Posti ? Posti.htmlTappa(t.id, ic) : ""}</section>`;
   }
   const nx = P.tappe[ix + 1], prossima = nx ? `<button type="button" class="btn s lg-next" data-lgt="${esc(nx.id)}">Prossima tappa: ${esc(LG_ETI[nx.id] || nx.nome)}</button>` : "";
   return corpo + prossima + creditiHtml(g);
@@ -261,6 +261,7 @@ function cambiaTappaLuoghi(id, avanti) {
   });
 }
 function agganciaLuoghi(r) {
+  if (window.LuoghiMappa) LuoghiMappa.monta(r, { luogo: vaiALuogoGuida, posto: vaiAPosto });
   r.querySelectorAll("[data-giorno]").forEach(b => b.addEventListener("click", () => vaiAGiorno(b.dataset.giorno)));
   r.querySelectorAll("[data-visto]").forEach(b => b.addEventListener("click", () => cambiaVisto(b.dataset.visto)));
   r.querySelectorAll("[data-posto-vai]").forEach(b => b.addEventListener("click", () => vaiAPosto(b.dataset.postoVai)));   // v160: dal luogo al posto vicino

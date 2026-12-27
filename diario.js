@@ -257,8 +257,9 @@ async function apriMenu(id, i) {
     vid.muted = false; entra.call(vid); vid.play().catch(() => {});
   });
   if (x && x.k === "modello" && window.Visore3DUI) voce("modello", "cubo", "Esplora il modello 3D", () => { if (pronti.modello) Visore3DUI.apriModello(pronti.modello); else toast("Il modello non è ancora su questo telefono.", true); });
+  const scar = med.filter(y => y.k !== "modello"), nFoto = scar.filter(y => y.k === "foto").length;      // tutto il carosello: foto e video insieme, qualunque sia quello in vista
+  if (salva && scar.length > 1) voce("tutte", "scarica", nFoto === scar.length ? `Salva tutte le ${scar.length} foto` : `Salva tutti i ${scar.length} file`, () => salvaTutto(pronti.tutti, scar.length));
   if (salva && x && x.k === "foto") voce("salva", "scarica", "Salva questa foto", () => salvaFoto(pronti.foto && pronti.foto.has(x.id) ? [pronti.foto.get(x.id)] : []));
-  if (salva && x && x.k === "foto" && tutte.length > 1) voce("tutte", "scarica", `Salva tutte le ${tutte.length} foto`, () => salvaFoto(pronti.tutte));
   if (salva && x && x.k === "video") voce("salva", "scarica", "Salva il video", () => { if (pronti.video) scaricaVideo(pronti.video); else toast("Il video non è ancora su questo telefono.", true); });
   const nc = M.commentiDi(v).length;
   if (puoCommentare(v) || nc) voce("comm", "messaggio", nc ? `Commenti (${nc})` : "Commenta", () => apriCommenti(id));
@@ -270,7 +271,8 @@ async function apriMenu(id, i) {
   if (contaViste) Sync.viste(id).then(r => { const e = f.querySelector('[data-v="viste"] span'); if (e) e.textContent = `Visto da ${perNome(r).length}`; }).catch(e => console.log("viste", e));
   /* i file si preparano ora, cosi' al tocco su «Salva» sono gia' pronti */
   try {
-    if (x && x.k === "foto" && salva) { const c = {}; await preparaFoto(c, tutte, v); pronti.foto = c._perId; pronti.tutte = c._file; }
+    if (x && x.k === "foto" && salva) { const c = {}; await preparaFoto(c, tutte, v); pronti.foto = c._perId; }
+    if (salva && scar.length > 1) pronti.tutti = await preparaTutto(scar, v);
     if (x && x.k === "video" && salva) pronti.video = await D.video(x.id);
     if (x && x.k === "modello") pronti.modello = await D.modello(x.id);
   } catch (e) { console.log(e); }
@@ -286,14 +288,31 @@ async function preparaFoto(el, ids, v) {
   }
   el._file = out.map(x => x.file); el._perId = new Map(out.map(x => [x.id, x.file]));
 }
+/* tutte le foto e i video di un ricordo, nell'ordine del carosello, come file pronti da salvare */
+async function preparaTutto(lista, v) {
+  const c = {}; await preparaFoto(c, lista.filter(y => y.k === "foto").map(y => y.id), v);
+  const giorno = M.msToWall(v.when, v.tzMin).slice(0, 10), out = [];
+  for (let i = 0; i < lista.length; i++) {
+    const y = lista[i];
+    if (y.k === "foto") { const f = c._perId.get(y.id); if (f) out.push(new File([f], `india-${giorno}-${i + 1}.jpg`, { type: f.type })); continue; }
+    let r = null; try { r = await D.video(y.id); } catch {}
+    if (r) out.push(new File([r.buf], `india-${giorno}-${i + 1}.${VID ? VID.estensione(r.mime) : "mp4"}`, { type: r.mime || "video/mp4" }));
+  }
+  return out;
+}
+function salvaTutto(files, attesi) {
+  if (!files) { toast("Sto preparando i file: tocca di nuovo tra un momento.", true); return; }
+  if (files.length < attesi) toast(`${attesi - files.length === 1 ? "Un file non è" : attesi - files.length + " file non sono"} ancora su questo telefono: salvo gli altri.`, true);
+  return salvaFoto(files);
+}
 /* Android: il foglio di condivisione non ha «salva in galleria», quindi si scarica il file (la galleria mostra la cartella Download) */
 const android = () => /Android/i.test(navigator.userAgent);
 async function scaricaInGalleria(files) {
   for (let i = 0; i < files.length; i++) {
     const a = document.createElement("a"), url = URL.createObjectURL(files[i]); a.href = url; a.download = files[i].name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-    if (i < files.length - 1) await new Promise(f => setTimeout(f, 400));
+    if (i < files.length - 1) await new Promise(f => setTimeout(f, 900));
   }
-  toast("Scaricato: lo trovi in galleria, nella cartella Download.");
+  toast(files.length > 1 ? `${files.length} file scaricati nella cartella Download. Se ne trovi uno solo, consenti a Chrome di scaricare più file.` : "Scaricato: lo trovi in galleria, nella cartella Download.");
 }
 async function salvaFoto(files) {
   if (!files || !files.length) { toast("La foto non è ancora su questo telefono: riprova tra un momento.", true); return; }
@@ -327,7 +346,8 @@ function apriDettaglio(id) {
   sl.forEach((x, i) => { corpo += tit("Foto a 360°", sl.length, i) + `<button type="button" class="sf-prev" data-az="sfera-apri" data-id="${esc(x.id)}" aria-label="Apri la foto a 360°"><img data-foto="${esc(x.id)}" alt="Foto a 360° «${esc(titoloRicordo(v))}»"><span class="sf-badge">360°</span><span class="sf-ent">${ic("giro")}Entra</span></button>`; });
   const tutte = [...sl, ...fl];
   if (fl.length) corpo += `<h2>Foto${fl.length > 1 ? ` <span class="gal-n" data-gal-n>1 di ${fl.length}</span>` : ""}</h2><div class="${fl.length > 1 ? "gal" : "gal-1"}"${fl.length > 1 ? " data-gal" : ""}>${fl.map(x => `<button type="button" class="foto-d" data-az="foto-grande" data-id="${esc(x.id)}" aria-label="Ingrandisci la foto"><img data-foto="${esc(x.id)}" alt="Foto «${esc(titoloRicordo(v))}»"><span class="sec manca-t">Foto non presente su questo telefono.</span></button>`).join("")}</div>`;
-  if (tutte.length) corpo += `<button type="button" class="btn s piu-b" data-az="foto-salva">${ic("scarica")}${tutte.length > 1 ? `Salva le ${tutte.length} foto` : "Salva la foto"}</button>`;
+  const scar = al.filter(x => x.k === "foto" || x.k === "video"), misti = scar.length > tutte.length;
+  if (tutte.length) corpo += `<button type="button" class="btn s piu-b" data-az="foto-salva">${ic("scarica")}${misti ? `Salva tutti i ${scar.length} file` : tutte.length > 1 ? `Salva le ${tutte.length} foto` : "Salva la foto"}</button>`;
   if (!fl.length && !sl.length && !v.deleted && !v.citazione) corpo += `<h2>Foto</h2><label class="btn s piu-b" for="ft-dett">${ic("camera")}Aggiungi una foto</label><input class="sr" type="file" id="ft-dett" accept="image/*" data-fdet>`;
   const au = per("audio"); au.forEach((x, i) => { corpo += tit("Audio", au.length, i) + `<div class="aud" data-aud="${esc(x.id)}"><span class="sec">Carico l’audio…</span></div>`; });
   const mo = per("modello"); mo.forEach((x, i) => { corpo += tit("Modello 3D", mo.length, i) + (i === 0 ? `<div class="mod-live" data-live><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span><p class="mod-st" data-live-st role="status">Carico il modello…</p><p class="mod-hint" data-live-hint hidden></p></div>`
@@ -342,6 +362,7 @@ function apriDettaglio(id) {
     ${v.deleted ? "" : `<div class="barra-btn"><button type="button" class="btn" data-az="modifica">Modifica</button></div>`}`;
   apri(html, el => {
     caricaMiniature(el); au.forEach(x => caricaAudio(el, x)); preparaFoto(el, tutte.map(x => x.id), v);
+    if (misti && tutte.length) preparaTutto(scar, v).then(f => { el._tutti = f; }).catch(e => console.log(e));
     const gal = $("[data-gal]", el); if (gal) gal.addEventListener("scroll", () => { $("[data-gal-n]", el).textContent = `${Math.round(gal.scrollLeft / gal.clientWidth) + 1} di ${fl.length}`; }, { passive: true }); vi.forEach(x => caricaVideo(el, x));
     if (mo.length) {
       el._modPrimo = mo[0].id; Promise.all(mo.map(x => caricaModello(el, x))).then(() => { if (el._modRecs && el._modRecs[mo[0].id]) avviaLive(el, v, el._modRecs[mo[0].id]); });
@@ -361,7 +382,7 @@ function apriDettaglio(id) {
       const b = e.target.closest("[data-az]"); if (!b) return; const az = b.dataset.az, me = chi() || M.IDS[0];
       try {
         if (az === "foto-grande") apriGalleria(v, fl.map(x => x.id), b.dataset.id);
-        else if (az === "foto-salva") salvaFoto(el._file);
+        else if (az === "foto-salva") { if (misti) salvaTutto(el._tutti, scar.length); else salvaFoto(el._file); }
         else if (az === "sfera-apri") apriSfera(b.dataset.id, titoloRicordo(v));
         else if (az === "mod-apri") { const rec = el._modRecs && el._modRecs[b.dataset.id]; if (!rec) { toast("Il modello non è ancora su questo telefono.", true); return; } if (window.Visore3DUI) { sospendiLive(el); Visore3DUI.apriModello(rec, { suChiusura: () => { if (el.isConnected && el._modRec) avviaLive(el, v, el._modRec); } }); } }
         else if (az === "mod-scarica") { const rec = el._modRecs && el._modRecs[b.dataset.id]; if (!rec) return; const r = await scaricaModello(rec); if (r === "scaricato") toast("Modello scaricato."); }
@@ -531,21 +552,21 @@ async function usaVideo(el, modo) {
 /* el._mod: undefined = quello gia' salvato resta · null = nessuno · oggetto = nuovo { id, prevId, buf, tipo, nome, bytes, prev:{data,w,h}, vera } */
 function disegnaModello(el) {
   const m = el._mod, vec = el._vec, box = $("[data-mbox]", el), vecchio = m === undefined && vec && vec.model;
-  if (m) box.innerHTML = `<div class="foto-prev"><img src="${esc(m.prev.data)}" alt="Anteprima del modello 3D"></div><p class="nota nota-m">${esc(m.nome)}.${esc(m.tipo)} · ${pesoMB(m.bytes)}</p>${m.vera ? "" : `<p class="avv-p">${ic("avviso", "g")}<span>Su questo telefono non riesco a disegnare l’anteprima: nella lista comparirà un riquadro «3D». Il modello si apre lo stesso.</span></p>`}`;
+  if (m) box.innerHTML = `<div class="foto-prev"><img src="${esc(m.prev.data)}" alt="Anteprima del modello 3D"></div><p class="nota nota-m">${esc(m.nome)}.${esc(m.tipo)} · ${pesoMB(m.bytes)}</p>${m.mesh ? `<div class="al-fmt mm-resa" role="group" aria-label="Come si vede il modello"><button type="button" data-az="mod-resa" data-p="0" aria-pressed="${!m.punti}"${m.troppo ? " disabled" : ""}>Superfici</button><button type="button" data-az="mod-resa" data-p="1" aria-pressed="${!!m.punti}">Nuvola di punti</button></div>${m.troppo ? `<p class="nota nota-m">Il file era troppo pesante per le superfici: l’ho trasformato in punti.</p>` : ""}` : ""}${m.vera ? "" : `<p class="avv-p">${ic("avviso", "g")}<span>Su questo telefono non riesco a disegnare l’anteprima: nella lista comparirà un riquadro «3D». Il modello si apre lo stesso.</span></p>`}`;
   else if (vecchio) { box.innerHTML = `<div class="foto-prev"><img data-foto="${esc(vec.model.prev.id)}" alt="Anteprima attuale"></div><p class="nota nota-m">${esc(vec.model.nome)}.${esc(vec.model.tipo)} · ${pesoMB(vec.model.bytes)}</p>`; caricaMiniature(box); }
   else box.innerHTML = "";
   const presente = !!m || !!vecchio;
   $("[data-mscelte]", el).hidden = presente; $("[data-mcambia]", el).hidden = !presente;
 }
-async function sceltaModello(el, files) {
+async function sceltaModello(el, files, punti) {
   const mm = $("[data-mmsg]", el); mm.innerHTML = "";
   if (!files || !files.length) return;
   if (!window.Visore3DUI) { mm.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>Il visualizzatore 3D non è disponibile.</span></p>`; return; }
   const n = (el._mn = (el._mn || 0) + 1); el._mpend = true; aggiorna(el);
   mm.innerHTML = `<p class="esito nt"><span>Preparo il modello… (può richiedere qualche secondo)</span></p>`;
   try {
-    const o = await Visore3DUI.prepara(files); if (!el.isConnected || n !== el._mn) return;
-    el._mod = { id: D.uuid(), prevId: D.uuid(), buf: o.buf, tipo: o.tipo, nome: o.nome, bytes: o.bytes, prev: o.prev, vera: o.vera };
+    el._mfiles = Array.from(files); const o = await Visore3DUI.prepara(el._mfiles, { punti }); if (!el.isConnected || n !== el._mn) return;
+    el._mod = { id: D.uuid(), prevId: D.uuid(), buf: o.buf, tipo: o.tipo, nome: o.nome, bytes: o.bytes, prev: o.prev, vera: o.vera, mesh: o.mesh, punti: o.punti, troppo: o.troppo };
     mm.innerHTML = (o.alleggerito ? `<p class="esito nt"><span>Scena alleggerita da ${pesoMB(o.alleggerito.da)} a ${pesoMB(o.alleggerito.a)}${o.alleggerito.macchie < o.alleggerito.di ? ` (tenute ${Math.round(o.alleggerito.macchie / o.alleggerito.di * 100)} macchie su 100)` : ""}: si vede quasi uguale e pesa meno.</span></p>` : "") + (o.info && o.info.mancano && o.info.mancano.length ? `<p class="avv-p">${ic("avviso", "g")}<span>Mancano ${o.info.mancano.length === 1 ? "un’immagine" : o.info.mancano.length + " immagini"}: il modello si vedrà senza i suoi colori. Scegli insieme anche le immagini.</span></p>` : "");
   } catch (e) { if (!el.isConnected || n !== el._mn) return; mm.innerHTML = `<p class="esito ko">${ic("avviso", "g")}<span>${esc(Visore3DUI.testo(e) || "Non riesco a usare questo modello.")}</span></p>`; }
   finally { if (n === el._mn) { el._mpend = false; if (el.isConnected) { disegnaModello(el); aggiorna(el); } } }
@@ -765,7 +786,7 @@ const BLOCCHI = {
       <div class="foto-az" data-mscelte><label class="btn s" for="mm-file">${ic("cubo")}Scegli il modello</label></div>
       <div class="foto-az" data-mcambia hidden><label class="btn s" for="mm-file">Cambia modello</label><button type="button" class="btn t" data-az="mod-togli">Togli modello</button></div>
       <input class="sr" type="file" id="mm-file" multiple data-min>
-      <p class="nota nota-m">Un file GLB, PLY o SPZ (le scene di Scaniverse), uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Al massimo 40 MB (meglio sotto 15): le scene SPZ troppo pesanti le alleggerisco io. Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div>`
+      <p class="nota nota-m">Un file GLB, PLY o SPZ (le scene di Scaniverse), uno ZIP, oppure un OBJ scelto insieme al suo .mtl e alle immagini. Fino a 80 MB di file: un OBJ o un GLB sopra gli 8 MB diventa una nuvola di punti di circa 6 MB: le scene SPZ troppo pesanti le alleggerisco io. Il modello va anche sugli altri telefoni con la sincronizzazione.</p><div data-mmsg></div>`
 };
 function prontoSub(el) {
   const k = el._k;
@@ -823,6 +844,7 @@ function paginaMedia(padre, k) {
         const x = voceDaSub(el); padre._al.push(Object.assign({ existing: false, legacy: false }, x)); pulisci(el); chiudi(el);
         daFoto(padre); disegnaLista(padre); aggiorna(padre); toast(k === "f" || k === "p" ? "Foto aggiunta al ricordo." : `${nome1} aggiunto al ricordo.`);
       }
+      else if (az === "mod-resa") { if (el._mod && el._mfiles && !el._mpend && !!el._mod.punti !== (b.dataset.p === "1")) await sceltaModello(el, el._mfiles, b.dataset.p === "1"); }
       else if (az === "mod-togli") { el._mn = (el._mn || 0) + 1; el._mpend = false; el._mod = null; $("[data-mmsg]", el).innerHTML = ""; disegnaModello(el); aggiorna(el); }
       else if (az === "vid-usa") await usaVideo(el, b.dataset.modo);
       else if (az === "vid-ferma") { if (el._vctl) el._vctl.fermo = true; }
