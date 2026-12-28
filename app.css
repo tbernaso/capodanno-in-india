@@ -2629,3 +2629,4 @@ body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child>.fd-menu,body:not(.ospite) 
 .rt-f{display:flex;justify-content:center;gap:6px;padding:0 8px 16px;flex-wrap:wrap}
 .rt-n{margin:0 24px 20px;text-align:center;font-size:13px;opacity:.7}
 .ospite .nav{justify-content:center}
+.forma.citazione .dato-pos{display:none}

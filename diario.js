@@ -265,6 +265,7 @@ const nc = M.commentiDi(v).length;
 if (puoCommentare(v) || nc) voce("comm", "messaggio", nc ? `Commenti (${nc})` : "Commenta", () => apriCommenti(id));
 const contaViste = !ospite() && window.Sync && Sync.viste && Sync.stato().connesso;
 if (contaViste) voce("viste", "persona", "Chi l’ha visto", () => apriViste(id));
+if (!ospite() && !v.deleted) voce("modifica", "messaggio", v.citazione ? "Modifica testo e data" : "Modifica ricordo", () => paginaRicordo(D.ricordi().find(y => y.id === id) || v));
 if (salva && !v.deleted && window.Ritaglio && x && x.k === "foto" && !x.sfera) voce("ritaglia", "immagine", "Ritaglia questa foto", () => Ritaglio.ritaglia(id, x.id, chi() || M.IDS[0]));
 if (salva && !v.deleted && window.Ritaglio && x && x.k === "video") voce("copertina", "immagine", "Scegli la copertina", () => Ritaglio.copertina(id, x.id, chi() || M.IDS[0]));
 if (!ospite() && !v.deleted) voce("chiuso", "immagine", v.chiuso ? "Lascia aperto nel feed" : "Chiudi nel feed", async () => {
@@ -361,7 +362,7 @@ const mo = per("modello"); mo.forEach((x, i) => { corpo += tit("Modello 3D", mo.
 : `<div class="mod-live"><img data-foto="${esc(x.prev.id)}" alt="Anteprima del modello 3D"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("cubo", "g")}</span></div>`) + `<div class="mod-az" data-mod="${esc(x.id)}"><span class="sec">Cerco il modello…</span></div>`; });
 const vi = per("video"); vi.forEach((x, i) => { corpo += tit("Video", vi.length, i) + `<div class="vid-box" data-vid="${esc(x.id)}"><img data-foto="${esc(x.prev.id)}" alt="Fotogramma del video"><span class="sec manca-t">Anteprima non presente su questo telefono.</span><span class="ic-ov">${ic("video", "g")}</span></div><div class="mod-az" data-vidaz="${esc(x.id)}"><span class="sec">Cerco il video…</span></div>`; });
 corpo += `<div data-comm>${commentiHtml(v)}</div>`;
-if (!v.citazione) corpo += `<h2>Quando e dove</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + luogoGuidaRiga(v) + posHtml(v);
+corpo += `<h2>${v.citazione ? "Quando" : "Quando e dove"}</h2>` + datoRiga("Quando", esc(quandoTxt(v.when, v.tzMin))) + (v.citazione ? "" : luogoGuidaRiga(v) + posHtml(v));
 corpo += `<h2>${v.citazione ? "Chi l’ha aggiunta" : "Chi l’ha scritto"}</h2>` + datoRiga(v.citazione ? "Aggiunta da" : "Scritto da", esc(nome(v.createdBy))) + (v.version > 1 ? datoRiga("Ultima modifica", esc(nome(v.updatedBy))) : "");
 corpo += cronologiaHtml(id);
 const html = `${topBar(v.citazione ? "Citazione" : "Ricordo")}<div class="corpo-d">${corpo}
@@ -930,7 +931,7 @@ const html = `<div class="pg-head">${topBar(vec ? (vec.citazione ? "Modifica cit
       <label class="campo" data-no-cit><span>Titolo</span><input data-f="titolo" type="text" maxlength="${M.MAX_TITOLO}" autocomplete="off" placeholder=" " value="${vec ? esc(vec.title) : ""}"></label>
       <label class="campo"><span data-testo-et>${vec && vec.citazione ? "Citazione" : "Commento"}</span><textarea data-f="testo" rows="5" maxlength="${M.MAX_TESTO}" placeholder=" ">${vec ? esc(vec.text) : ""}</textarea></label>
       <label class="campo" data-si-cit><span>Autore</span><input data-f="autore" type="text" maxlength="80" autocomplete="off" placeholder=" " value="${vec && vec.autore ? esc(vec.autore) : ""}"></label></div></section>
-    <div data-no-cit>${bloccoQuando("", tzMin, ms)}</div>
+    ${vec && vec.citazione ? bloccoQuando("", tzMin, ms).replace("Quando e dove", "Quando") : bloccoQuando("", tzMin, ms)}
     <section class="blocco" data-no-cit><h2 class="sez"><span class="ix"></span>Collega a un luogo</h2><div class="campi">
       <label class="campo sel"><span>Luogo</span><select data-f="luogo" aria-describedby="luogo-n"></select></label>
       <p class="nota nota-m" id="luogo-n" data-luogo-n role="status"></p></div></section>
