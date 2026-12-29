@@ -594,7 +594,7 @@ Si confronta con l'altezza piena vista prima alla stessa larghezza: prima si spi
 (function () {
 if (window.navigator.standalone !== true) return;
 const vv = window.visualViewport, radice = document.documentElement;
-const chiave = () => "altezza-piena:" + window.innerWidth;
+const chiave = () => "altezza-piena2:" + window.innerWidth;   // v205: chiave nuova, scarta i valori gonfiati dallo schermo intero
 const piena = () => +localStorage.getItem(chiave()) || 0;
 const scrive = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|file|button|range)$/.test(a.type)); };
 let t = 0;
@@ -602,6 +602,7 @@ const posto = giu => { radice.classList.toggle("vp-corto", giu > 0); radice.styl
 const manca = () => piena() - window.innerHeight;
 function guarda() {
 if (scrive() || (vv && vv.scale > 1.01)) return posto(0);
+if (window.innerHeight > window.screen.height - 20) return posto(0);   // v205: barra di stato nascosta (video o foto a schermo intero): quell'altezza non e' quella normale
 if (window.innerHeight > piena()) localStorage.setItem(chiave(), window.innerHeight);
 if (manca() <= 40 && !(vv && vv.offsetTop > 1)) return posto(0);
 window.scrollBy(0, 1); window.scrollBy(0, -1);
