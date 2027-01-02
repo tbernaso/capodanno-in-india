@@ -39,12 +39,12 @@ const colZona = pos => { const z = pos && pos.lat != null ? M.zonaDi(pos) : null
 const MAX_ESTRATTO = 140;
 const estratto = t => { const a = Array.from(String(t || "").trim().replace(/\n\s*\n+/g, "\n")); return a.length > MAX_ESTRATTO ? a.slice(0, MAX_ESTRATTO).join("").trimEnd() + "…" : a.join(""); };
 function riga(r) {
-const col = colZona(r.pos);
+const col = colZona(M.posCitta(r));
 if (r.citazione) {   // v182: la card di una citazione e' il testo stesso, in corsivo, con l'autore
 const nc = nComm(r), piede = `${nc ? `<span class="chip">${esc(nc)}</span>` : ""}${r.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminato</span>` : ""}`;
 return `<div class="riga cit${r.deleted ? " elim" : ""}" style="${stileCol(col)}" role="button" tabindex="0" data-id="${esc(r.id)}"><p class="cit-q">${esc(r.text)}</p>${r.autore ? `<p class="aut">— ${esc(r.autore)}</p>` : ""}${piede ? `<div class="cit-p">${piede}</div>` : ""}</div>`;
 }
-const sub = `${esc(M.fmtOra(r.when, r.tzMin))} · ${esc(nome(r.createdBy))} · ${luogoSpan(r.pos)}`;
+const sub = `${esc(M.fmtOra(r.when, r.tzMin))} · ${esc(nome(r.createdBy))} · ${M.cittaScelta(r) ? esc(M.cittaScelta(r)) : luogoSpan(r.pos)}`;
 const al = M.allegatiDi(r), f1 = al.find(x => x.k === "foto"), m1 = al.find(x => x.k === "modello"), v1 = al.find(x => x.k === "video"), a1 = al.find(x => x.k === "audio");
 const lead = f1 ? `<span class="mini"><img data-foto="${esc(f1.id)}" data-mini alt=""></span>`
 : m1 && m1.prev ? `<span class="mini"><img data-foto="${esc(m1.prev.id)}" data-mini alt=""><span class="ic-ov">${ic("cubo", "g")}</span></span>`      // il modello 3D, senza foto, mostra la sua anteprima nello stesso spazio
@@ -66,7 +66,7 @@ if (r.citazione) continue;                                    // una citazione n
 if (!r.pos || r.pos.lat == null || r.pos.lon == null) { INFO.senza++; continue; }
 const titolo = M.anteprimaRicordo(r);
 INFO.per.set(r.id, { titolo, pos: r.pos });
-INFO.punti.push({ id: r.id, lat: r.pos.lat, lon: r.pos.lon, when: r.when, nome: titolo + ", " + luogoTxt(r.pos), stile: stileCol(colZona(r.pos)) });
+INFO.punti.push({ id: r.id, lat: r.pos.lat, lon: r.pos.lon, when: r.when, nome: titolo + ", " + luogoTxt(r.pos), stile: stileCol(colZona(M.posCitta(r))) });
 }
 INFO.nPin = INFO.punti.length; INFO.punti.sort((a, b) => a.when - b.when);
 const leg = M.ZONE.map(([k, nm]) => `<span style="${stileCol(ZCOL[k])}"><i></i>${esc(nm)}</span>`).join("") + `<span style="${stileCol(GRIGIO)}"><i></i>Fuori zona</span>`;
@@ -190,6 +190,7 @@ const nomeLuogo = r => { const L = LUOGHI(), id = r.luogo !== "none" && M.luogoD
 const luogoGuidaRiga = v => {
 const L = LUOGHI(), id = M.luogoDiRicordo(v, L), l = id && L.find(x => x.id === id);
 if (v.luogo === "none") return datoRiga("Luogo", "nessuno (scelto da te)");
+if (M.cittaScelta(v)) return datoRiga("Luogo", esc(M.cittaScelta(v)) + " (solo la città)");
 if (l) return datoRiga(v.luogo ? "Luogo" : "Luogo (dal GPS)", esc(l.nome));
 return v.pos || v.deleted ? "" : datoRiga("Luogo", "nessuno: manca la posizione");
 };
@@ -712,14 +713,16 @@ const vec = el._vec, st = el._st, w = $("[data-f=quando]", el).value, when = vec
 const lista = M.luoghiPerPosizione({ pos: posDi(el, st), when: Number.isFinite(when) ? when : Date.now(), tzMin: el._tz }, LUOGHI());
 const conPos = !!(posDi(el, st) && posDi(el, st).lat != null), vic = lista.filter(x => x.vicino), altri = lista.filter(x => !x.vicino);
 let voluto; if (el._luogoTocco) voluto = sel.value; else if (vec && vec.luogo) voluto = vec.luogo === "none" ? "" : vec.luogo; else voluto = vic.length ? vic[0].id : "";
-if (voluto && !lista.some(x => x.id === voluto)) voluto = "";
+if (voluto && !lista.some(x => x.id === voluto) && !M.cittaScelta({ luogo: voluto })) voluto = "";
+const gp = posDi(el, st), citta = M.CITTA.map(c => ({ id: "citta:" + c[0], nome: c[0], km: conPos ? M.distKm(gp.lat, gp.lon, c[1], c[2]) : 0 })).sort((a, b) => a.km - b.km);
 const opt = x => `<option value="${esc(x.id)}"${x.id === voluto ? " selected" : ""}>${esc(x.nome)}${x.d != null ? " · " + fmtDist(x.d) : ""}</option>`, grp = (et, a) => a.length ? `<optgroup label="${esc(et)}">${a.map(opt).join("")}</optgroup>` : "";
 let corpo;
 if (conPos) corpo = vic.length ? grp("Qui vicino", vic) + grp("Altri luoghi, dal più vicino", altri) : grp("Luoghi, dal più vicino", altri);
 else { const og = lista.filter(x => x.stesso === 0), ra = lista.filter(x => x.stesso !== 0); corpo = grp(og.length ? "Nel programma di quel giorno" : "Luoghi", og) + grp(og.length ? "Altri luoghi" : "", ra); }
-sel.innerHTML = `<option value=""${voluto === "" ? " selected" : ""}>Nessun luogo</option>` + corpo; sel.value = voluto;
+sel.innerHTML = `<option value=""${voluto === "" ? " selected" : ""}>Nessun luogo</option>` + grp("Solo la città", citta) + corpo; sel.value = voluto;
 let t;
-if (el._luogoTocco) t = sel.value ? "" : "Questo ricordo non comparirà in nessun luogo.";
+if (M.cittaScelta({ luogo: sel.value })) t = "Solo la città: il ricordo non comparirà nelle schede dei luoghi.";
+else if (el._luogoTocco) t = sel.value ? "" : "Questo ricordo non comparirà in nessun luogo.";
 else if (vec && vec.luogo) t = "Luogo già scelto per questo ricordo.";
 else if (!conPos) t = "Senza posizione GPS non posso scegliere da solo: scegli tu il luogo, se vuoi.";
 else if (!vic.length) t = "Nessun luogo della guida qui vicino: se vuoi, scegline uno tu.";

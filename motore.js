@@ -251,6 +251,9 @@ const dmin = Math.min(...c.map(x => x.d)), vic = c.filter(x => x.d <= dmin + 25)
 return vic.filter(x => x.stesso === smin).map(x => x.id);
 }
 const luogoDiRicordo = (r, luoghi) => luoghiDiRicordo(r, luoghi)[0] || null;
+/* v206: «solo la citta'» (luogo = «citta:Jaipur»): nessun luogo della guida, e nome e colore sono quelli della citta' scelta */
+const cittaScelta = r => { const m = /^citta:(.+)$/.exec((r && r.luogo) || ""); return m && CITTA.some(c => c[0] === m[1]) ? m[1] : null; };
+const posCitta = r => { const n = cittaScelta(r); if (!n) return r.pos; const c = CITTA.find(x => x[0] === n); return { lat: c[1], lon: c[2] }; };
 /* per il menu «Luogo» del ricordo: tutti i luoghi della guida dal piu' vicino al punto GPS (a pari distanza, entro 25 m, prima quello che nel programma cade in quel giorno).
 «vicino» = dentro il raggio del luogo: sono i candidati, il primo si sceglie da solo. Senza GPS: prima i luoghi del programma in quel giorno, poi gli altri nell'ordine della guida. */
 function luoghiPerPosizione(r, luoghi) {
@@ -610,6 +613,6 @@ return out;
 
 const API = { PERSONE, IDS, nome, ErroreValidazione, allocate, inrToEurCents, converti, buildExpense, buildSettlement, computeBalances, minimalTransfers, statistiche, luogoDi, distKm, CITTA, linkMappa, linkMappaWeb, zoomLuogo, zoomPos, aTesta, vociDiPersona, ICONE_KIT, kitIcona, kitSegno, linkHotel, chiaveChiuso,
 fmtEUR, fmtINR, fmtVal, fmtSegno, fmtPerc, fmtTasso, parseImporto, parseTasso, parseIntero, importoInput, parsePerc, percInput, descriviModifica, unisci, unisciLog,
-msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, unisciCommenti, commentiDi, MAX_COMMENTO, allegatiDi, luogoDiRicordo, luoghiDiRicordo, luoghiPerPosizione, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
+msToWall, wallToMs, giornoChiave, fmtOra, fmtOraSec, fmtGiorno, fmtGiornoBreve, fmtFuso, giorniTra, csvSpese, csvRimborsi, csvSaldi, csvLog, hashStr, serieGiorni, raggruppaTop, addGiorni, buildMemory, unisciCommenti, commentiDi, MAX_COMMENTO, allegatiDi, luogoDiRicordo, luoghiDiRicordo, cittaScelta, posCitta, luoghiPerPosizione, ricordiPerLuogo, immagineRicordo, haContenutoLuogo, copertinaDi, ordinaConCopertina, raggioLuogo, elementiRicordo, anteprimaRicordo, descriviModificaRicordo, raggruppaPerGiorno, csvRicordi, fmtDurata, MAX_TITOLO, MAX_TESTO, fmtEta, descriviPos, SOGLIA_FIX, adattaMappa, raggruppaPunti, ventaglio, luogoVicino, zonaDi, ZONE, BUDGET_GIORNO, CATEGORIE_FISSE };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Motore = API;
 })(typeof window !== "undefined" ? window : globalThis);

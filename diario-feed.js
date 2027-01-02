@@ -75,7 +75,8 @@ const n = el.length;
 return `<div class="fd-md${n > 1 ? " piu" : ""}" style="aspect-ratio:${rap.toFixed(4)}"><div class="fd-car" data-fd-car>${slide}</div>${n > 1 ? `<span class="fd-n" data-fd-n>1/${n}</span>` : ""}${menuSopra ? MENU : ""}${didascalia}${n > 1 ? `<div class="fd-pt">${el.map((x, i) => `<button type="button" data-fd="vai" data-i="${i}" aria-label="Elemento ${i + 1} di ${n}"${i ? "" : " class=\"on\""}></button>`).join("")}</div>` : ""}</div>`;
 }
 /* il colore e il nome della citta', gli stessi della mappa e dell'elenco */
-const targa = (r, posto) => { const c = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null, p = posto && posto !== c ? posto : null; return c || p ? `<span class="fd-citta">${c ? `<b>${esc(c)}</b>` : ""}${p ? `<span>${c ? "· " : ""}${esc(p)}</span>` : ""}</span>` : ""; };
+const cittaDi = r => M.cittaScelta(r) || (r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null);
+const targa = (r, posto) => { const c = cittaDi(r), p = posto && posto !== c ? posto : null; return c || p ? `<span class="fd-citta">${c ? `<b>${esc(c)}</b>` : ""}${p ? `<span>${c ? "· " : ""}${esc(p)}</span>` : ""}</span>` : ""; };
 function post(r, col, posto) {
 const au = M.allegatiDi(r).filter(x => x.k === "audio");
 /* con foto o video il testo sta sopra, in basso, su una riga: il flusso non si interrompe. Il tocco apre il ricordo. Senza immagini resta testo normale. */
@@ -93,13 +94,13 @@ if (chiuso) return `<article class="fd-p chiuso${su ? " svelato" : ""}${r.citazi
 return `<article class="fd-p${r.deleted ? " elim" : ""}${r.citazione ? " cit" : conMedia ? "" : " solo"}${conMedia && aperti.has(r.id) ? " aperto" : ""}" style="${stileCol(col)}" data-post="${esc(r.id)}">${menuTesto}${corpo}</article>`;
 }
 function rigaChiusa(r, posto, su) {
-const al = M.allegatiDi(r), n = k => al.filter(x => x.k === k).length, citta = r.pos && r.pos.lat != null && M.zonaDi(r.pos) ? M.luogoDi(r.pos, 60) : null;
+const al = M.allegatiDi(r), n = k => al.filter(x => x.k === k).length, citta = cittaDi(r);
 const conta = [["foto", "foto", "foto"], ["video", "video", "video"], ["modello", "modello 3D", "modelli 3D"], ["audio", "audio", "audio"]].map(([k, uno, tanti]) => n(k) ? `${n(k)} ${n(k) === 1 ? uno : tanti}` : "").filter(Boolean);
 const nome = r.title || posto || citta || (r.citazione ? "Citazione" : "Ricordo"), sotto = [citta, posto].filter(x => x && x !== nome).concat(conta.join(", ") || []).filter((x, i, a) => a.indexOf(x) === i).join(" · ");
 return `<button type="button" class="fd-acc" data-fd="apri" aria-expanded="${su}"><span><b>${esc(nome)}</b>${sotto ? `<small>${esc(sotto)}</small>` : ""}</span><i aria-hidden="true"></i></button>`;
 }
 function html(gruppi, colore, luogo, o) { opz = o || { scrive: false };
-return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(r.pos), luogo && luogo(r))).join("")).join("")}</div>`; }
+return `<div class="fd">${gruppi.map(g => g.items.map(r => post(r, colore(M.posCitta(r)), luogo && luogo(r))).join("")).join("")}</div>`; }
 /* sfere e modelli 3D sono pesanti: si accendono solo quando sono a schermo e si spengono appena escono */
 function spegni(s) {
 const v = vivi.get(s); if (!v) return; vivi.delete(s); s.classList.remove("on");
