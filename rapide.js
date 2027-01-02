@@ -7,7 +7,7 @@ Due parti: LOGICA pura (si prova in Node) e SCHERMATE (solo nel browser, dopo sp
 "use strict";
 const M = root.Motore || (typeof require !== "undefined" ? require("./motore.js") : null);
 const MAX_TASTI = 8, MAX_NOME = 18, MIN_INR = 100, MAX_INR = 9999900, CH = "rapide";
-const FISSE = ["tour", "voli"];
+const FISSE = M.CATEGORIE_FISSE;   /* le stesse escluse dalla media, shopping compreso */
 const PREDEFINITI = [
 { id: "r-chai", nome: "Chai", cat: "street", inr: 2000 },
 { id: "r-acqua", nome: "Acqua", cat: "spesa", inr: 2000 },
