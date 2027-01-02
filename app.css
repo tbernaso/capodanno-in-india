@@ -2630,3 +2630,5 @@ body:not(.ospite) .sp.nel-feed .fd>.fd-p:first-child>.fd-menu,body:not(.ospite) 
 .rt-n{margin:0 24px 20px;text-align:center;font-size:13px;opacity:.7}
 .ospite .nav{justify-content:center}
 .forma.citazione .dato-pos{display:none}
+.pers-sel.tot-sel{margin:0;padding:0 0 12px;justify-content:flex-start;flex-wrap:wrap;gap:8px}
+.hero .num small+small{display:block;width:100%;flex-basis:100%;margin-top:-6px;font-size:14px}

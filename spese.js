@@ -37,7 +37,27 @@ const CATEGORIE = [
 const catLabel = id => (CATEGORIE.find(c => c[0] === id) || [0, id])[1];
 const budget = () => { const v = D.imp("budget"); return Number.isInteger(v) && v > 0 ? v : M.BUDGET_GIORNO; };   // budget giornaliero per tutti e tre, in centesimi
 const tourTot = () => { const v = D.imp("tour"); return Number.isInteger(v) && v > 0 ? v : 0; };   // prezzo del tour per tutti e tre, in centesimi (0 = non indicato)
-const stat = voci => M.statistiche(voci, { oggi: oggi(), budget: budget(), tourTotale: tourTot() });
+/* v207 · ognuno sceglie sul proprio telefono se Shopping, Voli e Tour entrano nei totali. I saldi contano sempre tutto: i debiti non cambiano. */
+const SCEGLIBILI = ["shopping", "voli", "tour"];
+const fuori = () => { try { return SCEGLIBILI.filter(c => (localStorage.getItem("spese.fuori") || "").split(",").includes(c)); } catch { return []; } };
+const esclusa = v => v.kind === "expense" && fuori().includes(v.category);
+const contate = voci => voci.filter(v => !esclusa(v));
+const senzaTxt = () => fuori().length ? "senza " + elenco(fuori().map(c => catLabel(c).toLowerCase())) : "";
+const notaSenza = t => fuori().length ? `<p class="nota nota-m">${esc(t)}</p>` : "";
+const sceltaTot = () => `<p class="nota" style="margin:12px 0 8px;padding:0">Nei totali che vedi tu</p><div class="pers-sel tot-sel" role="group" aria-label="Categorie nei totali">${SCEGLIBILI.map(c => { const si = !fuori().includes(c); return `<button type="button" class="pers-b${si ? " on" : ""}" aria-pressed="${si}" data-az="nel-totale" data-v="${c}">${c[0].toUpperCase() + c.slice(1)}</button>`; }).join("")}</div>`;
+const stat = voci => M.statistiche(contate(voci), { oggi: oggi(), budget: budget(), tourTotale: fuori().includes("tour") ? 0 : tourTot() });
+/* v208 · le cifre in primo piano sono quelle di chi usa il telefono (la sua parte in ogni spesa). Senza «chi sei» resta la media a testa. */
+const vociMie = voci => chi() ? M.vociDiPersona(voci, chi()) : voci;
+const quota = voci => {
+if (chi()) return M.statistiche(vociMie(contate(voci)), { oggi: oggi(), budget: M.aTesta(budget()), tourTotale: fuori().includes("tour") ? 0 : M.aTesta(tourTot()) });
+const s = stat(voci), T = M.aTesta;
+return Object.assign({}, s, { totalEUR: T(s.totalEUR), mediaGiorno: T(s.mediaGiorno), budget: T(s.budget), stima: T(s.stima), tourTotale: T(s.tourTotale), tourResto: T(s.tourResto), inr: Object.assign({}, s.inr, { eur: T(s.inr.eur), orig: T(s.inr.orig) }) });
+};
+/* rupie della mia parte: la stessa frazione dell'importo originale */
+const inrMie = voci => { const me = chi(); let eur = 0, orig = 0; for (const v of contate(voci)) if (v.kind === "expense" && !v.deleted && v.currency === "INR" && v.amountEUR) { const q = v.shares.filter(x => x.person === me).reduce((a, x) => a + x.eur, 0); eur += q; orig += Math.round(v.amountOrig * q / v.amountEUR); } return { eur, orig }; };
+const persona = () => S.pers ?? (chi() || "");
+/* cio' che hai tolto dai totali resta visibile, una riga per categoria (la tua parte, o la media a testa) */
+const righeFuori = voci => fuori().map(c => { const me = chi(), t = vociMie(voci.filter(v => v.kind === "expense" && !v.deleted && v.category === c)).reduce((a, v) => a + v.amountEUR, 0), e = me ? t : M.aTesta(t); return datoRiga(`${c[0].toUpperCase() + c.slice(1)}<small class="sec bl">${me ? "La tua parte" : "A persona"}, fuori dal totale</small>`, `<span class="v-eur">${esc(M.fmtEUR(e))}</span>`); }).join("");
 const catIcon = id => (CATEGORIE.find(c => c[0] === id) || [0, 0, "altro"])[2];
 const MODI = [["equal", "In parti uguali"], ["exact", "Importi precisi"], ["percent", "Percentuali"], ["shares", "Quote"]];
 const urlFoto = new Map();   // id foto -> data URL, per non rileggere l'archivio a ogni disegno
@@ -129,7 +149,7 @@ p => { const x = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.
 }
 
 /* ================= SCHERMATA PRINCIPALE ================= */
-const S = { tab: "spese", dsub: "sintesi", pers: "", filtro: { persona: "", cat: "" }, limite: 30, eliminate: false };
+const S = { tab: "spese", dsub: "sintesi", pers: null, filtro: { persona: "", cat: "" }, limite: 30, eliminate: false };
 let root = null;
 const oggi = () => M.giornoChiave(Date.now(), tz());
 
@@ -169,18 +189,18 @@ document.addEventListener("luoghi", e => { const d = e.detail || {}; $$("[data-l
 /* «Oggi»: quanto si e' speso oggi in tre, confrontato con la media (o il budget). Il testo dell'avviso sta in una finestra («i»), mai sulla pagina. */
 function oggiInfo(voci, st) {
 const R = window.Rapide; if (!R || !R.confronto || !R.riferimento) return null;
-const rif = R.riferimento(st), c = R.confronto(voci, { oggi: oggi(), media: rif.media, base: rif.base }), txt = R.testoConfronto(c);
+const rif = R.riferimento(quota(voci)), c = R.confronto(vociMie(voci), { oggi: oggi(), media: rif.media, base: rif.base }), t = R.testoConfronto(c), txt = chi() ? t.replace(" (tutti e tre)", "") : t;
 return txt ? { c, txt } : null;
 }
 function oggiRiga(voci, st) {
 const o = oggiInfo(voci, st); if (!o) return "";
 const t = o.c.sopra ? "Oggi sei sopra" + (o.c.base === "media" ? " la media" : " il budget") : "Spesa di oggi";
-return `<div class="dato dato-oggi${o.c.sopra ? " su" : ""}"><span>${o.c.sopra ? ic("avviso", "g") : ""}Oggi, tutti e tre</span><b class="v-eur">${esc(M.fmtEUR(o.c.speso))}</b>${infoBtn(t, [o.txt])}</div>`;
+return `<div class="dato dato-oggi${o.c.sopra ? " su" : ""}"><span>${o.c.sopra ? ic("avviso", "g") : ""}${chi() ? "Oggi, la tua parte" : "Oggi, tutti e tre"}</span><b class="v-eur">${esc(M.fmtEUR(o.c.speso))}</b>${infoBtn(t, [o.txt])}</div>`;
 }
 function riga(v) {
 const s = v.kind === "settlement";
 const chiPaga = s ? "Rimborso" : "Pagato da " + elenco(v.payers.map(p => nome(p.person)));
-const sub = `${esc(M.fmtOra(v.when, v.tzMin))} · ${esc(chiPaga)} · ${luogoSpan(v.pos)}`;
+const sub = `${esc(M.fmtOra(v.when, v.tzMin))} · ${esc(chiPaga)} · ${luogoSpan(v.pos)}${esclusa(v) ? " · fuori dal totale" : ""}`;
 const orig = `<span class="v-inr">${v.currency === "INR" ? M.fmtINR(v.amountOrig) : "≈ " + M.fmtINR(rup(v.amountEUR))}</span>`;
 const el = v.deleted ? `<span class="stato r-allerta">${ic("avviso", "g")}Eliminata</span>` : "";
 const icona = ic(s ? "freccia" : catIcon(v.category));
@@ -206,14 +226,14 @@ if (!lista.length) {
 h += `<div class="vuoto"><p>${voci.some(v => !v.deleted) ? "Nessuna spesa con questi filtri." : "Nessuna spesa ancora. Aggiungi la prima con il pulsante qui sotto."}</p></div>`;
 } else {
 const vis = lista.slice(0, S.limite), perGiorno = new Map();
-for (const v of lista) if (!v.deleted && v.kind === "expense") { const k = M.giornoChiave(v.when, v.tzMin); perGiorno.set(k, (perGiorno.get(k) || 0) + v.amountEUR); }
+for (const v of vociMie(lista)) if (!v.deleted && v.kind === "expense" && !esclusa(v)) { const k = M.giornoChiave(v.when, v.tzMin); perGiorno.set(k, (perGiorno.get(k) || 0) + v.amountEUR); }
 let giorno = null, aperto = false;
 for (const v of vis) {
 const k = M.giornoChiave(v.when, v.tzMin);
 if (k !== giorno) {
 if (aperto) h += `</div>`;
 giorno = k; aperto = true;
-h += `<h2 class="gh"><span>${esc(M.fmtGiorno(k))}</span><span class="sec">A persona ${M.fmtEUR(M.aTesta(perGiorno.get(k) || 0))}</span></h2><div class="lista">`;
+h += `<h2 class="gh"><span>${esc(M.fmtGiorno(k))}</span><span class="sec">${chi() ? "A te" : "A persona"} ${M.fmtEUR(chi() ? perGiorno.get(k) || 0 : M.aTesta(perGiorno.get(k) || 0))}</span></h2><div class="lista">`;
 }
 h += riga(v);
 }
@@ -224,9 +244,9 @@ if (nElim) h += `<button type="button" class="btn t piu-b" data-az="eliminate">$
 return h;
 }
 function tabSaldi(voci) {
-const bal = M.computeBalances(voci), st = stat(voci), tr = M.minimalTransfers(bal);
+const bal = M.computeBalances(voci), st = M.statistiche(voci, { oggi: oggi() }), tr = M.minimalTransfers(bal);
 const eurInr = x => `${M.fmtEUR(Math.abs(x))} · ≈ ${M.fmtINR(Math.abs(rup(x)))}`, segno = x => `${M.fmtSegno(x)} · ≈ ${x > 0 ? "+" : x < 0 ? "−" : ""}${M.fmtINR(Math.abs(rup(x)))}`;
-let h = `<h2>Saldi</h2>`;
+let h = `<h2>Saldi</h2>` + notaSenza("I saldi comprendono sempre tutte le spese, anche quelle che hai tolto dai totali.");
 for (const id of M.IDS) {
 const b = bal[id], pp = st.perPersona[id], et = b > 0 ? "deve ricevere" : b < 0 ? "deve dare" : "è in pari", rimb = b - (pp.pagato - pp.dovuto);
 const par = [["Ha pagato", eurInr(pp.pagato)], ["A suo carico", eurInr(pp.dovuto)]];
@@ -309,37 +329,37 @@ return `<div class="divisa" role="img" aria-label="${pi}% in rupie, ${100 - pi}%
 }
 /* dati dei grafici: «A testa» = il totale diviso per tre; altrimenti la parte di quella persona in ogni spesa */
 function datiGrafico(voci) {
-const st = stat(voci), T = M.aTesta;
-if (!S.pers) return { totale: T(st.totalEUR), media: T(st.mediaGiorno), base: st.base, cat: st.perCategoria.map(x => ({ key: x.key, total: T(x.total) })), luogo: st.perLuogo.map(x => ({ key: x.key, total: T(x.total) })), serie: M.serieGiorni(voci).map(x => ({ key: x.key, total: T(x.total) })) };
-const vp = M.vociDiPersona(voci, S.pers), sp = M.statistiche(vp, { oggi: oggi(), budget: T(budget()) });
+const st = stat(voci), T = M.aTesta, p = persona();
+if (!p) return { totale: T(st.totalEUR), media: T(st.mediaGiorno), base: st.base, cat: st.perCategoria.map(x => ({ key: x.key, total: T(x.total) })), luogo: st.perLuogo.map(x => ({ key: x.key, total: T(x.total) })), serie: M.serieGiorni(voci).map(x => ({ key: x.key, total: T(x.total) })) };
+const vp = M.vociDiPersona(contate(voci), p), sp = M.statistiche(vp, { oggi: oggi(), budget: T(budget()) });
 return { totale: sp.totalEUR, media: sp.mediaGiorno, base: sp.base, cat: sp.perCategoria.filter(x => x.total > 0), luogo: sp.perLuogo.filter(x => x.total > 0), serie: M.serieGiorni(vp) };
 }
-const persSel = () => `<div class="pers-sel" role="group" aria-label="Per chi">${[["", "Media"], ...M.IDS.map(p => [p, nome(p)])].map(([k, l]) => `<button type="button" class="pers-b${S.pers === k ? " on" : ""}" aria-pressed="${S.pers === k}" data-az="pers" data-v="${k}">${esc(l)}</button>`).join("")}</div>`;
+const persSel = () => `<div class="pers-sel" role="group" aria-label="Per chi">${[["", "Media"], ...M.IDS.map(p => [p, nome(p)])].map(([k, l]) => `<button type="button" class="pers-b${persona() === k ? " on" : ""}" aria-pressed="${persona() === k}" data-az="pers" data-v="${k}">${esc(l)}</button>`).join("")}</div>`;
 function dashSez(voci, st, sel) {
 const sez = (t, c, cl = "") => `<section class="dsez${cl}"><h2>${t}</h2>${c}</section>`;
-const etMedia = st.base === "media" ? "Media al giorno (reale)" : "Budget medio al giorno (stima)";
 const T = M.aTesta, dp = v => dop(v, rup(v), true);
 if (sel === "sintesi") {
-const altri = (st.tourTotale > 0 ? datoRiga("Tour ancora da pagare (a persona)", st.tourResto > 0 ? dp(T(st.tourResto)) : "Tutto pagato") : "") + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)) +
-(st.tourTotale > 0 ? "" : `<p class="nota nota-m">La previsione non comprende la parte di tour ancora da pagare: scrivi il prezzo del tour in Impostazioni.</p>`);
-let h = sez("In sintesi", datoRiga("Spesa a persona", dp(T(st.totalEUR))) + datoRiga(etMedia, dp(T(st.mediaGiorno))) + datoRiga("Prevista a fine viaggio (a persona)", dp(T(st.stima))) + accordion("sint", "Altri dati", "", altri, "acc-pill"));
-if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie (a persona)", `${dopIn(T(st.inr.eur), T(st.inr.orig), false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
+const q = quota(voci), mio = !!chi(), qi = mio ? inrMie(voci) : q.inr, di = mio ? " (la tua parte)" : " (a persona)", etMedia = q.base === "media" ? "Media al giorno (reale)" : "Budget medio al giorno (stima)";
+const altri = (st.tourTotale > 0 ? datoRiga("Tour ancora da pagare" + di, q.tourResto > 0 ? dp(q.tourResto) : "Tutto pagato") : "") + datoRiga("Spese registrate", String(st.numSpese)) + datoRiga("Totale speso (tutti e tre)", dp(st.totalEUR)) +
+(st.tourTotale > 0 || fuori().includes("tour") ? "" : `<p class="nota nota-m">La previsione non comprende la parte di tour ancora da pagare: scrivi il prezzo del tour in Impostazioni.</p>`);
+let h = sez("In sintesi", datoRiga(mio ? "La tua spesa" : "Spesa a persona", dp(q.totalEUR)) + datoRiga(etMedia, dp(q.mediaGiorno)) + datoRiga("Prevista a fine viaggio" + di, dp(q.stima)) + accordion("sint", "Altri dati", "", altri, "acc-pill"));
+if (st.inr.count) h += sez("Rupie ed euro", barraDivisa(st.inr.eur, st.totalEUR) + datoRiga("Speso in rupie" + di, `${dopIn(qi.eur, qi.orig, false).replace(/^(.*?) (<span class="v-inr">.*)$/, "$2 · $1")}`) + datoRiga("Cambio medio", `${M.fmtTasso(st.inr.tassoMedio)} ₹ per 1 €`));
 return h + sez("Le spese più alte", `<div class="lista">${st.top.map(riga).join("")}</div>`, " lib");
 }
 if (sel === "pers") return sez("Pagato e a carico di ciascuno", pagatoDovuto(st));
-const g = datiGrafico(voci), chi = S.pers ? nome(S.pers) : "A persona";
-if (sel === "cat") return g.cat.length ? sez(`Per categoria · ${esc(chi)}`, ciambella(g.cat, g.totale, S.pers ? "speso" : "a persona")) + sez(`Per luogo · ${esc(chi)}`, barre(g.luogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR))
-: sez(`Per categoria · ${esc(chi)}`, `<div class="vuoto"><p>Nessuna spesa a carico di ${esc(chi)}.</p></div>`);
-return sez(`Giorno per giorno · ${esc(chi)}`, colonne(g.serie, g.media) + `<p class="nota nota-m">La linea tratteggiata è il ${g.base === "media" ? "valore medio" : "budget al giorno"}. Voli, tour e shopping non sono nel grafico.</p>`);
+const g = datiGrafico(voci), p = persona(), chiE = p ? nome(p) : "A persona";
+if (sel === "cat") return g.cat.length ? sez(`Per categoria · ${esc(chiE)}`, ciambella(g.cat, g.totale, p ? "speso" : "a persona")) + sez(`Per luogo · ${esc(chiE)}`, barre(g.luogo.map(l => ({ label: l.key, total: l.total })), M.fmtEUR))
+: sez(`Per categoria · ${esc(chiE)}`, `<div class="vuoto"><p>Nessuna spesa a carico di ${esc(chiE)}.</p></div>`);
+return sez(`Giorno per giorno · ${esc(chiE)}`, colonne(g.serie, g.media) + `<p class="nota nota-m">La linea tratteggiata è il ${g.base === "media" ? "valore medio" : "budget al giorno"}. Voli, tour e shopping non sono nel grafico.</p>`);
 }
 /* la scelta «per chi» sta fuori dalla parte che cambia con le sezioni dei grafici: cosi' le pillole restano e cambiano colore sul posto */
 const dashInner = (voci, sel) => (sel === "cat" || sel === "gg" ? persSel() : "") + `<div class="dsez-w">${dashSez(voci, stat(voci), sel)}</div>`;
 function tabDashboard(voci) {
 const st = stat(voci);
-if (!st.numSpese) return `<div class="vuoto"><p>Quando ci sono spese, qui trovi i dati chiave.</p></div>`;
+if (!st.numSpese && !voci.some(v => v.kind === "expense" && !v.deleted)) return `<div class="vuoto"><p>Quando ci sono spese, qui trovi i dati chiave.</p></div>`;
 const SUB = [["sintesi", "Sintesi"], ["cat", "Categorie"], ["pers", "Persone"], ["gg", "Giorni"]], sel = SUB.some(x => x[0] === S.dsub) ? S.dsub : "sintesi";
 const nav = `<div class="dsub" role="tablist" aria-label="Parti della dashboard">${SUB.map(([k, l]) => `<button type="button" role="tab" class="dsub-b${k === sel ? " on" : ""}" aria-selected="${k === sel}" data-az="dsub" data-v="${k}">${l}</button>`).join("")}</div>`;
-return nav + `<div class="dsub-corpo">${dashInner(voci, sel)}</div>`;
+return nav + notaSenza("Dati " + senzaTxt() + ".") + `<div class="dsub-corpo">${dashInner(voci, sel)}</div>`;
 }
 const corpoHtml = voci => S.tab === "spese" ? tabSpese(voci) : S.tab === "saldi" ? tabSaldi(voci) : tabDashboard(voci);
 /* cambio di scheda/pillola senza ridisegnare tutto: tab e pillole restano (la loro transizione parte), cambia solo il contenuto sotto, con dissolvenza */
@@ -352,8 +372,8 @@ transizione(box, () => { box.innerHTML = corpoHtml(D.conti()); caricaMiniature(b
 function render() {
 if (!root || !D.pronto) return;
 try {
-const voci = D.conti(), st = stat(voci), pt = M.aTesta(st.totalEUR), tot = M.fmtEUR(pt);
-const baseTxt = st.base === "media" ? `in base alla media di ${M.fmtEUR(M.aTesta(st.mediaGiorno))} al giorno` : `in base a ${M.fmtEUR(M.aTesta(st.budget))} al giorno (stima iniziale)`;
+const voci = D.conti(), st = stat(voci), q = quota(voci), pt = q.totalEUR, tot = M.fmtEUR(pt);
+const baseTxt = q.base === "media" ? `in base alla media di ${M.fmtEUR(q.mediaGiorno)} al giorno` : `in base a ${M.fmtEUR(q.budget)} al giorno (stima iniziale)`;
 const tabs = [["spese", "Spese"], ["saldi", "Saldi"], ["dash", "Grafici"]], me = chi();
 const avv = D.persistente ? "" : `<p class="avv-p">${ic("avviso", "g")}Questo telefono non permette di salvare i dati qui. Apri l’app dall’icona sulla Home.</p>`;
 const corpo = corpoHtml(voci);
@@ -361,11 +381,11 @@ root.innerHTML = `<div class="top"><span class="marchio"><span>Spese</span></spa
       <button type="button" class="cerchio av" data-az="impostazioni" aria-label="Impostazioni, ${esc(me ? nome(me) : "scegli chi sei")}">${esc(me ? nome(me)[0] : "?")}</button></div></div>
       ${avv}
       <section class="hero"><div class="kk"><span>02 / Spese</span><span>${st.numSpese} ${st.numSpese === 1 ? "voce" : "voci"}</span></div>
-      <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span><small>spesa a persona</small></div>
+      <div class="num${tot.length > 12 ? " lungo" : ""}" style="--c:${tot.length}"><span>${esc(tot)}</span>${me ? "<small>la tua spesa</small>" : "<small>spesa a persona</small>"}${fuori().length ? `<small>${esc(senzaTxt())}</small>` : ""}</div>
       ${accordion("hero", `Scopri di più${(o => o && o.c.sopra ? `<i class="acc-dot" role="img" aria-label="Oggi sei sopra la media"></i>` : "")(oggiInfo(voci, st))}`, "",
-datoRiga(`Prevista a fine viaggio<small class="sec bl">A persona, ${esc(baseTxt)}</small>`, `<span class="v-eur">≈ ${esc(M.fmtEUR(M.aTesta(st.stima)))}</span>`) +
-(st.tourResto > 0 ? datoRiga(`Tour ancora da pagare<small class="sec bl">A persona, già nella previsione</small>`, `<span class="v-eur">${esc(M.fmtEUR(M.aTesta(st.tourResto)))}</span>`) : "") +
-(st.numSpese ? datoRiga("In rupie, al cambio attuale", `<span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span>`) : "") + oggiRiga(voci, st), "acc-pill")}
+datoRiga(`Prevista a fine viaggio<small class="sec bl">${me ? "La tua parte" : "A persona"}, ${esc(baseTxt)}</small>`, `<span class="v-eur">≈ ${esc(M.fmtEUR(q.stima))}</span>`) +
+(q.tourResto > 0 ? datoRiga(`Tour ancora da pagare<small class="sec bl">${me ? "La tua parte" : "A persona"}, già nella previsione</small>`, `<span class="v-eur">${esc(M.fmtEUR(q.tourResto))}</span>`) : "") +
+(st.numSpese ? datoRiga("In rupie, al cambio attuale", `<span class="v-inr">≈ ${M.fmtINR(rup(pt))}</span>`) : "") + oggiRiga(voci, st) + righeFuori(voci) + sceltaTot(), "acc-pill")}
       </section>
       <div data-rapide hidden></div>
       <div class="tabs tabs-s" role="tablist">${tabs.map(([id, l]) => `<input class="sr" type="radio" name="st" id="st-${id}" value="${id}"${S.tab === id ? " checked" : ""}><label for="st-${id}"><span>${l}</span></label>`).join("")}</div>
@@ -378,6 +398,7 @@ if (!root.hidden) conta(nEl, prec === undefined ? pt : prec, pt, M.fmtEUR, 900, 
 }
 function azione(az, b) {
 switch (az) {
+case "nel-totale": { const c = b.dataset.v, l = fuori(), n = l.includes(c) ? l.filter(x => x !== c) : [...l, c]; try { localStorage.setItem("spese.fuori", n.join(",")); } catch {} const y = scrollY; render(); scrollTo(0, y); break; }
 case "nuova-spesa": if (window.Rapide && Rapide.scelta) Rapide.scelta(); else paginaSpesa(null); break;
 case "dsub": {
 const k = b.dataset.v; if (k === S.dsub) break; const y = scrollY; S.dsub = k;
@@ -386,7 +407,7 @@ const box = $(".dsub-corpo", root); if (!box) { render(); scrollTo(0, y); break;
 transizione(box, () => { box.innerHTML = dashInner(D.conti(), S.dsub); caricaMiniature(box); scrollTo(0, y); }); break;
 }
 case "pers": {
-const v = M.IDS.includes(b.dataset.v) ? b.dataset.v : ""; if (v === S.pers) break; const y = scrollY; S.pers = v;
+const v = M.IDS.includes(b.dataset.v) ? b.dataset.v : ""; if (v === persona()) break; const y = scrollY; S.pers = v;
 b.closest(".pers-sel").querySelectorAll(".pers-b").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
 const box = $(".dsez-w", root); if (!box) { render(); scrollTo(0, y); break; }
 transizione(box, () => { const voci = D.conti(); box.innerHTML = dashSez(voci, stat(voci), S.dsub); scrollTo(0, y); }); break;
